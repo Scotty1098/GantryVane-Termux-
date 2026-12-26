@@ -1,3 +1,4 @@
+const { ensureEmployeeSchema } = require("./employee-schema");
 const express = require("express");
 const helmet = require("helmet");
 const { rateLimit } = require("express-rate-limit");
@@ -15,6 +16,7 @@ const {
 async function startServer() {
   const app = express();
   const { db, save } = await openDatabase();
+  ensureEmployeeSchema(db, save);
 
   app.disable("x-powered-by");
   app.use(helmet());
