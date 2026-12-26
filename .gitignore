@@ -33,3 +33,23 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# Node.js dependencies
+node_modules/
+
+# GantryVane backups
+app-backup/
+app-backup-*/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Runtime databases
+*.sqlite
+*.sqlite3
+*.db
+
+# Logs
+npm-debug.log*
