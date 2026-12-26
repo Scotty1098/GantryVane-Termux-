@@ -1,0 +1,14 @@
+{
+  "name": "gantryvane",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "vite app/src --host 0.0.0.0"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "latest"
+  }
+}
