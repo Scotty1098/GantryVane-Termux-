@@ -80,3 +80,16 @@ npm-debug.log*
 *.backup
 *.pre-*
 *.before-*
+
+# Additional GANTRY Personal AI protection
+**/.env
+**/.env.*
+!**/.env.example
+**/*.sqlite
+**/*.sqlite3
+**/*.db
+**/*.jks
+**/*.keystore
+**/node_modules/
+**/build/
+**/dist/

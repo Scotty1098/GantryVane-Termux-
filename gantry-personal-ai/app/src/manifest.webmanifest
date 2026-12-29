@@ -1,0 +1,12 @@
+{
+  "id": "/",
+  "name": "GANTRY Personal AI",
+  "short_name": "GANTRY AI",
+  "description": "Your personal AI assistant, guide, trainer, and intelligent companion.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050b16",
+  "theme_color": "#071321"
+}
