@@ -28,10 +28,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
-l
-      - - name: Install Android SDK packages
-  run: |
-    sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: Install Android SDK packages
         run: |
           sdkmanager "platform-tools" "platforms;android-37" "build-tools;37.0.0"
 
@@ -44,7 +42,7 @@ l
       - name: Synchronize Capacitor Android
         run: npx cap sync android
 
-      - name: Build Android App Bundle
+      - name: Build Android App Bundle and APK
         working-directory: android
         run: |
           chmod +x gradlew
@@ -62,6 +60,6 @@ l
         uses: actions/upload-artifact@v4
         with:
           name: GANTRY-Personal-AI-Android-APK
-          path: android/app/build/outputs/apk/release/*.apkk
+          path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
