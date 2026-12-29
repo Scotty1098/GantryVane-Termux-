@@ -2,7 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const initSqlJs = require("sql.js");
 
-const DATA_DIR = path.join(__dirname, "..", "data");
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "..", "data");
 const DB_FILE = path.join(DATA_DIR, "gantryvane.sqlite");
 
 async function openDatabase() {
@@ -22,7 +22,7 @@ async function openDatabase() {
       email TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL,
-      portal TEXT NOT NULL,
+      workspace TEXT NOT NULL,
       department TEXT,
       status TEXT NOT NULL DEFAULT 'pending',
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -57,6 +57,15 @@ async function openDatabase() {
       FOREIGN KEY (user_id) REFERENCES users(id)
     );
   `);
+
+  const userColumns = db.exec("PRAGMA table_info(users)");
+  const columnNames = userColumns.length
+    ? userColumns[0].values.map(row => row[1])
+    : [];
+
+  if (columnNames.includes("portal") && !columnNames.includes("workspace")) {
+    db.run("ALTER TABLE users RENAME COLUMN portal TO workspace");
+  }
 
   function save() {
     const tempFile = DB_FILE + ".tmp";

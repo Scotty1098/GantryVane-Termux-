@@ -53,3 +53,30 @@ app-backup-*/
 
 # Logs
 npm-debug.log*
+
+# GantryVane private deployment data
+/data/
+/backups/
+/logs/
+/app/src/dist/
+
+# Local development backups
+*.backup
+*.bak
+*.before-*
+*.pre-*
+*.sqlite
+*.sqlite3
+
+# Android build output
+/android/.gradle/
+/android/build/
+
+# Additional server backup files
+*.agency-backup
+*.employee-backup
+*.repair-backup
+*.backup-*
+*.backup
+*.pre-*
+*.before-*

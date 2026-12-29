@@ -1,4 +1,9 @@
+const crypto = require("crypto");
 const { ensureEmployeeSchema } = require("./employee-schema");
+const {
+  ensureAccessCardSchema,
+  createAccessCard
+} = require("./access-card-schema");
 const express = require("express");
 const helmet = require("helmet");
 const { rateLimit } = require("express-rate-limit");
@@ -12,15 +17,47 @@ const {
   createSessionToken,
   hashSessionToken
 } = require("./security");
+const { ensurePersonalAISchema } = require("./personal-ai-schema");
+const { ensureInvitationSchema } = require("./invitation-schema");
+const { ensureMessagingSchema } = require("./messaging-schema");
+const { ensurePhoneSchema } = require("./phone-schema");
+const { ensurePhoneContactsSchema } = require("./phone-contacts-schema");
+const { ensureSubscriptionSchema } = require("./subscription-schema");
+const { ensureOrganizationApprovalSchema } = require("./organization-approval-schema");
+const { ensureAgencyAccessSchema } = require("./agency-access-schema");
+const { registerPhoneRoutes } = require("./phone");
 
+
+const { registerPhoneContactsRoutes } = require("./phone-contacts");
+const { registerPersonalAIRoutes } = require("./personal-ai");
+const { registerPaymentRoutes } = require("./payments");
+const { registerAnnouncementRoutes } = require("./announcements");
+const { registerMessagingRoutes } = require("./messaging");
+const { registerPersonalInvitationRoutes } = require("./personal-invitations");
+const { registerAgencyAccessRoutes } = require("./agency-access");
+const { registerAgencyInvitationRoutes } = require("./agency-invitations");
 async function startServer() {
   const app = express();
   const { db, save } = await openDatabase();
   ensureEmployeeSchema(db, save);
+  ensureAccessCardSchema(db, save);
+  ensurePersonalAISchema(db, save);
+  ensureInvitationSchema(db, save);
+  ensureMessagingSchema(db, save);
+  ensurePhoneSchema(db, save);
+  ensurePhoneContactsSchema(db, save);
+  ensureSubscriptionSchema(db, save);
+  ensureOrganizationApprovalSchema(db, save);
+  ensureAgencyAccessSchema(db, save);
 
   app.disable("x-powered-by");
   app.use(helmet());
-  app.use(express.json({ limit: "20kb" }));
+  app.use(express.json({
+    limit: "1mb",
+    verify: (req, res, buf) => {
+      req.rawBody = Buffer.from(buf);
+    }
+  }));
 
   app.use("/api/", rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -76,7 +113,7 @@ async function startServer() {
 
     const session = queryOne(`
       SELECT users.id, users.email, users.role,
-             users.portal, users.department, users.status
+             users.workspace, users.department, users.status
       FROM sessions
       JOIN users ON users.id = sessions.user_id
       WHERE sessions.token_hash = ?
@@ -95,6 +132,52 @@ async function startServer() {
     next();
   }
 
+  registerPersonalAIRoutes(app, {
+    db,
+    save,
+    queryOne,
+    authenticate,
+    rateLimit
+  });
+
+  registerMessagingRoutes(app, {
+  db,
+  save,
+  queryOne,
+  authenticate,
+  rateLimit
+});
+
+  registerPhoneRoutes(app, { db, save, queryOne, authenticate });
+  registerPhoneContactsRoutes(app, { db, save, authenticate });
+
+  registerPersonalInvitationRoutes(app, {
+    db,
+    save,
+    queryOne,
+    authenticate,
+    rateLimit,
+    hashPassword,
+    createAccessCard,
+    createLoginSession
+  });
+
+  registerAgencyAccessRoutes(app, { db, save, queryOne, authenticate, rateLimit });
+  registerAgencyInvitationRoutes(app, { db, save, queryOne, authenticate, rateLimit });
+
+  registerAnnouncementRoutes(app, {
+    db,
+    save,
+    queryOne,
+    authenticate
+  });
+
+  registerPaymentRoutes(app, {
+    db,
+    save,
+    queryOne,
+    authenticate
+  });
   app.get("/api/health", (req, res) => {
     res.json({
       success: true,
@@ -104,16 +187,294 @@ async function startServer() {
     });
   });
 
-  app.get("/api/database", (req, res) => {
-    const result = db.exec(
-      "SELECT name FROM sqlite_master WHERE type='table'"
+
+
+  // Organization applications and founder-only review.
+app.post("/api/company/applications", authLimiter, (req, res) => {
+  try {
+    const company = typeof req.body.company === "string" ? req.body.company.trim() : "";
+    const representative = typeof req.body.representative === "string" ? req.body.representative.trim() : "";
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const position = typeof req.body.position === "string" ? req.body.position.trim() : "";
+    const authorizationContact = typeof req.body.authorizationContact === "string"
+      ? req.body.authorizationContact.trim() : "";
+
+    if (!company || company.length > 150 ||
+        !representative || representative.length > 150 ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
+        position.length > 100 || authorizationContact.length > 254) {
+      return res.status(400).json({
+        success: false,
+        error: "Valid company, representative, email, and optional contact details are required"
+      });
+    }
+
+    const duplicate = queryOne(
+      "SELECT id FROM company_applications WHERE lower(company) = lower(?) AND lower(email) = lower(?) AND status = 'pending'",
+      [company, email]
     );
 
-    const tables = result.length
-      ? result[0].values.map(row => row[0])
-      : [];
+    if (duplicate) {
+      return res.status(409).json({
+        success: false,
+        error: "A pending application already exists for this company and email"
+      });
+    }
 
-    res.json({ success: true, tables });
+    const reference = crypto.randomBytes(12).toString("hex");
+
+    db.run(
+      "INSERT INTO company_applications (reference, company, representative, email, position, authorization_contact) VALUES (?, ?, ?, ?, ?, ?)",
+      [reference, company, representative, email, position || null, authorizationContact || null]
+    );
+    save();
+
+    res.status(201).json({
+      success: true,
+      reference,
+      status: "pending",
+      message: "Application submitted for founder review. Submission does not grant organization or employee access."
+    });
+  } catch (error) {
+    console.error("Organization application error:", error.message);
+    res.status(500).json({ success: false, error: "Could not submit organization application" });
+  }
+});
+
+app.get("/api/founder/company-applications", authenticate, (req, res) => {
+  if (req.user.role !== "founder") {
+    return res.status(403).json({ success: false, error: "Founder authorization required" });
+  }
+
+  const result = db.exec(
+    "SELECT id, reference, company, representative, email, position, authorization_contact, status, submitted_at FROM company_applications WHERE status = 'pending' ORDER BY submitted_at"
+  );
+
+  const applications = result.length
+    ? result[0].values.map(row =>
+        Object.fromEntries(result[0].columns.map((column, i) => [column, row[i]]))
+      )
+    : [];
+
+  res.json({ success: true, applications });
+});
+
+app.post("/api/founder/company-applications/:id/decision", authenticate, (req, res) => {
+  if (req.user.role !== "founder") {
+    return res.status(403).json({ success: false, error: "Founder authorization required" });
+  }
+
+  const id = Number(req.params.id);
+  const decision = req.body.decision;
+  const notes = typeof req.body.notes === "string" ? req.body.notes.trim() : "";
+
+  if (!Number.isSafeInteger(id) || id < 1 ||
+      !["approved", "rejected"].includes(decision) || notes.length > 1000) {
+    return res.status(400).json({ success: false, error: "Invalid application decision or notes" });
+  }
+
+  const application = queryOne(
+    "SELECT id, company, status FROM company_applications WHERE id = ?",
+    [id]
+  );
+
+  if (!application || application.status !== "pending") {
+    return res.status(404).json({ success: false, error: "Pending application not found" });
+  }
+
+  try {
+    db.run("BEGIN TRANSACTION");
+
+    let organizationId = null;
+
+    if (decision === "approved") {
+      db.run(
+        "INSERT INTO organizations (name, status, verified_at) VALUES (?, 'verified', ?)",
+        [application.company, new Date().toISOString()]
+      );
+      organizationId = db.exec("SELECT last_insert_rowid()")[0].values[0][0];
+    }
+
+    db.run(
+      "UPDATE company_applications SET status = ?, reviewed_by = ?, reviewed_at = ?, review_notes = ?, organization_id = ? WHERE id = ? AND status = 'pending'",
+      [decision, req.user.id, new Date().toISOString(), notes || null, organizationId, id]
+    );
+
+    db.run(
+      "INSERT INTO company_application_reviews (application_id, reviewer_user_id, decision, notes) VALUES (?, ?, ?, ?)",
+      [id, req.user.id, decision, notes || null]
+    );
+
+    db.run(
+      "INSERT INTO audit_log (user_id, action, details) VALUES (?, ?, ?)",
+      [req.user.id, "organization_application_" + decision, "Application ID " + id + "; company: " + application.company]
+    );
+
+    db.run("COMMIT");
+    save();
+
+    res.json({
+      success: true,
+      applicationId: id,
+      decision,
+      organizationId,
+      message: decision === "approved"
+        ? "Organization approved. Manager assignment and employee enrollment remain separate."
+        : "Organization application rejected."
+    });
+  } catch (error) {
+    try { db.run("ROLLBACK"); } catch {}
+    console.error("Organization decision error:", error.message);
+    res.status(500).json({ success: false, error: "Could not record organization decision" });
+  }
+});
+
+// Founder-only appointment of an existing organization manager.
+app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
+  if (req.user.role !== "founder") {
+    return res.status(403).json({
+      success: false,
+      error: "Founder authorization required"
+    });
+  }
+
+  const organizationId = Number(req.body.organizationId);
+  const email = typeof req.body.email === "string"
+    ? req.body.email.trim().toLowerCase() : "";
+
+  if (!Number.isSafeInteger(organizationId) || organizationId < 1 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    return res.status(400).json({
+      success: false,
+      error: "A valid organization ID and account email are required"
+    });
+  }
+
+  const organization = queryOne(
+    "SELECT id, name FROM organizations WHERE id = ? AND status = 'verified'",
+    [organizationId]
+  );
+
+  if (!organization) {
+    return res.status(404).json({
+      success: false,
+      error: "Verified organization not found"
+    });
+  }
+
+  const user = queryOne(
+    "SELECT id, email, role, status FROM users WHERE lower(email) = lower(?)",
+    [email]
+  );
+
+  if (!user || user.status !== "active" || user.role === "founder") {
+    return res.status(404).json({
+      success: false,
+      error: "An eligible active user account was not found"
+    });
+  }
+
+  const existing = queryOne(
+    "SELECT id, organization_id, status FROM company_managers WHERE user_id = ?",
+    [user.id]
+  );
+
+  if (existing) {
+    return res.status(409).json({
+      success: false,
+      error: "This user already has a manager assignment. Review it before making changes."
+    });
+  }
+
+  try {
+    db.run("BEGIN TRANSACTION");
+
+    db.run(
+      "INSERT INTO company_managers (organization_id, user_id, status) VALUES (?, ?, 'active')",
+      [organizationId, user.id]
+    );
+
+    db.run(
+      "UPDATE users SET role = 'company_manager', workspace = 'company' WHERE id = ?",
+      [user.id]
+    );
+
+    db.run(
+      "INSERT INTO audit_log (user_id, action, details) VALUES (?, ?, ?)",
+      [
+        req.user.id,
+        "organization_manager_appointed",
+        "User ID " + user.id + " appointed to organization " +
+          organization.name + " (ID " + organizationId + ")"
+      ]
+    );
+
+    db.run("COMMIT");
+    save();
+
+    res.status(201).json({
+      success: true,
+      organizationId,
+      managerUserId: user.id,
+      managerEmail: user.email,
+      message: "Manager appointed. Employee enrollment and subscription access remain separate."
+    });
+  } catch (error) {
+    try { db.run("ROLLBACK"); } catch {}
+    console.error("Manager appointment error:", error.message);
+    res.status(500).json({
+      success: false,
+      error: "Could not appoint organization manager"
+    });
+  }
+});
+
+// A signed-in user can view only their own access card.
+  app.get("/api/access-card/me", authenticate, (req, res) => {
+    const card = queryOne(
+      `SELECT card_number, access_level, status, issued_at
+       FROM access_cards WHERE user_id = ?`,
+      [req.user.id]
+    );
+
+    const ai = queryOne(
+      `SELECT ai_name, avatar_key, preferences
+       FROM personal_ai_profiles WHERE user_id = ?`,
+      [req.user.id]
+    );
+
+    if (!card || !ai) {
+      return res.status(404).json({
+        success: false,
+        error: "Access card or Personal AI profile not found"
+      });
+    }
+
+    res.json({
+      success: true,
+      card,
+      personalAI: ai
+    });
+  });
+
+  // Authorized scanner accounts can verify all five card levels.
+  app.post("/api/access-card/verify", authLimiter, authenticate, (req, res) => {
+    if (req.user.role !== "access_scanner") {
+      return res.status(403).json({ success: false, accessGranted: false, error: "Authorized scanner account required" });
+    }
+    const credential = typeof req.body.credential === "string" ? req.body.credential.trim() : "";
+    if (!/^[a-f0-9]{48}$/i.test(credential)) {
+      return res.status(400).json({ success: false, accessGranted: false, error: "Invalid card credential" });
+    }
+    const suppliedHash = crypto.createHash("sha256").update(credential).digest("hex");
+    const card = queryOne("SELECT card_number, access_level, status FROM access_cards WHERE credential_hash = ?", [suppliedHash]);
+    if (!card) {
+      return res.status(403).json({ success: true, accessGranted: false, error: "Card not recognized" });
+    }
+    if (card.status !== "active") {
+      return res.status(403).json({ success: true, accessGranted: false, cardNumber: card.card_number, accessLevel: card.access_level, cardStatus: card.status, error: "Card is not active" });
+    }
+    res.json({ success: true, accessGranted: true, cardNumber: card.card_number, accessLevel: card.access_level, cardStatus: card.status });
   });
 
   // Public citizen registration only.
@@ -149,19 +510,21 @@ async function startServer() {
 
       db.run(`
         INSERT INTO users
-          (email, password_hash, role, portal, status)
+          (email, password_hash, role, workspace, status)
         VALUES (?, ?, 'citizen', 'citizen', 'active')
       `, [email, passwordHash]);
 
       const user = queryOne(
-        "SELECT id, email, role, portal, status FROM users WHERE email = ?",
+        "SELECT id, email, role, workspace, status FROM users WHERE email = ?",
         [email]
       );
 
+      const issuedCard = createAccessCard(db, save, user.id);
       const session = createLoginSession(user.id);
 
       res.status(201).json({
         success: true,
+        accessCard: issuedCard ? { cardNumber: issuedCard.cardNumber, credential: issuedCard.credential } : null,
         user,
         token: session.token,
         expires: session.expires
@@ -222,7 +585,7 @@ async function startServer() {
           id: user.id,
           email: user.email,
           role: user.role,
-          portal: user.portal
+          workspace: user.workspace
         },
         token: session.token,
         expires: session.expires
@@ -259,7 +622,267 @@ async function startServer() {
     });
   });
 
-  const server = app.listen(3000, "127.0.0.1", () => {
+
+  // Employee invitation management.
+  app.post("/api/company/employees/invitations", authenticate, (req, res) => {
+    try {
+      if (req.user.role !== "company_manager") {
+        return res.status(403).json({ success: false, error: "Company manager access required" });
+      }
+
+      const email = typeof req.body.email === "string"
+        ? req.body.email.trim().toLowerCase() : "";
+      const department = typeof req.body.department === "string"
+        ? req.body.department.trim() : "";
+      const position = typeof req.body.position === "string"
+        ? req.body.position.trim() : "";
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+          email.length > 254 || !department || department.length > 100 ||
+          position.length > 100) {
+        return res.status(400).json({ success: false, error: "Valid email and department are required" });
+      }
+
+      const manager = queryOne(
+        "SELECT organization_id FROM company_managers WHERE user_id = ? AND status = 'active'",
+        [req.user.id]
+      );
+
+      if (!manager) {
+        return res.status(403).json({ success: false, error: "Manager organization access not found" });
+      }
+
+      const org = queryOne(
+        "SELECT id FROM organizations WHERE id = ? AND status = 'verified'",
+        [manager.organization_id]
+      );
+
+      if (!org) {
+        return res.status(403).json({ success: false, error: "Organization is not verified" });
+      }
+
+      const supervisor = queryOne(
+        "SELECT supervisor_user_id FROM department_supervisors WHERE organization_id = ? AND department = ? AND status = 'active'",
+        [manager.organization_id, department]
+      );
+
+      if (!supervisor) {
+        return res.status(400).json({ success: false, error: "No active supervisor is assigned to this department" });
+      }
+
+      if (queryOne("SELECT id FROM users WHERE email = ?", [email])) {
+        return res.status(409).json({ success: false, error: "An account already exists for this email" });
+      }
+
+      if (queryOne(
+        "SELECT id FROM employee_invitations WHERE organization_id = ? AND email = ? AND status IN ('pending_approval', 'approved')",
+        [manager.organization_id, email]
+      )) {
+        return res.status(409).json({ success: false, error: "An active invitation already exists" });
+      }
+
+      const token = crypto.randomBytes(32).toString("hex");
+      const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+      const reference = crypto.randomBytes(12).toString("hex");
+      const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+      db.run(
+        "INSERT INTO employee_invitations (reference, organization_id, invited_by, supervisor_user_id, email, department, position, invite_token_hash, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [reference, manager.organization_id, req.user.id, supervisor.supervisor_user_id, email, department, position || null, tokenHash, expires]
+      );
+      save();
+
+      res.status(201).json({
+        success: true,
+        reference,
+        status: "pending_approval",
+        supervisorAssigned: true,
+        expiresAt: expires,
+        developmentActivationToken: token,
+        notice: "Local development token only. No email has been sent."
+      });
+    } catch (error) {
+      console.error("Employee invitation error:", error.message);
+      res.status(500).json({ success: false, error: "Could not create invitation" });
+    }
+  });
+
+  // A supervisor can see only their own assigned department requests.
+  app.get("/api/company/employees/review", authenticate, (req, res) => {
+    if (req.user.role !== "department_supervisor") {
+      return res.status(403).json({ success: false, error: "Department supervisor access required" });
+    }
+
+    const result = db.exec(
+      "SELECT id, reference, email, department, position, status, expires_at, created_at FROM employee_invitations WHERE supervisor_user_id = " +
+      Number(req.user.id) + " AND status = 'pending_approval' ORDER BY created_at"
+    );
+
+    const rows = result.length
+      ? result[0].values.map(row =>
+          Object.fromEntries(result[0].columns.map((column, i) => [column, row[i]]))
+        )
+      : [];
+
+    res.json({ success: true, invitations: rows });
+  });
+
+  // Only the supervisor assigned to an invitation may decide it.
+  app.post("/api/company/employees/:id/decision", authenticate, (req, res) => {
+    if (req.user.role !== "department_supervisor") {
+      return res.status(403).json({ success: false, error: "Department supervisor access required" });
+    }
+
+    const id = Number(req.params.id);
+    const decision = req.body.decision;
+
+    if (!Number.isSafeInteger(id) || id < 1 ||
+        !["approved", "rejected"].includes(decision)) {
+      return res.status(400).json({ success: false, error: "Invalid invitation or decision" });
+    }
+
+    const invitation = queryOne(
+      "SELECT id, status FROM employee_invitations WHERE id = ? AND supervisor_user_id = ?",
+      [id, req.user.id]
+    );
+
+    if (!invitation || invitation.status !== "pending_approval") {
+      return res.status(404).json({ success: false, error: "Pending invitation not found for this supervisor" });
+    }
+
+    db.run(
+      "INSERT INTO employee_approval_history (invitation_id, supervisor_user_id, decision) VALUES (?, ?, ?)",
+      [id, req.user.id, decision]
+    );
+
+    db.run(
+      "UPDATE employee_invitations SET status = ?, approved_at = ? WHERE id = ? AND status = 'pending_approval'",
+      [decision, decision === "approved" ? new Date().toISOString() : null, id]
+    );
+
+    save();
+    res.json({ success: true, reference: invitation.id, status: decision });
+  });
+
+
+  // Development employee activation.
+  // The invitation token must be securely delivered to the employee.
+  app.post("/api/company/employees/activate", authLimiter, async (req, res) => {
+    try {
+      const reference = typeof req.body.reference === "string"
+        ? req.body.reference.trim() : "";
+      const token = typeof req.body.token === "string"
+        ? req.body.token.trim() : "";
+      const password = req.body.password;
+
+      if (!reference || !/^[a-f0-9]{64}$/i.test(token)) {
+        return res.status(400).json({
+          success: false,
+          error: "Valid invitation reference and activation token required"
+        });
+      }
+
+      const invitation = queryOne(
+        `SELECT * FROM employee_invitations
+         WHERE reference = ? AND status = 'approved'
+         AND expires_at > ?`,
+        [reference, new Date().toISOString()]
+      );
+
+      if (!invitation) {
+        return res.status(403).json({
+          success: false,
+          error: "Invitation is not approved or has expired"
+        });
+      }
+
+      const suppliedHash = crypto.createHash("sha256")
+        .update(token).digest("hex");
+
+      const expected = Buffer.from(invitation.invite_token_hash, "hex");
+      const supplied = Buffer.from(suppliedHash, "hex");
+
+      if (
+        expected.length !== supplied.length ||
+        !crypto.timingSafeEqual(expected, supplied)
+      ) {
+        return res.status(403).json({
+          success: false,
+          error: "Invalid activation token"
+        });
+      }
+
+      if (queryOne(
+        "SELECT id FROM users WHERE email = ?",
+        [invitation.email]
+      )) {
+        return res.status(409).json({
+          success: false,
+          error: "An account already exists for this email"
+        });
+      }
+
+      const passwordHash = await hashPassword(password);
+
+      db.run("BEGIN TRANSACTION");
+
+      db.run(
+        `INSERT INTO users
+         (email, password_hash, role, workspace, department, status)
+         VALUES (?, ?, 'employee', 'employee', ?, 'active')`,
+        [invitation.email, passwordHash, invitation.department]
+      );
+
+      const user = queryOne(
+        "SELECT id, email, role, workspace, department, status FROM users WHERE email = ?",
+        [invitation.email]
+      );
+
+      db.run(
+        `UPDATE employee_invitations
+         SET status = 'activated', activated_user_id = ?
+         WHERE id = ? AND status = 'approved'`,
+        [user.id, invitation.id]
+      );
+
+      db.run("COMMIT");
+      const issuedCard = createAccessCard(db, save, user.id);
+      save();
+
+      const session = createLoginSession(user.id);
+
+      return res.status(201).json({
+        success: true,
+        accessCard: issuedCard ? { cardNumber: issuedCard.cardNumber, credential: issuedCard.credential } : null,
+        user,
+        token: session.token,
+        expires: session.expires
+      });
+
+    } catch (error) {
+      try { db.run("ROLLBACK"); } catch {}
+
+      if (error.message.includes("Password must")) {
+        return res.status(400).json({
+          success: false,
+          error: error.message
+        });
+      }
+
+      console.error("Employee activation error:", error.message);
+      return res.status(500).json({
+        success: false,
+        error: "Employee activation failed"
+      });
+    }
+  });
+
+  app.use(express.static(require("path").join(__dirname, "../app/src/dist")));
+
+  const PORT = Number(process.env.PORT) || 3000;
+  const HOST = process.env.HOST || "0.0.0.0";
+
+  const server = app.listen(PORT, HOST, () => {
     console.log("GantryVane API running on port 3000");
     console.log("Authentication endpoints enabled");
     console.log("Database connected");

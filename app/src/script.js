@@ -1,17 +1,28 @@
-const portals = [
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/service-worker.js")
+      .then(() => console.log("GantryVane notifications service ready."))
+      .catch(error => console.error("Service worker registration failed:", error));
+  });
+}
+
+const workspaces = [
   ["AI Command Center","ai"],
-  ["Employee Portal","employee"],
-  ["Company Portal","company"],
-  ["Government Portal","government"],
-  ["Military Portal","military"],
+ ["GANTRY Personal AI","gantry"],
+  ["Employee Workspace","employee"],
+  ["Company Workspace","company"],
+  ["Agency Access","agency"],
   ["Research Laboratory","research"],
-  ["Vatican Archive","vatican"],
-  ["World Religions Lab","religions"],
   ["Scientific Evidence Lab","evidence"],
   ["World Origins","origins"],
   ["Universal Timeline","timeline"],
   ["3D/4D Time Navigator","time"],
-  ["Nanotechnology Laboratory","nanotech"]
+  ["Nanotechnology Laboratory","nanotech"],
+  ["GANTRY TELEPATHY","telepathy"],
+  ["Founder Invitation Center","invitations"],
+  ["GANTRY Terminal & Developer Environment","terminal"],
+  ["GANTRY Phone Connection","phone"]
 ];
 
 const companies = [
@@ -31,18 +42,316 @@ function home() {
       <h1>GANTRYVANE</h1>
       <p>Advanced Innovation, Research & AI World</p>
     </header>
+    <section id="gvPublicAnnouncements" class="workspace-card">
+      <h2>Founder Public Announcements</h2>
+      <p>Official updates and messages from the founder.</p>
+      <div id="gvAnnouncementList">Loading announcements...</div>
+      <div id="gvAnnouncementEditor"></div>
+    </section>
     <h2>Main Command Center</h2>
     <div class="cards">
-      ${portals.map(p => `
-        <button class="portal" data-route="${p[1]}">
+      ${workspaces.map(p => `
+        <button class="workspace-card" data-route="${p[1]}">
           <strong>${p[0]}</strong>
           <p>Enter workspace →</p>
         </button>
       `).join("")}
     </div>
   `;
+  loadFounderAnnouncements();
 }
 
+async function loadFounderAnnouncements() {
+  const list = document.getElementById("gvAnnouncementList");
+  const editor = document.getElementById("gvAnnouncementEditor");
+  if (!list || !editor) return;
+
+  try {
+    const response = await fetch("/api/announcements");
+    if (!response.ok) throw new Error("Announcement request failed.");
+
+    const result = await response.json();
+    list.textContent = "";
+
+    if (!result.announcements || result.announcements.length === 0) {
+      const empty = document.createElement("p");
+      empty.textContent = "No public announcements yet.";
+      list.appendChild(empty);
+    } else {
+      result.announcements.forEach(item => {
+        const article = document.createElement("article");
+        const heading = document.createElement("h3");
+        const body = document.createElement("p");
+
+        heading.textContent = item.title;
+        body.textContent = item.body;
+        body.style.whiteSpace = "pre-wrap";
+
+        article.append(heading, body);
+        list.appendChild(article);
+      });
+    }
+
+    const token = localStorage.getItem("gv_session_token");
+    if (!token) return;
+
+    const founderResponse = await fetch("/api/founder/announcements", {
+      headers: { Authorization: "Bearer " + token }
+    });
+    if (!founderResponse.ok) return;
+
+    const form = document.createElement("form");
+    const title = document.createElement("input");
+    title.name = "title";
+    title.maxLength = 160;
+    title.required = true;
+    title.placeholder = "Announcement title";
+    title.value = "A Message to Elon Musk";
+
+    const message = document.createElement("textarea");
+    message.name = "body";
+    message.required = true;
+    message.maxLength = 12000;
+    message.rows = 12;
+    message.style.width = "100%";
+    message.value = `Elon,
+
+If I can build GantryVane and everything I have planned for it using nothing more than an Android phone, imagine what I could accomplish with the resources, engineering teams, and opportunities at SpaceX.
+
+I'm building something much bigger than an app. I'm working toward a vision involving AI, advanced technology, simulation, automation, and innovation.
+
+I believe in thinking beyond limitations and proving what's possible through hard work and determination.
+
+So I have a question for you:
+
+How about giving me an opportunity to work at SpaceX?
+
+I'd welcome the chance to show you what I can build, what I can contribute, and what I could accomplish as part of your team.
+
+Sometimes you just have to ask.
+
+— Founder and Creator of GantryVane`;
+
+    const publish = document.createElement("button");
+    publish.type = "submit";
+    publish.textContent = "Publish Announcement";
+
+    const status = document.createElement("p");
+    status.setAttribute("aria-live", "polite");
+
+    form.append(title, message, publish, status);
+    editor.appendChild(form);
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      publish.disabled = true;
+      status.textContent = "Publishing...";
+
+      try {
+        const publishResponse = await fetch("/api/founder/announcements", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + token
+          },
+          body: JSON.stringify({
+            title: title.value,
+            body: message.value
+          })
+        });
+
+        const published = await publishResponse.json();
+        if (!publishResponse.ok || !published.success) {
+          throw new Error(published.error || "Publishing failed.");
+        }
+
+        status.textContent = "Announcement published successfully.";
+        await loadFounderAnnouncements();
+      } catch (error) {
+        status.textContent = error.message || "Could not publish announcement.";
+        publish.disabled = false;
+      }
+    });
+  } catch (error) {
+    list.textContent = "Announcements are temporarily unavailable.";
+    console.error("Announcement loading failed:", error);
+  }
+}
+
+async function loadEmployeeWorkspace() {
+  const token = localStorage.getItem("gv_session_token");
+  if (!token) return;
+
+  try {
+    const authResponse = await fetch("/api/auth/me", {
+      headers: { Authorization: "Bearer " + token }
+    });
+    if (!authResponse.ok) return;
+
+    const auth = await authResponse.json();
+    const role = auth.user.role;
+    if (role !== "company_manager" && role !== "department_supervisor") return;
+
+    const main = document.querySelector("main");
+    if (!main) return;
+
+    const section = document.createElement("section");
+    section.className = "workspace-card";
+    section.id = "gvEmployeeWorkspace";
+
+    const heading = document.createElement("h2");
+    heading.textContent = "Employee Account Management";
+    section.appendChild(heading);
+
+    if (role === "company_manager") {
+      const description = document.createElement("p");
+      description.textContent = "Create an employee invitation. The assigned department supervisor must approve it.";
+      section.appendChild(description);
+
+      const form = document.createElement("form");
+      form.innerHTML =
+        '<input name="email" type="email" placeholder="Employee work email" required>' +
+        '<input name="department" placeholder="Assigned department" required>' +
+        '<input name="position" placeholder="Job title (optional)">' +
+        '<button type="submit">Create Employee Invitation</button>';
+
+      const message = document.createElement("p");
+      message.setAttribute("aria-live", "polite");
+
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const data = new FormData(form);
+        message.textContent = "Creating invitation...";
+
+        try {
+          const response = await fetch("/api/company/employees/invitations", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: "Bearer " + token
+            },
+            body: JSON.stringify({
+              email: data.get("email"),
+              department: data.get("department"),
+              position: data.get("position")
+            })
+          });
+
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "Invitation failed.");
+
+          message.textContent =
+            "Invitation " + result.reference + " created. Status: " + result.status +
+            ". Development activation token: " + result.developmentActivationToken +
+            ". No email has been sent. Keep this token private.";
+          form.reset();
+        } catch (error) {
+          message.textContent = error.message;
+        }
+      });
+
+      section.appendChild(form);
+      section.appendChild(message);
+    }
+
+    if (role === "department_supervisor") {
+      const description = document.createElement("p");
+      description.textContent = "Review employee requests assigned to your department.";
+      section.appendChild(description);
+
+      const list = document.createElement("div");
+      section.appendChild(list);
+
+      const loadReviews = async () => {
+        list.replaceChildren();
+        const loading = document.createElement("p");
+        loading.textContent = "Loading assigned requests...";
+        list.appendChild(loading);
+
+        try {
+          const response = await fetch("/api/company/employees/review", {
+            headers: { Authorization: "Bearer " + token }
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "Could not load requests.");
+
+          list.replaceChildren();
+          if (!result.invitations.length) {
+            const empty = document.createElement("p");
+            empty.textContent = "There are no pending employee requests assigned to you.";
+            list.appendChild(empty);
+            return;
+          }
+
+          result.invitations.forEach(invitation => {
+            const card = document.createElement("article");
+            card.className = "workspace-card";
+
+            const details = document.createElement("p");
+            details.textContent =
+              "Reference: " + invitation.reference +
+              " | Email: " + invitation.email +
+              " | Department: " + invitation.department +
+              " | Position: " + (invitation.position || "Not specified");
+            card.appendChild(details);
+
+            ["approved", "rejected"].forEach(decision => {
+              const button = document.createElement("button");
+              button.type = "button";
+              button.textContent = decision === "approved" ? "Approve" : "Reject";
+
+              button.addEventListener("click", async () => {
+                button.disabled = true;
+                try {
+                  const decisionResponse = await fetch(
+                    "/api/company/employees/" + invitation.id + "/decision",
+                    {
+                      method: "POST",
+                      headers: {
+                        "Content-Type": "application/json",
+                        Authorization: "Bearer " + token
+                      },
+                      body: JSON.stringify({ decision })
+                    }
+                  );
+                  const outcome = await decisionResponse.json();
+                  if (!decisionResponse.ok) {
+                    throw new Error(outcome.error || "Decision could not be saved.");
+                  }
+                  await loadReviews();
+                } catch (error) {
+                  button.disabled = false;
+                  alert(error.message);
+                }
+              });
+
+              card.appendChild(button);
+            });
+
+            list.appendChild(card);
+          });
+        } catch (error) {
+          list.replaceChildren();
+          const failure = document.createElement("p");
+          failure.textContent = error.message;
+          list.appendChild(failure);
+        }
+      };
+
+      const refresh = document.createElement("button");
+      refresh.type = "button";
+      refresh.textContent = "Refresh Requests";
+      refresh.addEventListener("click", loadReviews);
+      section.appendChild(refresh);
+
+      loadReviews();
+    }
+
+    main.appendChild(section);
+  } catch (error) {
+    console.error("Employee workspace could not load:", error);
+  }
+}
 
 function companyPage() {
   app.innerHTML = `
@@ -59,7 +368,7 @@ function companyPage() {
 
       <div class="cards">
         ${companies.map(c => `
-          <button class="portal" data-company="${c}">${c}</button>
+          <button class="workspace-card" data-company="${c}">${c}</button>
         `).join("")}
       </div>
 
@@ -67,7 +376,7 @@ function companyPage() {
         <hr>
         <h2>${selectedCompany}</h2>
 
-        <section class="portal">
+        <section class="workspace-card">
           <h3>Company Authorization Application</h3>
           <p>Provide the details of the representative submitting this application.</p>
 
@@ -88,7 +397,7 @@ function companyPage() {
           <p id="companyApplicationMessage"></p>
         </section>
 
-        <section class="portal">
+        <section class="workspace-card">
           <h3>Company Verification Center</h3>
           <p>Application records for this selected organization.</p>
           <div>
@@ -105,7 +414,7 @@ function companyPage() {
 
               return companyRecords.length
                 ? companyRecords.map((a, i) => `
-                    <article class="portal">
+                    <article class="workspace-card">
                       <strong>Application ${a.reference || "LEGACY-" + (i + 1)}</strong>
                       <p>Representative: ${a.representative || "Not provided"}</p>
                       <p>Submitted: ${a.submitted ? new Date(a.submitted).toLocaleString() : "Date unavailable"}</p>
@@ -117,7 +426,7 @@ function companyPage() {
           </div>
         </section>
 
-        <section class="portal">
+        <section class="workspace-card">
           <h3>Facility Registration</h3>
           <p>Facility requests remain pending until independently verified.</p>
 
@@ -194,6 +503,7 @@ function companyPage() {
       form.reset();
     });
   }
+  loadEmployeeWorkspace();
 }
 
 function nanotechPage() {
@@ -208,7 +518,7 @@ function nanotechPage() {
       <p>Explore materials, molecular structures and nanoscale engineering.</p>
 
       <div class="cards">
-        <section class="portal">
+        <section class="workspace-card">
           <h3>Molecular Design Studio</h3>
           <p>Create and document theoretical molecular designs.</p>
           <form id="nanoForm">
@@ -230,7 +540,7 @@ function nanotechPage() {
           <div id="nanoResearchLibrary"></div>
         </section>
 
-        <section class="portal">
+        <section class="workspace-card">
           <h3>Interactive 3D Molecular Viewer</h3>
           <p>Explore a sample methane molecule. Drag to rotate and scroll to zoom.</p>
           <label for="moleculeSelect">Choose molecular model:</label>
@@ -245,7 +555,7 @@ function nanotechPage() {
           <p class="muted">Illustrative molecular model, not an experimentally measured structure.</p>
         </section>
 
-        <section class="portal">
+        <section class="workspace-card">
           <h3>Research Divisions</h3>
           <p>Atomic and molecular structures</p>
           <p>Graphene and carbon nanotubes</p>
@@ -254,7 +564,7 @@ function nanotechPage() {
           <p>Material safety and environmental impact</p>
         </section>
 
-        <section class="portal">
+        <section class="workspace-card">
           <h3>Simulation & Safety</h3>
           <p>Future workspace for molecular visualization, material simulations and safety assessments.</p>
           <p class="muted">Simulation results must be distinguished from experimentally verified results.</p>
@@ -461,7 +771,7 @@ function renderNanoResearchLibrary() {
 
   records.forEach((project, index) => {
     const card = document.createElement("section");
-    card.className = "portal";
+    card.className = "workspace-card";
 
     const title = document.createElement("h4");
     title.textContent = project.name || "Untitled research";
@@ -506,7 +816,7 @@ function researchLabPage() {
       <p>Develop ideas, document research and organize findings.</p>
 
       <div class="cards">
-        <section class="portal">
+        <section class="workspace-card">
           <h3>Research Project Workspace</h3>
           <form id="gvResearchForm">
             <input id="gvResearchTitle" placeholder="Research project title" required>
@@ -527,7 +837,7 @@ function researchLabPage() {
           <p id="gvResearchMessage"></p>
         </section>
 
-        <section class="portal">
+        <section class="workspace-card">
           <h3>Mathematics Laboratory</h3>
           <p>Workspace for equations, calculations, proofs and mathematical research.</p>
           <textarea id="gvMathInput" placeholder="Enter an equation or mathematical question"></textarea>
@@ -535,14 +845,14 @@ function researchLabPage() {
           <p id="gvMathMessage">This prototype stores your question locally; it does not yet calculate or prove it.</p>
         </section>
 
-        <section class="portal">
+        <section class="workspace-card">
           <h3>Scientific Evidence</h3>
           <p>Record sources, observations, methods and confidence in findings.</p>
           <p>Future capability: source comparison and evidence verification.</p>
           <button data-route="evidence">Open Scientific Evidence Laboratory</button>
         </section>
 
-        <section class="portal">
+        <section class="workspace-card">
           <h3>3D / 4D Research Environment</h3>
           <p>Explore interactive worlds and evolving simulations.</p>
           <button data-route="time">Open 3D/4D Time Navigator</button>
@@ -550,7 +860,7 @@ function researchLabPage() {
         </section>
       </div>
 
-      <section class="portal">
+      <section class="workspace-card">
         <h3>Research Library</h3>
         <div id="gvResearchList"></div>
       </section>
@@ -576,7 +886,7 @@ function researchLabPage() {
 
     records.forEach((project, index) => {
       const card = document.createElement("section");
-      card.className = "portal";
+      card.className = "workspace-card";
 
       const heading = document.createElement("h4");
       heading.textContent = project.title;
@@ -631,82 +941,1644 @@ function researchLabPage() {
   displayProjects();
 }
 
-function portalPage(id) {
-  if (id === "research") return researchLabPage();
-  if (id === "company") return companyPage();
-  if (id === "nanotech") return nanotechPage();
 
-  const portal = portals.find(p => p[1] === id);
-  if (!portal) return home();
+async function messagingPage() {
+  const token = localStorage.getItem("gv_session_token");
+  if (!token) return accountPage("gantry", "login");
 
-  const requiresAccount = ["government", "company", "employee"].includes(id);
+  const headers = { Authorization: "Bearer " + token };
 
   app.innerHTML = `
     <header>
       <h1>GANTRYVANE</h1>
-      <p>${portal[0]}</p>
+      <p>GANTRY Messaging Center</p>
     </header>
     <button data-route="home">← Main Dashboard</button>
     <main>
-      <h2>${portal[0]}</h2>
+      <h2>Your Conversations</h2>
+      <p>Private conversations are visible only to their members.</p>
+      <p id="gvMessageStatus">Loading conversations…</p>
+      <div id="gvConversationList"></div>
+      <section id="gvChatPanel" hidden>
+        <h3 id="gvChatTitle">Conversation</h3>
+        <div id="gvChatMessages" aria-live="polite"></div>
+        <form id="gvSendMessageForm">
+          <label for="gvMessageText">Message</label>
+          <textarea id="gvMessageText" maxlength="4000" required></textarea>
+          <button type="submit">Send Message</button>
+        </form>
+      </section>
+    </main>
+  `;
+
+  const status = document.querySelector("#gvMessageStatus");
+  const list = document.querySelector("#gvConversationList");
+  const panel = document.querySelector("#gvChatPanel");
+  const messagesBox = document.querySelector("#gvChatMessages");
+  const title = document.querySelector("#gvChatTitle");
+  let selectedId = null;
+
+  function addText(parent, value) {
+    const node = document.createElement("p");
+    node.textContent = value == null ? "" : String(value);
+    parent.appendChild(node);
+  }
+
+  async function loadConversations() {
+    status.textContent = "Loading conversations…";
+    try {
+      const response = await fetch("/api/messages/conversations", { headers });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not load conversations.");
+
+      list.replaceChildren();
+      if (!result.conversations.length) {
+        status.textContent = "No conversations yet. Authorized contacts and new conversation creation will be added next.";
+        return;
+      }
+
+      status.textContent = "";
+      for (const conversation of result.conversations) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = conversation.title ||
+          (conversation.type === "direct" ? "Private conversation" : "Group conversation");
+        button.addEventListener("click", () =>
+          loadMessages(conversation.id, button.textContent)
+        );
+        list.appendChild(button);
+      }
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  }
+
+  async function loadMessages(id, label) {
+    selectedId = id;
+    title.textContent = label;
+    panel.hidden = false;
+    messagesBox.replaceChildren();
+    addText(messagesBox, "Loading messages…");
+
+    try {
+      const response = await fetch(
+        "/api/messages/conversations/" + encodeURIComponent(id),
+        { headers }
+      );
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not load messages.");
+
+      messagesBox.replaceChildren();
+      if (!result.messages.length) addText(messagesBox, "No messages yet.");
+
+      for (const message of result.messages) {
+        addText(messagesBox, "Member " + message.sender_id + ": " + message.content);
+      }
+    } catch (error) {
+      messagesBox.replaceChildren();
+      addText(messagesBox, error.message);
+    }
+  }
+
+  document.querySelector("#gvSendMessageForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!selectedId) return;
+
+    const input = document.querySelector("#gvMessageText");
+    const content = input.value.trim();
+    if (!content) return;
+
+    const button = event.submitter;
+    button.disabled = true;
+
+    try {
+      const response = await fetch(
+        "/api/messages/conversations/" + encodeURIComponent(selectedId),
+        {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({ content })
+        }
+      );
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Message could not be sent.");
+
+      input.value = "";
+      await loadMessages(selectedId, title.textContent);
+      status.textContent = "Message sent.";
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  await loadConversations();
+}
+
+
+function phoneConnectionPage() {
+  return `
+    <section class="workspace-panel">
+      <h2>GANTRY Phone Connection</h2>
+      <p>Connect your phone to GANTRY Personal AI.</p>
+
+      <div class="workspace-card">
+        <h3>Device connection</h3>
+        <p id="gantryPhoneStatus">No phone companion connected</p>
+        <button type="button" id="gantryPairPhone">
+          Connect this phone
+        </button>
+        <button type="button" id="gantryDisconnectPhone">
+          Disconnect phone
+        </button>
+      </div>
+
+      <div class="workspace-card">
+        <h3>Contact synchronization</h3>
+        <p>Synchronize approved contacts between your phone and GANTRY.</p>
+        <label>
+          <input type="checkbox" id="gantryContactSync">
+          Allow contact synchronization
+        </label>
+        <button type="button" id="gantryImportContacts">
+          Import phone contacts
+        </button>
+        <button type="button" id="gantryExportContacts">
+          Export GANTRY contacts
+        </button>
+        <p id="gantryContactStatus">Native phone integration required.</p>
+      </div>
+
+      <div class="workspace-card">
+        <h3>Phone permissions</h3>
+        <p>Phone contacts: <span id="gantryContactsPermission">Not connected</span></p>
+        <p>SMS: <span id="gantrySmsPermission">Not connected</span></p>
+        <p>Notifications: <span id="gantryNotificationPermission">Not connected</span></p>
+          <button type="button" id="gantryRequestNotifications">Enable GANTRY notifications</button>
+        <p>GANTRY only uses phone capabilities that you authorize.</p>
+      </div>
+    </section>
+  `;
+}
+
+async function agencyAccessPage() {
+  const token = localStorage.getItem("gv_session_token");
+
+  if (!token) return accountPage("agency", "login");
+
+  app.innerHTML = `
+    <header>
+      <h1>GANTRYVANE</h1>
+      <p>Secure Agency Access</p>
+    </header>
+    <button data-route="home">← Main Dashboard</button>
+    <main>
+      <h2>Agency Access</h2>
+      <p id="agencyAccessMessage">Checking your agency authorization...</p>
+      <div id="agencyMembershipList"></div>
+    </main>
+  `;
+
+  try {
+    const response = await fetch("/api/agency/me", {
+      headers: { Authorization: "Bearer " + token }
+    });
+
+    const result = await response.json();
+
+    if (response.status === 401) {
+      localStorage.removeItem("gv_session_token");
+      return accountPage("agency", "login");
+    }
+
+    if (!response.ok) {
+      throw new Error(result.error || "Agency authorization check failed.");
+    }
+
+    const message = document.querySelector("#agencyAccessMessage");
+    const list = document.querySelector("#agencyMembershipList");
+    const memberships = result.memberships || [];
+
+    if (!memberships.length) {
+      message.textContent = "Your account does not currently have an active agency membership. An authorized agency administrator must invite you.";
+      return;
+    }
+
+    message.textContent = "Your active agency memberships:";
+    for (const membership of memberships) {
+      const card = document.createElement("section");
+      card.className = "workspace-card";
+
+      const heading = document.createElement("h3");
+      heading.textContent = membership.agencyName;
+
+      const type = document.createElement("p");
+      type.textContent = "Agency type: " + membership.agencyType;
+
+      const role = document.createElement("p");
+      role.textContent = "Access role: " + membership.accessRole;
+
+      card.append(heading, type, role);
+      list.appendChild(card);
+    }
+  } catch (error) {
+    const message = document.querySelector("#agencyAccessMessage");
+    if (message) message.textContent = error.message;
+  }
+}
+
+function workspacePage(id) {
+  if (id === "phone") { app.innerHTML = phoneConnectionPage(); bindPhoneControls(); refreshPhoneDevices(); return; }
+  if (id === "research") return researchLabPage();
+  if (id === "company") return companyPage();
+  if (id === "nanotech") return nanotechPage();
+
+  const workspace = workspaces.find(p => p[1] === id);
+  if (!workspace) return home();
+
+  const requiresAccount = ["company", "employee"].includes(id);
+
+  app.innerHTML = `
+    <header>
+      <h1>GANTRYVANE</h1>
+      <p>${workspace[0]}</p>
+    </header>
+    <button data-route="home">← Main Dashboard</button>
+    <main>
+      <h2>${workspace[0]}</h2>
       ${requiresAccount ? `
         <button data-route="register-${id}">Create Account</button>
         <button data-route="login-${id}">Sign In</button>
       ` : `
-        <p>Welcome to the ${portal[0]}. No account is required.</p>
+        <p>Welcome to the ${workspace[0]}. No account is required.</p>
       `}
-      <p>Portal workspace ready for secure service integration.</p>
+      <p>Workspace ready for secure service integration.</p>
     </main>
   `;
 }
+
 function accountPage(id, mode) {
-  const portal = portals.find(p => p[1] === id);
-  if (!portal) return home();
+  const workspace = workspaces.find(p => p[1] === id);
+  if (!workspace) return home();
+
+  const isPersonalAI = id === "gantry";
+  const title = isPersonalAI ? "GANTRY Personal AI" : workspace[0];
 
   app.innerHTML = `
-    <header><h1>GANTRYVANE</h1></header>
-    <button data-route="${id}">← Back</button>
+    <header>
+      <h1>GANTRYVANE</h1>
+      <p>${title}</p>
+    </header>
+    <button data-route="home">← Main Dashboard</button>
     <main>
-      <h2>${portal[0]} ${mode === "register" ? "Registration" : "Sign In"}</h2>
-      <form id="accountForm">
-        <input type="email" placeholder="Work email" required>
-        <input type="password" placeholder="Password" required>
-        <button type="submit">Continue</button>
-      </form>
-      <p id="accountMessage"></p>
-      <p class="muted">Secure backend authentication is required before account activation.</p>
+      <h2>${mode === "register" ? "Create Your Personal AI Account" : "Sign In"}</h2>
+
+      ${mode === "register" && isPersonalAI ? `
+        <p>Create your own private GANTRY Personal AI account.</p>
+        <form id="accountForm">
+          <input id="accountEmail" type="email"
+            placeholder="Email address" autocomplete="email" required>
+          <input id="accountPassword" type="password"
+            placeholder="Create password (12–128 characters)"
+            minlength="12" maxlength="128"
+            autocomplete="new-password" required>
+          <button type="submit">Create Account</button>
+        </form>
+        <p id="accountMessage"></p>
+        <button data-route="login-gantry">Already have an account? Sign In</button>
+      ` : mode === "register" ? `
+        <p>Restricted account creation.</p>
+        <p>Employee accounts require an authorized company invitation and approval.</p>
+      ` : `
+        <form id="accountForm">
+          <input id="accountEmail" type="email"
+            placeholder="${isPersonalAI ? "Email address" : "Work email"}"
+            autocomplete="email" required>
+          <input id="accountPassword" type="password"
+            placeholder="Password" autocomplete="current-password" required>
+          <button type="submit">Sign In</button>
+        </form>
+        <p id="accountMessage"></p>
+        ${isPersonalAI ? `
+          <button data-route="register-gantry">Create Personal AI Account</button>
+        ` : ""}
+      `}
     </main>
   `;
 
-  document.querySelector("#accountForm").addEventListener("submit", e => {
+  if (mode === "register" && isPersonalAI) {
+    document.querySelector("#accountForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const message = document.querySelector("#accountMessage");
+      message.textContent = "Creating your account...";
+
+      try {
+        const response = await fetch("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: document.querySelector("#accountEmail").value,
+            password: document.querySelector("#accountPassword").value
+          })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.error || "Account registration failed.");
+        }
+
+        if (!result.token) {
+          throw new Error("Account created, but no login session was returned.");
+        }
+
+        localStorage.setItem("gv_session_token", result.token);
+        location.hash = "gantry";
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    });
+
+    return;
+  }
+
+  if (mode !== "login") return;
+
+  document.querySelector("#accountForm").addEventListener("submit", async e => {
     e.preventDefault();
-    document.querySelector("#accountMessage").textContent =
-      "Authentication backend not yet connected.";
+    const message = document.querySelector("#accountMessage");
+    message.textContent = "Signing in...";
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15000);
+
+      let response;
+      try {
+        response = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: document.querySelector("#accountEmail").value,
+            password: document.querySelector("#accountPassword").value
+          }),
+          signal: controller.signal
+        });
+      } catch (error) {
+        if (error.name === "AbortError") {
+          throw new Error("Login timed out. Check that GantryVane server is running.");
+        }
+        throw new Error("Could not connect to GantryVane: " + error.message);
+      } finally {
+        clearTimeout(timeout);
+      }
+
+      const responseText = await response.text();
+      let result;
+      try {
+        result = responseText ? JSON.parse(responseText) : {};
+      } catch {
+        throw new Error("Server returned an invalid login response.");
+      }
+
+      if (!response.ok) throw new Error(result.error || "Sign-in failed.");
+
+      const founderGantryAccess =
+        ["gantry", "telepathy"].includes(id) && result.user.role === "founder";
+      const agencyAccessLogin = id === "agency";
+      const personalAiAccessLogin = id === "gantry";
+
+      if (
+        result.user.workspace !== id &&
+        !founderGantryAccess &&
+        !agencyAccessLogin &&
+        !personalAiAccessLogin
+      ) {
+        await fetch("/api/auth/logout", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + result.token }
+        });
+        throw new Error("This account is not authorized for this workspace.");
+      }
+
+      localStorage.setItem("gv_session_token", result.token);
+      location.hash = id;
+
+    } catch (error) {
+      message.textContent = error.message;
+    }
   });
 }
 
-function render() {
+async function gantryPage(profile = {}) {
+  const token = localStorage.getItem("gv_session_token");
+  const aiName = profile.name || "Sol-A6B1";
+
+  app.innerHTML = `
+    <section class="gantry-shell">
+      <header class="gantry-header">
+        <div>
+          <h1>GANTRY</h1>
+          <p>Your Personal AI Assistant</p>
+        </div>
+        <button data-route="home">← Main Dashboard</button>
+      </header>
+
+      <div class="gantry-status">
+        <span class="gantry-dot"></span>
+        <span id="gantryConnectionStatus">Connecting to ${aiName}...</span>
+      </div>
+
+      <div class="gantry-layout">
+        <aside class="gantry-sidebar">
+          <h2>Command Center</h2>
+          <button id="gantryNewChat">＋ New Conversation</button>
+          <button id="gantryVoice">🎙 Hey Gantry</button>
+          <button id="gantryClear">Clear Conversation View</button>
+
+          <h3>Personal Systems</h3>
+          <div class="gantry-panel">
+            <strong>Security Core</strong>
+            <p>Authenticated personal workspace.</p>
+            <span class="gantry-label">Session protected</span>
+          </div>
+          <div class="gantry-panel">
+            <strong>Personal Memory</strong>
+            <p>Your approved saved memories are available to ${aiName}.</p>
+            <span class="gantry-label">Connected</span>
+          </div>
+          <div class="gantry-panel">
+            <strong>AI Connections</strong>
+            <p>${aiName} is connected to the GantryVane AI service.</p>
+            <span class="gantry-label">Connected</span>
+          </div>
+        </aside>
+
+        <main class="gantry-chat">
+          <div class="gantry-chat-heading">
+            <h2>Talk to ${aiName}</h2>
+            <p>Your private Personal AI conversation.</p>
+          </div>
+
+          <div id="gantryMessages" class="gantry-messages"></div>
+
+          <form id="gantryChatForm" class="gantry-input-area">
+            <input id="gantryMessageInput" type="text"
+              placeholder="Tell ${aiName} what you need..."
+              autocomplete="off" required>
+            <button type="submit">Send</button>
+          </form>
+
+          <p id="gantryVoiceStatus" class="gantry-small">
+            Voice input starts only when you press the microphone button.
+          </p>
+        </main>
+      </div>
+
+      <p class="gantry-separation">
+        GANTRY Personal AI is separate from GantryVane AI World.
+      </p>
+    </section>
+  `;
+
+  const messages = document.querySelector("#gantryMessages");
+  const input = document.querySelector("#gantryMessageInput");
+  const form = document.querySelector("#gantryChatForm");
+  const status = document.querySelector("#gantryVoiceStatus");
+  const connectionStatus = document.querySelector("#gantryConnectionStatus");
+
+  let conversationId = null;
+  let sending = false;
+
+  function addMessage(role, content, speaker) {
+    const item = document.createElement("div");
+    item.className = "gantry-message " +
+      (role === "user" ? "user" : "assistant");
+
+    const heading = document.createElement("strong");
+    heading.textContent = speaker ||
+      (role === "user" ? "YOU" : aiName);
+
+    const paragraph = document.createElement("p");
+    paragraph.textContent = content;
+
+    item.append(heading, paragraph);
+    messages.appendChild(item);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  async function api(path, options = {}) {
+    const response = await fetch(path, {
+      ...options,
+      headers: {
+        ...(options.headers || {}),
+        Authorization: "Bearer " + token,
+        ...(options.body ? { "Content-Type": "application/json" } : {})
+      }
+    });
+
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(result.error || "Personal AI request failed.");
+    }
+
+    return result;
+  }
+
+  async function createConversation() {
+    const result = await api("/api/personal-ai/conversations", {
+      method: "POST",
+      body: JSON.stringify({ title: aiName + " Conversation" })
+    });
+
+    conversationId = result.conversation?.id;
+
+    if (!conversationId) {
+      throw new Error("The server did not return a conversation ID.");
+    }
+
+    messages.replaceChildren();
+    addMessage(
+      "assistant",
+      "Hello. I'm " + aiName +
+      ". Your Personal AI is connected. What would you like to work on?"
+    );
+  }
+
+  async function loadConversationHistory() {
+    const result = await api(
+      "/api/personal-ai/conversations/" + conversationId + "/messages"
+    );
+
+    messages.replaceChildren();
+
+    if (!result.messages || result.messages.length === 0) {
+      addMessage(
+        "assistant",
+        "Hello. I'm " + aiName +
+        ". Your Personal AI is connected. What would you like to work on?"
+      );
+      return;
+    }
+
+    for (const saved of result.messages) {
+      addMessage(saved.role, saved.content);
+    }
+  }
+
+  async function sendMessage(value) {
+    if (!value || sending || !conversationId) return;
+
+    sending = true;
+    const sendButton = form.querySelector("button[type='submit']");
+    sendButton.disabled = true;
+
+    addMessage("user", value);
+    input.value = "";
+    status.textContent = aiName + " is thinking...";
+
+    try {
+      const result = await api(
+        "/api/personal-ai/conversations/" + conversationId + "/messages",
+        {
+          method: "POST",
+          body: JSON.stringify({ message: value })
+        }
+      );
+
+      addMessage(
+        "assistant",
+        result.message || "The assistant returned no text.",
+        result.aiName || aiName
+      );
+
+      status.textContent = "Connected. Your conversation is saved.";
+    } catch (error) {
+      addMessage("assistant", error.message);
+      status.textContent = "Message could not be sent. Please try again.";
+    } finally {
+      sending = false;
+      sendButton.disabled = false;
+      input.focus();
+    }
+  }
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    sendMessage(input.value.trim());
+  });
+
+  document.querySelector("#gantryNewChat").addEventListener("click", async () => {
+    try {
+      status.textContent = "Starting a new conversation...";
+      await createConversation();
+      status.textContent = "New conversation ready.";
+      input.focus();
+    } catch (error) {
+      addMessage("assistant", error.message);
+      status.textContent = "Could not start a new conversation.";
+    }
+  });
+
+  document.querySelector("#gantryClear").addEventListener("click", async () => {
+    try {
+      status.textContent = "Starting a fresh conversation...";
+      await createConversation();
+      status.textContent =
+        "Fresh conversation ready. Previous conversations remain saved.";
+    } catch (error) {
+      addMessage("assistant", error.message);
+      status.textContent = "Could not start a fresh conversation.";
+    }
+  });
+
+  document.querySelector("#gantryVoice").addEventListener("click", () => {
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      status.textContent =
+        "Voice recognition is not supported by this browser. Try Chrome.";
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = navigator.language || "en-US";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    status.textContent = "Listening... Speak now.";
+
+    recognition.onresult = event => {
+      input.value = event.results[0][0].transcript;
+      status.textContent = "Voice captured. Sending to " + aiName + "...";
+      form.requestSubmit();
+    };
+
+    recognition.onerror = event => {
+      status.textContent = "Voice input issue: " + event.error;
+    };
+
+    recognition.onend = () => {
+      if (status.textContent === "Listening... Speak now.") {
+        status.textContent = "Voice input ended.";
+      }
+    };
+
+    try {
+      recognition.start();
+    } catch (error) {
+      status.textContent = "Could not start microphone: " + error.message;
+    }
+  });
+
+  try {
+    const result = await api("/api/personal-ai/conversations");
+
+    if (result.conversations && result.conversations.length > 0) {
+      conversationId = result.conversations[0].id;
+      await loadConversationHistory();
+    } else {
+      await createConversation();
+    }
+
+    connectionStatus.textContent = aiName + " connected";
+    status.textContent = "Connected. Your conversation is saved.";
+  } catch (error) {
+    connectionStatus.textContent = "Personal AI connection issue";
+    addMessage("assistant", error.message);
+    status.textContent = "Could not initialize the conversation.";
+  }
+}
+
+
+async function telepathyPage(status = {}) {
+  const token = localStorage.getItem("gv_session_token");
+
+  app.innerHTML = `
+    <section class="gantry-shell">
+      <header class="gantry-header">
+        <h1>GANTRY TELEPATHY</h1>
+        <p>Private Founder Communication Interface</p>
+      </header>
+
+      <button data-route="gantry">← GANTRY Personal AI</button>
+
+      <section class="workspace-card">
+        <h2>Neural Interface</h2>
+        <p>Operating mode: Simulation</p>
+        <p>Hardware connection: Not connected</p>
+        <p>Real neural decoding: Not available</p>
+        <p id="telepathyStatus">Service authorization verified.</p>
+        <button id="telepathyTest" type="button">Run Simulated Neural Test</button>
+        <p id="telepathyResult" aria-live="polite"></p>
+      </section>
+
+      <section class="workspace-card">
+        <h2>Communication Settings</h2>
+        <p>Outgoing communication: Voice and text</p>
+        <p>Incoming communication: Earpiece-ready; not paired</p>
+        <p>Hardware pairing: Not configured</p>
+        <p>Messages require your confirmation before any future sending.</p>
+      </section>
+
+      <section class="workspace-card">
+        <h2>Outgoing Communication</h2>
+        <h3>GANTRY Synthetic Voice Studio</h3>
+        <p>Choose a browser-provided synthetic voice. This voice identifies itself as GANTRY.</p>
+        <label for="telepathyVoice">GANTRY voice</label>
+        <select id="telepathyVoice">
+          <option value="">Loading available voices...</option>
+        </select>
+        <label for="telepathyVoiceRate">Speaking speed</label>
+        <input id="telepathyVoiceRate" type="range" min="0.75" max="1.25" step="0.05" value="1">
+        <span id="telepathyVoiceRateValue">1.00x</span>
+        <button id="telepathyVoicePreview" type="button">Preview GANTRY Voice</button>
+        <p id="telepathyVoiceStatus" aria-live="polite"></p>
+        <label for="telepathyDraft">Compose a message for Sol-A6B1</label>
+        <textarea id="telepathyDraft" rows="4" placeholder="Enter the message you want Sol-A6B1 to prepare..."></textarea>
+        <button id="telepathyPrepare" type="button">Prepare Message</button>
+        <p id="telepathyPreview" aria-live="polite">No message prepared.</p>
+        <button id="telepathyApprove" type="button" disabled>Approve Draft Locally</button>
+        <button id="telepathySpeak" type="button" disabled>Speak Draft</button>
+        <p id="telepathyComposeStatus" aria-live="polite"></p>
+        <hr>
+        <h3>GANTRY Multilingual Communication</h3>
+        <label for="telepathyLanguage">Language GANTRY should speak</label>
+        <select id="telepathyLanguage">
+          <option value="English|en-US">English</option>
+          <option value="Spanish|es-ES">Spanish</option>
+          <option value="French|fr-FR">French</option>
+          <option value="German|de-DE">German</option>
+          <option value="Italian|it-IT">Italian</option>
+          <option value="Portuguese|pt-PT">Portuguese</option>
+          <option value="Japanese|ja-JP">Japanese</option>
+          <option value="Chinese (Mandarin)|zh-CN">Chinese (Mandarin)</option>
+          <option value="Korean|ko-KR">Korean</option>
+          <option value="Arabic|ar-SA">Arabic</option>
+          <option value="Hindi|hi-IN">Hindi</option>
+        </select>
+        <button id="telepathySpeakSelectedText" type="button">Translate and Speak Selected Language</button>
+        <p id="telepathyTranslationStatus" aria-live="polite"></p>
+        <label for="telepathyTranslatedText">Translation preview</label>
+        <textarea id="telepathyTranslatedText" rows="4" readonly placeholder="Translation appears here..."></textarea>
+        <button id="telepathySpeakTranslation" type="button" disabled>Speak Translation</button>
+      </section>
+
+      <section class="workspace-card">
+        <h2>Incoming Communication Test</h2>
+        <label for="telepathyIncoming">Enter a simulated incoming reply</label>
+        <textarea id="telepathyIncoming" rows="3" placeholder="Type a test reply here..."></textarea>
+        <button id="telepathyPlayIncoming" type="button">Play Incoming Reply</button>
+        <p id="telepathyIncomingStatus" aria-live="polite"></p>
+        <p>Audio uses your phone's current audio output. Connect your earpiece manually to test private listening.</p>
+      </section>
+
+      <section class="workspace-card" id="gantryNeuralIntelligence">
+        <h2>GANTRY NEURAL INTELLIGENCE</h2>
+        <p>Private Founder Neural Research Laboratory</p>
+
+        <h3>Research Programs</h3>
+        <ul>
+          <li>Brain-computer interface hardware integration</li>
+          <li>Neural signal detection and analysis</li>
+          <li>Trained neural-signal recognition</li>
+          <li>Experimental neural-signal-to-text research</li>
+          <li>Future hands-free neural communication</li>
+        </ul>
+
+        <h3>Hardware Integration</h3>
+        <p id="neuralHardwareStatus">No neural-interface hardware connected.</p>
+
+        <h3>Research Status</h3>
+        <p>Development mode: Experimental simulation</p>
+        <p>Live neural signal decoding: Not available</p>
+        <p>Neural data access: Requires compatible hardware and informed participant authorization.</p>
+
+        <button id="neuralResearchTest" type="button">Run Neural Research Simulation</button>
+        <p id="neuralResearchResult" aria-live="polite"></p>
+
+        <p><strong>Security:</strong> Founder-only research workspace. No other access level is authorized.</p>
+      </section>
+
+      <section class="workspace-card" id="gantryDeviceManager">
+        <h2>GANTRY Universal Device Manager</h2>
+        <p>Private founder-controlled device connections</p>
+
+        <h3>Wi-Fi Connectivity</h3>
+        <p id="wifiDeviceStatus">Network status not checked.</p>
+        <button id="checkWifiDevices" type="button">Check Phone Network</button>
+
+        <h3>Bluetooth Devices</h3>
+        <p id="bluetoothDeviceStatus">No device selection started.</p>
+        <button id="pairNeuralDevice" type="button">Select Compatible BLE Device</button>
+
+        <h3>Ear Devices</h3>
+        <p id="earDeviceStatus">Earpiece pairing instructions are available below.</p>
+        <button id="earDeviceHelp" type="button" aria-expanded="false">Show Earpiece Instructions</button>
+        <div id="earDeviceInstructions" hidden>
+          <p>1. Open Android Settings.</p>
+          <p>2. Select Connected devices.</p>
+          <p>3. Select Pair new device.</p>
+          <p>4. Choose your own earpiece.</p>
+          <p>5. Return to Gantry to test audio.</p>
+          <button id="closeEarInstructions" type="button">Close Instructions</button>
+        </div>
+
+        <h3>Connected Device</h3>
+        <p id="connectedDeviceStatus">No device selected.</p>
+      </section>
+
+      <p><strong>Privacy:</strong> Simulation only. No brain signals are being recorded, read, or decoded. Draft approval does not deliver a message to anyone.</p>
+    </section>
+  `;
+
+  const testButton = document.querySelector("#telepathyTest");
+  const resultBox = document.querySelector("#telepathyResult");
+
+
+  const draftInput = document.querySelector("#telepathyDraft");
+  const preview = document.querySelector("#telepathyPreview");
+  const prepareButton = document.querySelector("#telepathyPrepare");
+  const approveButton = document.querySelector("#telepathyApprove");
+  const speakButton = document.querySelector("#telepathySpeak");
+  const composeStatus = document.querySelector("#telepathyComposeStatus");
+  const incomingInput = document.querySelector("#telepathyIncoming");
+  const incomingStatus = document.querySelector("#telepathyIncomingStatus");
+
+  let preparedDraft = "";
+
+  const voiceSelect = document.querySelector("#telepathyVoice");
+  const voiceRate = document.querySelector("#telepathyVoiceRate");
+  const voiceRateValue = document.querySelector("#telepathyVoiceRateValue");
+  const voiceStatus = document.querySelector("#telepathyVoiceStatus");
+
+  function loadGantryVoices() {
+    const voices = window.speechSynthesis.getVoices();
+    const previousVoice = voiceSelect.value;
+
+    voiceSelect.innerHTML = "";
+
+    if (!voices.length) {
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = "No browser voices available yet";
+      voiceSelect.appendChild(option);
+      voiceStatus.textContent = "Waiting for Android/browser voices.";
+      return;
+    }
+
+    voices.forEach((voice, index) => {
+      const option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = voice.name + " (" + voice.lang + ")";
+      voiceSelect.appendChild(option);
+    });
+
+    if (voices.some((voice, index) => String(index) === previousVoice)) {
+      voiceSelect.value = previousVoice;
+    } else {
+      const preferred = voices.findIndex(voice =>
+        /^en/i.test(voice.lang) && /google|english/i.test(voice.name)
+      );
+      const fallback = voices.findIndex(voice => /^en/i.test(voice.lang));
+      voiceSelect.value = String(preferred >= 0 ? preferred : fallback >= 0 ? fallback : 0);
+    }
+
+    voiceStatus.textContent = voices.length + " browser voice(s) available.";
+  }
+
+  function speakTelepathyText(value, statusElement, languageCode = "") {
+    if (!("speechSynthesis" in window) ||
+        !("SpeechSynthesisUtterance" in window)) {
+      statusElement.textContent = "Text-to-speech is not supported by this browser.";
+      return;
+    }
+
+    const text = String(value || "").trim();
+    if (!text) {
+      statusElement.textContent = "There is no text to speak.";
+      return;
+    }
+
+    const synth = window.speechSynthesis;
+    const voices = synth.getVoices();
+    const requestedLanguage = String(languageCode || "").trim().toLowerCase();
+
+    let selectedVoice = null;
+
+    if (requestedLanguage) {
+      selectedVoice = voices.find(v =>
+        String(v.lang || "").toLowerCase() === requestedLanguage
+      );
+
+      if (!selectedVoice) {
+        const baseLanguage = requestedLanguage.split("-")[0];
+        selectedVoice = voices.find(v =>
+          String(v.lang || "").toLowerCase().split("-")[0] === baseLanguage
+        );
+      }
+
+      if (!selectedVoice) {
+        statusElement.textContent =
+          "No installed speech voice supports " + requestedLanguage +
+          ". Install or enable that language's text-to-speech voice on your phone.";
+        return;
+      }
+    } else {
+      selectedVoice = voices[Number(voiceSelect.value)] || null;
+    }
+
+    synth.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    if (selectedVoice) utterance.voice = selectedVoice;
+    if (requestedLanguage) utterance.lang = requestedLanguage;
+    else if (selectedVoice) utterance.lang = selectedVoice.lang;
+
+    utterance.rate = Number(voiceRate.value);
+
+    utterance.onstart = () => {
+      statusElement.textContent =
+        "GANTRY speaking in " +
+        (selectedVoice ? selectedVoice.lang : "the selected voice") + ".";
+    };
+
+    utterance.onend = () => {
+      statusElement.textContent = "GANTRY voice playback finished.";
+    };
+
+    utterance.onerror = (event) => {
+      statusElement.textContent =
+        "Speech playback error: " + (event.error || "unknown error");
+    };
+
+    synth.speak(utterance);
+  }
+
+
+  // GANTRY multilingual translation and speech handlers
+  const languageSelect = document.querySelector("#telepathyLanguage");
+  const translatedText = document.querySelector("#telepathyTranslatedText");
+  const translationStatus = document.querySelector("#telepathyTranslationStatus");
+  const speakSelectedButton = document.querySelector("#telepathySpeakSelectedText");
+  const speakTranslationButton = document.querySelector("#telepathySpeakTranslation");
+
+  async function translateGantryText(text, targetLanguage) {
+    const token = localStorage.getItem("gv_session_token");
+    if (!token) throw new Error("Please sign in to GANTRY Personal AI first.");
+
+    const response = await fetch("/api/personal-ai/telepathy/translate", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + token
+      },
+      body: JSON.stringify({ text, targetLanguage })
+    });
+
+    const result = await response.json();
+    if (!response.ok || !result.success || !result.translatedText) {
+      throw new Error(result.error || "Translation request failed.");
+    }
+
+    return result.translatedText;
+  }
+
+  speakSelectedButton.addEventListener("click", async () => {
+    const originalText = draftInput.value.trim();
+    const [targetLanguage, languageCode] = languageSelect.value.split("|");
+
+    if (!originalText) {
+      translationStatus.textContent = "Enter a message first.";
+      return;
+    }
+
+    speakSelectedButton.disabled = true;
+    speakTranslationButton.disabled = true;
+    translationStatus.textContent = "Preparing " + targetLanguage + " speech...";
+
+    try {
+      let spokenText = originalText;
+
+      if (targetLanguage !== "English") {
+        spokenText = await translateGantryText(originalText, targetLanguage);
+      }
+
+      translatedText.value = spokenText;
+      translationStatus.textContent = "Ready in " + targetLanguage + ". Starting speech.";
+
+      speakTelepathyText(spokenText, translationStatus, languageCode);
+      speakTranslationButton.disabled = false;
+    } catch (error) {
+      translationStatus.textContent = error.message || "Translation failed.";
+    } finally {
+      speakSelectedButton.disabled = false;
+    }
+  });
+
+  speakTranslationButton.addEventListener("click", () => {
+    const [targetLanguage, languageCode] = languageSelect.value.split("|");
+    const text = translatedText.value.trim();
+
+    if (!text) {
+      translationStatus.textContent = "Translate a message first.";
+      return;
+    }
+
+    speakTelepathyText(text, translationStatus, languageCode);
+  });
+
+  loadGantryVoices();
+  window.speechSynthesis.addEventListener("voiceschanged", loadGantryVoices);
+
+  voiceRate.addEventListener("input", () => {
+    voiceRateValue.textContent = Number(voiceRate.value).toFixed(2) + "x";
+  });
+
+  document.querySelector("#telepathyVoicePreview").addEventListener("click", () => {
+    speakTelepathyText("Hello. I am GANTRY, your personal artificial intelligence assistant.", voiceStatus);
+  });
+
+  prepareButton.addEventListener("click", () => {
+    preparedDraft = draftInput.value.trim();
+
+    if (!preparedDraft) {
+      preview.textContent = "Enter a message before preparing it.";
+      approveButton.disabled = true;
+      speakButton.disabled = true;
+      return;
+    }
+
+    preview.textContent = "Draft preview: " + preparedDraft;
+    composeStatus.textContent = "Draft prepared locally. It has not been sent.";
+    approveButton.disabled = false;
+    speakButton.disabled = false;
+  });
+
+  approveButton.addEventListener("click", () => {
+    if (!preparedDraft) return;
+    composeStatus.textContent = "Draft approved locally. No recipient has been contacted and no message was delivered.";
+  });
+
+  speakButton.addEventListener("click", () => {
+    speakTelepathyText(preparedDraft, composeStatus);
+  });
+
+  document.querySelector("#telepathyPlayIncoming").addEventListener("click", () => {
+    speakTelepathyText(incomingInput.value, incomingStatus);
+  });
+
+
+  // GANTRY private device connection handlers
+  const wifiStatus = document.querySelector("#wifiDeviceStatus");
+  const bluetoothStatus = document.querySelector("#bluetoothDeviceStatus");
+  const earStatus = document.querySelector("#earDeviceStatus");
+  const connectedStatus = document.querySelector("#connectedDeviceStatus");
+
+  const earHelp = document.querySelector("#earDeviceHelp");
+  const earInstructions = document.querySelector("#earDeviceInstructions");
+
+  document.querySelector("#checkWifiDevices").addEventListener("click", () => {
+    wifiStatus.textContent = navigator.onLine
+      ? "Phone network connection is available. Gantry is not scanning the warehouse network."
+      : "Phone network connection is unavailable.";
+  });
+
+  document.querySelector("#pairNeuralDevice").addEventListener("click", async () => {
+    if (!navigator.bluetooth) {
+      bluetoothStatus.textContent = "Web Bluetooth is unavailable. Use Android Bluetooth Settings for audio devices.";
+      return;
+    }
+
+    try {
+      bluetoothStatus.textContent = "Select a Bluetooth Low Energy device you own.";
+
+      const device = await navigator.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: [
+          "battery_service",
+          "device_information",
+          "heart_rate",
+          "health_thermometer",
+          "environmental_sensing"
+        ]
+      });
+
+      if (!device.name || !device.name.trim()) {
+        connectedStatus.textContent = "Unidentified device.";
+        bluetoothStatus.textContent = "Device has no advertised name. No connection attempted.";
+        return;
+      }
+
+      connectedStatus.textContent = "Selected: " + device.name;
+      bluetoothStatus.textContent = "Connecting to " + device.name + "...";
+
+      if (!device.gatt) {
+        throw new Error("No Bluetooth GATT interface was provided.");
+      }
+
+      const server = await device.gatt.connect();
+      if (!server.connected) {
+        throw new Error("Connection could not be verified.");
+      }
+
+      const services = await server.getPrimaryServices();
+      const known = {
+        "0000180f-0000-1000-8000-00805f9b34fb": "Battery",
+        "0000180a-0000-1000-8000-00805f9b34fb": "Device information",
+        "0000180d-0000-1000-8000-00805f9b34fb": "Heart rate",
+        "00001809-0000-1000-8000-00805f9b34fb": "Health thermometer",
+        "0000181a-0000-1000-8000-00805f9b34fb": "Environmental sensing"
+      };
+
+      const found = services.map(service =>
+        known[service.uuid.toLowerCase()] || "Other service: " + service.uuid
+      );
+
+      connectedStatus.textContent = "Bluetooth connected: " + device.name;
+
+      bluetoothStatus.textContent = found.length
+        ? "Connected. Discovered services: " + found.join(", ") +
+          ". Device capabilities require further verification."
+        : "Connected, but no permitted services were discovered. Device type remains unidentified.";
+
+      device.addEventListener("gattserverdisconnected", () => {
+        connectedStatus.textContent = "Disconnected: " + device.name;
+        bluetoothStatus.textContent = "Bluetooth connection ended.";
+      });
+
+    } catch (error) {
+      connectedStatus.textContent = "No verified Bluetooth connection.";
+      bluetoothStatus.textContent =
+        error.name === "NotFoundError"
+          ? "No device selected."
+          : "Connection or service discovery failed: " + error.message;
+    }
+  });
+
+  earHelp.addEventListener("click", () => {
+    earInstructions.hidden = false;
+    earHelp.setAttribute("aria-expanded", "true");
+    earStatus.textContent = "Pairing instructions opened.";
+  });
+
+  document.querySelector("#closeEarInstructions").addEventListener("click", () => {
+    earInstructions.hidden = true;
+    earHelp.setAttribute("aria-expanded", "false");
+    earStatus.textContent = "Pairing instructions closed.";
+  });
+
+  testButton.addEventListener("click", async () => {
+    testButton.disabled = true;
+    resultBox.textContent = "Running simulated test...";
+
+    try {
+      const response = await fetch("/api/personal-ai/telepathy/simulate", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({})
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "Simulation failed.");
+      }
+
+      resultBox.textContent = result.message;
+    } catch (error) {
+      resultBox.textContent = error.message;
+    } finally {
+      testButton.disabled = false;
+    }
+  });
+}
+
+
+async function invitationCenterPage() {
+  const token = localStorage.getItem("gv_session_token");
+
+  if (!token) {
+    app.innerHTML = `
+      <main>
+        <h2>Founder Invitation Center</h2>
+        <p>Founder sign-in is required.</p>
+        <button data-route="login-gantry">Founder Sign In</button>
+        <button data-route="home">Return Home</button>
+      </main>`;
+    return;
+  }
+
+  app.innerHTML = `
+    <main>
+      <h2>Founder Invitation Center</h2>
+      <p>Manage Personal AI, Level 5, and Black Label Founder invitations.</p>
+
+      <section class="workspace-card">
+        <h3>Create Invitation</h3>
+        <form id="personalInvitationForm">
+          <label>Invitation type</label>
+          <select name="inviteType" required>
+            <option value="personal_ai">Personal AI</option>
+            <option value="level5">Level 5 — Invitation Only</option>
+            <option value="founder_black_label">Black Label Founder</option>
+          </select>
+
+          <label>Contact method</label>
+          <select name="contactType" required>
+            <option value="email">Email</option>
+            <option value="phone">Phone / SMS</option>
+          </select>
+
+          <label>Email address or phone number</label>
+          <input name="contactValue" required
+            placeholder="Email or international phone number">
+
+          <label>Invitation expires in days</label>
+          <input name="expiresInDays" type="number"
+            min="1" max="30" value="7" required>
+
+          <button type="submit">Create Invitation</button>
+        </form>
+        <p id="invitationMessage" aria-live="polite"></p>
+        <div id="invitationTokenArea"></div>
+      </section>
+
+      <section class="workspace-card">
+        <h3>Invitation Records</h3>
+        <button id="refreshInvitations" type="button">Refresh Records</button>
+        <div id="invitationRecords">Loading invitations...</div>
+      </section>
+      <section class="workspace-card">
+        <h3>Pending Applications</h3>
+        <p>Review restricted-access applications. Approval decisions are final.</p>
+        <button id="refreshApprovals" type="button">Refresh Applications</button>
+        <div id="invitationApprovals">Loading applications...</div>
+      </section>
+
+      <button data-route="home">Return to Main Command Center</button>
+    </main>`;
+
+  const message = document.querySelector("#invitationMessage");
+  const records = document.querySelector("#invitationRecords");
+  const tokenArea = document.querySelector("#invitationTokenArea");
+  const approvals = document.querySelector("#invitationApprovals");
+
+  async function loadInvitations() {
+    records.textContent = "Loading invitations...";
+
+    try {
+      const response = await fetch("/api/invitations", {
+        headers: { Authorization: "Bearer " + token }
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "Founder authorization required.");
+      }
+
+      records.replaceChildren();
+
+      if (!result.invitations || result.invitations.length === 0) {
+        records.textContent = "No invitations have been created yet.";
+        return;
+      }
+
+      for (const invitation of result.invitations) {
+        const item = document.createElement("article");
+        item.className = "workspace-card";
+
+        const details = document.createElement("p");
+        details.textContent =
+          invitation.invite_type + " | " +
+          invitation.contact_type + ": " +
+          invitation.contact_value + " | Status: " +
+          invitation.status + " | Expires: " +
+          invitation.expires_at;
+
+        item.appendChild(details);
+
+        if (invitation.status === "pending") {
+          const revoke = document.createElement("button");
+          revoke.type = "button";
+          revoke.textContent = "Revoke Invitation";
+          revoke.addEventListener("click", async () => {
+            if (!confirm("Revoke this invitation?")) return;
+
+            revoke.disabled = true;
+            try {
+              const revokeResponse = await fetch(
+                "/api/invitations/" +
+                encodeURIComponent(invitation.reference) +
+                "/revoke",
+                {
+                  method: "POST",
+                  headers: { Authorization: "Bearer " + token }
+                }
+              );
+
+              const revokeResult = await revokeResponse.json();
+              if (!revokeResponse.ok) {
+                throw new Error(revokeResult.error || "Could not revoke invitation.");
+              }
+
+              message.textContent = "Invitation revoked.";
+              await loadInvitations();
+            } catch (error) {
+              message.textContent = error.message;
+              revoke.disabled = false;
+            }
+          });
+          item.appendChild(revoke);
+        }
+
+        records.appendChild(item);
+      }
+    } catch (error) {
+      records.textContent = error.message;
+    }
+  }
+
+
+  async function loadApprovals() {
+    approvals.textContent = "Loading applications...";
+
+    try {
+      const response = await fetch("/api/invitations/approvals", {
+        headers: { Authorization: "Bearer " + token }
+      });
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Could not load applications.");
+      }
+
+      approvals.replaceChildren();
+
+      const applications = Array.isArray(result.applications)
+        ? result.applications
+        : [];
+
+      if (applications.length === 0) {
+        approvals.textContent = "No pending applications.";
+        return;
+      }
+
+      for (const application of applications) {
+        const item = document.createElement("article");
+        item.className = "workspace-card";
+
+        const details = document.createElement("p");
+        details.textContent =
+          "Application #" + application.id +
+          " | Type: " + application.approval_type +
+          " | Applicant: " + application.email +
+          " | Status: " + application.status +
+          " | Submitted: " + application.created_at;
+
+        item.appendChild(details);
+
+        for (const decision of ["approved", "declined"]) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent =
+            decision === "approved" ? "Approve Application" : "Decline Application";
+
+          button.addEventListener("click", async () => {
+            const action = decision === "approved" ? "approve" : "decline";
+            if (!confirm("Are you sure you want to " + action +
+              " application #" + application.id + "?")) return;
+
+            button.disabled = true;
+
+            try {
+              const decisionResponse = await fetch(
+                "/api/invitations/approvals/" +
+                encodeURIComponent(application.id) + "/decision",
+                {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Authorization: "Bearer " + token
+                  },
+                  body: JSON.stringify({ decision })
+                }
+              );
+
+              const decisionResult = await decisionResponse.json();
+
+              if (!decisionResponse.ok || !decisionResult.success) {
+                throw new Error(
+                  decisionResult.error || "Application decision failed."
+                );
+              }
+
+              message.textContent =
+                "Application #" + application.id + " " + decision + ".";
+              await loadApprovals();
+            } catch (error) {
+              message.textContent = error.message;
+              button.disabled = false;
+            }
+          });
+
+          item.appendChild(button);
+        }
+
+        approvals.appendChild(item);
+      }
+    } catch (error) {
+      approvals.textContent = error.message;
+    }
+  }
+
+  document.querySelector("#personalInvitationForm")
+    .addEventListener("submit", async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const data = new FormData(form);
+
+      message.textContent = "Creating invitation...";
+      tokenArea.replaceChildren();
+
+      try {
+        const response = await fetch("/api/invitations", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + token
+          },
+          body: JSON.stringify({
+            inviteType: data.get("inviteType"),
+            contactType: data.get("contactType"),
+            contactValue: data.get("contactValue"),
+            expiresInDays: Number(data.get("expiresInDays"))
+          })
+        });
+
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.error || "Invitation creation failed.");
+        }
+
+        message.textContent =
+          "Invitation created. Delivery status: " +
+          (result.deliveryStatus || "not sent") +
+          ". No email or text message has been sent.";
+
+        if (result.developmentActivationToken) {
+          const heading = document.createElement("h4");
+          heading.textContent = "Development-only activation token";
+          const tokenField = document.createElement("textarea");
+          tokenField.readOnly = true;
+          tokenField.value = result.developmentActivationToken;
+          tokenField.rows = 3;
+          tokenArea.append(heading, tokenField);
+        }
+
+        form.reset();
+        await loadInvitations();
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    });
+
+  document.querySelector("#refreshInvitations")
+    .addEventListener("click", loadInvitations);
+
+  document.querySelector("#refreshApprovals")
+    .addEventListener("click", loadApprovals);
+
+  await loadInvitations();
+  await loadApprovals();
+}
+
+async function render() {
   const route = location.hash.slice(1) || "home";
 
   if (route === "home") return home();
+  if (route === "agency") return agencyAccessPage();
+  if (route === "gantry") {
+    const token = localStorage.getItem("gv_session_token");
+    if (!token) return accountPage("gantry", "login");
+
+    try {
+      const response = await fetch("/api/personal-ai/me", {
+        headers: { Authorization: "Bearer " + token }
+      });
+
+      if (!response.ok) throw new Error("Personal AI session expired or access denied.");
+
+      const result = await response.json();
+      return gantryPage(result.personalAI || {});
+    } catch (error) {
+      localStorage.removeItem("gv_session_token");
+      return accountPage("gantry", "login");
+    }
+  }
+
+  if (route === "messaging") return messagingPage();
+  if (route === "invitations") return invitationCenterPage();
+
+  if (route === "telepathy") {
+    const token = localStorage.getItem("gv_session_token");
+
+    if (!token) return accountPage("telepathy", "login");
+
+    try {
+      const response = await fetch("/api/personal-ai/telepathy/status", {
+        headers: { Authorization: "Bearer " + token }
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        app.innerHTML = `
+          <main>
+            <h2>GANTRY TELEPATHY</h2>
+            <p>Access denied: ${result.error || "Founder authorization required."}</p>
+            <button data-route="home">Return to dashboard</button>
+          </main>`;
+        return;
+      }
+
+      return telepathyPage(result.telepathy);
+    } catch (error) {
+      app.innerHTML = `
+        <main>
+          <h2>GANTRY TELEPATHY</h2>
+          <p>Could not connect to the Telepathy service.</p>
+          <button data-route="home">Return to dashboard</button>
+        </main>`;
+      return;
+    }
+  }
 
   if (route.startsWith("register-")) {
-    const id = route.slice(9);
-    if (["government", "company", "employee"].includes(id))
-      return accountPage(id, "register");
-    return portalPage(id);
-  }
-  if (route.startsWith("login-")) {
-    const id = route.slice(6);
-    if (["government", "company", "employee"].includes(id))
-      return accountPage(id, "login");
-    return portalPage(id);
+    return accountPage(route.slice(9), "register");
   }
 
-  portalPage(route);
+  if (route.startsWith("login-")) {
+    return accountPage(route.slice(6), "login");
+  }
+
+  if (["company", "employee"].includes(route)) {
+    const token = localStorage.getItem("gv_session_token");
+
+    if (!token) return accountPage(route, "login");
+
+    try {
+      const response = await fetch("/api/auth/me", {
+        headers: { Authorization: "Bearer " + token }
+      });
+
+      if (!response.ok) throw new Error("Session expired.");
+
+      const result = await response.json();
+
+      if (result.user.workspace !== route) {
+        throw new Error("Workspace access denied.");
+      }
+
+      return workspacePage(route);
+
+    } catch (error) {
+      localStorage.removeItem("gv_session_token");
+      return accountPage(route, "login");
+    }
+  }
+
+  workspacePage(route);
 }
 
 app.addEventListener("click", e => {
+  if (e.target.closest("#gantryPairPhone")) {
+    connectPhone();
+    return;
+  }
+
+  if (e.target.closest("#gantryDisconnectPhone")) {
+    disconnectPhone();
+    return;
+  }
+
+  if (e.target.closest("#gantryImportContacts")) {
+    importPhoneContacts();
+    return;
+  }
+
+  if (e.target.closest("#gantryExportContacts")) {
+    const message = document.getElementById("gantryContactStatus");
+    if (message) message.textContent = "Contact export is not connected yet.";
+    return;
+  }
+
   const company = e.target.closest("[data-company]");
   if (company) {
     selectedCompany = company.dataset.company;
@@ -737,3 +2609,258 @@ app.addEventListener("submit", e => {
 
 window.addEventListener("hashchange", render);
 render();
+
+async function phoneApi(path, options = {}) {
+  const token = localStorage.getItem("gv_session_token");
+  if (!token) throw new Error("Please sign in to GANTRY first.");
+
+  const response = await fetch(path, {
+    ...options,
+    headers: {
+      Authorization: "Bearer " + token,
+      ...(options.body ? {"Content-Type": "application/json"} : {})
+    }
+  });
+
+  const result = await response.json();
+  if (!response.ok || !result.success) {
+    throw new Error(result.error || "Phone request failed.");
+  }
+  return result;
+}
+
+async function refreshPhoneDevices() {
+  const status = document.getElementById("gantryPhoneStatus");
+  if (!status) return;
+
+  if (!localStorage.getItem("gv_session_token")) {
+    status.textContent = "Sign in to GANTRY to connect this phone.";
+    return;
+  }
+
+  status.textContent = "Checking connection...";
+
+  try {
+    const result = await phoneApi("/api/phone/devices");
+    const device = result.devices.find(d => d.status === "active");
+
+    if (!device) {
+      status.textContent = "No phone companion connected.";
+      return;
+    }
+
+    status.textContent = "Connected: " + device.device_name;
+
+    document.getElementById("gantryContactsPermission").textContent =
+      device.contacts_permission;
+    document.getElementById("gantrySmsPermission").textContent =
+      device.sms_permission;
+    document.getElementById("gantryNotificationPermission").textContent =
+      (
+      !("Notification" in window) ? "unsupported" :
+      Notification.permission === "default" ? "not requested" :
+      Notification.permission
+    );
+
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+async function requestPhoneNotifications() {
+  const display = document.getElementById("gantryNotificationPermission");
+  const status = document.getElementById("gantryPhoneStatus");
+
+  if (!("Notification" in window)) {
+    if (display) display.textContent = "unsupported";
+    return;
+  }
+
+  try {
+    const permission = await Notification.requestPermission();
+
+    if (display) display.textContent = permission;
+
+    if (permission !== "granted" && permission !== "denied") {
+      if (status) status.textContent = "Notification permission was not decided.";
+      return;
+    }
+
+    const result = await phoneApi("/api/phone/devices");
+    const device = result.devices.find(d => d.status === "active");
+
+    if (!device) {
+      if (status) status.textContent = "Connect this phone before saving permissions.";
+      return;
+    }
+
+    await phoneApi("/api/phone/devices/" + encodeURIComponent(device.id) + "/permissions", {
+      method: "PATCH",
+      body: JSON.stringify({ notifications: permission })
+    });
+
+    if (status) status.textContent = "Notification permission updated.";
+    await refreshPhoneDevices();
+  } catch (error) {
+    if (status) status.textContent = "Notification permission update failed: " + error.message;
+  }
+}
+
+async function connectPhone() {
+  const status = document.getElementById("gantryPhoneStatus");
+  if (!status) return;
+
+  status.textContent = "Connecting...";
+
+  try {
+    const existing = await phoneApi("/api/phone/devices");
+    const active = existing.devices.find(d => d.status === "active");
+
+    if (active) {
+      status.textContent = "Connected: " + active.device_name;
+      return;
+    }
+
+    const platform = /Android/i.test(navigator.userAgent)
+      ? "android" : "web";
+
+    const result = await phoneApi("/api/phone/devices", {
+      method: "POST",
+      body: JSON.stringify({
+        deviceName: platform === "android"
+          ? "This Android phone" : "This web device",
+        platform
+      })
+    });
+
+    status.textContent = "Connected: " + result.device.device_name;
+    await refreshPhoneDevices();
+
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+async function disconnectPhone() {
+  const status = document.getElementById("gantryPhoneStatus");
+  if (!status) return;
+
+  status.textContent = "Disconnecting...";
+
+  try {
+    const result = await phoneApi("/api/phone/devices");
+    const device = result.devices.find(d => d.status === "active");
+
+    if (!device) {
+      status.textContent = "No active phone connection.";
+      return;
+    }
+
+    await phoneApi("/api/phone/devices/" + encodeURIComponent(device.id), {
+      method: "DELETE"
+    });
+
+    status.textContent = "Phone disconnected.";
+
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+
+
+
+
+
+
+
+
+async function importPhoneContacts() {
+  const message = document.getElementById("gantryContactStatus");
+  const consent = document.getElementById("gantryContactSync");
+
+  if (!message) return;
+
+  if (!consent || !consent.checked) {
+    message.textContent = "Please enable contact synchronization first.";
+    return;
+  }
+
+  if (!window.isSecureContext) {
+    message.textContent = "Contact selection requires a secure connection.";
+    return;
+  }
+
+  if (!navigator.contacts ||
+      typeof navigator.contacts.select !== "function") {
+    message.textContent = "This Chrome version does not support contact selection. Native Android integration is needed.";
+    return;
+  }
+
+  try {
+    message.textContent = "Choose the contacts you want to share...";
+
+    const selected = await navigator.contacts.select(
+      ["name", "email", "tel"],
+      { multiple: true }
+    );
+
+    if (!selected || !selected.length) {
+      message.textContent = "No contacts selected.";
+      return;
+    }
+
+    message.textContent = "Securely saving selected contacts...";
+
+    const existing = await phoneApi("/api/phone/devices");
+    const device = existing.devices.find(d => d.status === "active");
+
+    if (!device) {
+      message.textContent = "Connect this phone before importing.";
+      return;
+    }
+
+    const result = await phoneApi("/api/phone/contacts", {
+      method: "POST",
+      body: JSON.stringify({
+        deviceId: device.id,
+        contacts: selected
+      })
+    });
+
+    message.textContent =
+      result.imported + " selected contacts securely imported.";
+
+    await refreshPhoneDevices();
+  } catch (error) {
+    message.textContent = error.name === "AbortError"
+      ? "Contact selection cancelled."
+      : "Contact import failed: " + error.message;
+  }
+}
+
+function bindPhoneControls() {
+  const connect = document.getElementById("gantryPairPhone");
+  const disconnect = document.getElementById("gantryDisconnectPhone");
+
+  if (connect) {
+    connect.onclick = function() {
+      const status = document.getElementById("gantryPhoneStatus");
+      if (status) status.textContent = "Connect button detected. Contacting GANTRY...";
+      connectPhone();
+    };
+  }
+
+  if (disconnect) {
+    disconnect.onclick = function() {
+      disconnectPhone();
+    };
+  }
+
+  const notifications = document.getElementById("gantryRequestNotifications");
+  if (notifications) {
+    notifications.onclick = function() {
+      requestPhoneNotifications();
+    };
+  }
+}
