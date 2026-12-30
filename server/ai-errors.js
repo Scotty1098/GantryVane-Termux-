@@ -1,9 +1,24 @@
+const { isAIConfigured } = require("./ai-provider");
+
 function classifyAIError(error) {
   const status = Number(error && (error.status || error.statusCode)) || null;
   const code = String((error && (error.code || error.error?.code)) || "").toLowerCase();
   const type = String((error && (error.type || error.error?.type)) || "").toLowerCase();
   const message = String((error && error.message) || "").toLowerCase();
   const combined = [code, type, message].join(" ");
+
+  if (
+    status === 429 ||
+    combined.includes("rate limit") ||
+    combined.includes("resource_exhausted") ||
+    combined.includes("too many requests")
+  ) {
+    return {
+      httpStatus: 429,
+      cause: "rate_limited",
+      userMessage: "AI is busy, try again in a minute."
+    };
+  }
 
   if (
     combined.includes("credit_balance_exhausted") ||
@@ -32,15 +47,7 @@ function classifyAIError(error) {
     };
   }
 
-  if (status === 429 || combined.includes("rate limit")) {
-    return {
-      httpStatus: 503,
-      cause: "rate_limited",
-      userMessage: "AI is temporarily unavailable — too many requests. Please try again shortly."
-    };
-  }
-
-  if (!process.env.OPENAI_API_KEY) {
+  if (!isAIConfigured()) {
     return {
       httpStatus: 503,
       cause: "not_configured",

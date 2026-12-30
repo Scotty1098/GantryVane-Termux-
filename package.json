@@ -4,9 +4,11 @@
   "private": true,
   "scripts": {
     "start": "node server/index.js",
+    "prebuild": "npm install --include=dev --no-audit --no-fund",
     "build": "vite build --config ./vite.config.js app/src && node scripts/copy-pyodide.mjs && vite build --config ./world/vite.config.js",
     "dev": "vite --config ./vite.config.js app/src --host 0.0.0.0",
-    "test": "node --test --test-concurrency=1 tests/*.test.js"
+    "test": "node --test --test-concurrency=1 tests/*.test.js",
+    "postinstall": "node scripts/patch-zeroconf.mjs"
   },
   "dependencies": {
     "@capacitor-community/bluetooth-le": "^9.0.0",
@@ -35,6 +37,8 @@
     "peggy": "^5.1.1",
     "pg": "^8.23.1",
     "pyodide": "^314.0.8",
+    "vite": "latest",
+    "@vitejs/plugin-react": "^6.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sql.js": "^1.17.0",
@@ -48,8 +52,6 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/topojson-client": "^3.1.5",
-    "@vitejs/plugin-react": "^6.4.0",
-    "typescript": "^7.1.2",
-    "vite": "latest"
+    "typescript": "^7.1.2"
   }
 }

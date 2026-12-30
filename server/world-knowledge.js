@@ -6,7 +6,7 @@ const { wikipediaSearch, wikidataSearch, assertPublicUrl } = require("./world-re
 const { residentPrompt, SHARED_CORE } = require("./resident-core");
 const { safetyProblem } = require("./safety-rails");
 const { blueprintSvg, boxStl } = require("./blueprints");
-const { getOpenAIModel } = require("./env");
+const { isAIConfigured, completeChat } = require("./ai-provider");
 const { logAIError } = require("./ai-errors");
 
 function newId(prefix) {
@@ -37,16 +37,12 @@ function localResidentReply(resident, message, era, sources) {
 }
 
 async function maybeModelReply(instructions, message) {
-  if (!process.env.OPENAI_API_KEY) return null;
+  if (!isAIConfigured()) return null;
   try {
-    const OpenAI = require("openai");
-    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-    const response = await client.responses.create({
-      model: getOpenAIModel(),
+    const text = await completeChat({
       instructions,
       input: [{ role: "user", content: message }]
     });
-    const text = typeof response.output_text === "string" ? response.output_text.trim() : "";
     return text || null;
   } catch (error) {
     logAIError("World resident diagnostic:", error);

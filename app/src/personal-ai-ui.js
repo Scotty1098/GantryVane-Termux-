@@ -420,7 +420,20 @@ export async function renderPersonalAI(app, profile = {}) {
   }
 
   async function sendMessage(value) {
-    if (!value || sending || !conversationId) return;
+    if (sending) return;
+    if (!value) {
+      status.textContent = "Type a message, then press Send.";
+      return;
+    }
+    if (!conversationId) {
+      try {
+        await createConversation();
+      } catch (error) {
+        status.textContent = error.message || "Could not start a conversation.";
+        addMessage("assistant", status.textContent);
+        return;
+      }
+    }
     sending = true;
     const sendButton = form.querySelector("button[type='submit']");
     sendButton.disabled = true;
@@ -612,6 +625,12 @@ export async function renderPersonalAI(app, profile = {}) {
     event.preventDefault();
     sendMessage(input.value.trim());
   });
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      sendMessage(input.value.trim());
+    }
+  });
 
   document.querySelectorAll("[data-gantry-tab]").forEach(button => {
     button.addEventListener("click", () => showTab(button.dataset.gantryTab));
@@ -718,26 +737,36 @@ export async function renderPersonalAI(app, profile = {}) {
 
   document.querySelector("#gantryMemoryForm").addEventListener("submit", async event => {
     event.preventDefault();
-    const content = document.querySelector("#gantryMemoryInput").value.trim();
-    await api("/api/personal-ai/memories", {
-      method: "POST",
-      body: JSON.stringify({ content, category: "general" })
-    });
-    document.querySelector("#gantryMemoryInput").value = "";
-    await refreshMemories();
+    try {
+      const content = document.querySelector("#gantryMemoryInput").value.trim();
+      await api("/api/personal-ai/memories", {
+        method: "POST",
+        body: JSON.stringify({ content, category: "general" })
+      });
+      document.querySelector("#gantryMemoryInput").value = "";
+      await refreshMemories();
+      status.textContent = "Memory saved.";
+    } catch (error) {
+      status.textContent = error.message;
+    }
   });
 
   document.querySelector("#gantryNoteForm").addEventListener("submit", async event => {
     event.preventDefault();
-    await api("/api/personal-ai/notes", {
-      method: "POST",
-      body: JSON.stringify({
-        title: document.querySelector("#gantryNoteTitle").value,
-        body: document.querySelector("#gantryNoteBody").value
-      })
-    });
-    event.target.reset();
-    await refreshNotes();
+    try {
+      await api("/api/personal-ai/notes", {
+        method: "POST",
+        body: JSON.stringify({
+          title: document.querySelector("#gantryNoteTitle").value,
+          body: document.querySelector("#gantryNoteBody").value
+        })
+      });
+      event.target.reset();
+      await refreshNotes();
+      status.textContent = "Note saved.";
+    } catch (error) {
+      status.textContent = error.message;
+    }
   });
 
   document.querySelector("#gantryFileInput").addEventListener("change", async event => {
@@ -761,12 +790,17 @@ export async function renderPersonalAI(app, profile = {}) {
 
   document.querySelector("#gantryGoalForm").addEventListener("submit", async event => {
     event.preventDefault();
-    await api("/api/personal-ai/goals", {
-      method: "POST",
-      body: JSON.stringify({ title: document.querySelector("#gantryGoalTitle").value })
-    });
-    event.target.reset();
-    await refreshGoals();
+    try {
+      await api("/api/personal-ai/goals", {
+        method: "POST",
+        body: JSON.stringify({ title: document.querySelector("#gantryGoalTitle").value })
+      });
+      event.target.reset();
+      await refreshGoals();
+      status.textContent = "Goal saved.";
+    } catch (error) {
+      status.textContent = error.message;
+    }
   });
 
   document.querySelector("#gantryExport").addEventListener("click", async () => {

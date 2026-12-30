@@ -1,8 +1,7 @@
 const crypto = require("crypto");
-const OpenAI = require("openai");
 const { queryAll } = require("./query");
-const { getOpenAIModel } = require("./env");
-const { classifyAIError, logAIError } = require("./ai-errors");
+const { isAIConfigured, resolveAIConfig, completeChat } = require("./ai-provider");
+const { logAIError } = require("./ai-errors");
 
 function newId(prefix) {
   return prefix + "_" + crypto.randomBytes(8).toString("hex");
@@ -14,14 +13,15 @@ function now() {
 
 function registerWorldApi(app, { db, save, queryOne, authenticate }) {
   app.get("/api/ai/status", (req, res) => {
-    const live = Boolean(process.env.OPENAI_API_KEY);
+    const config = resolveAIConfig();
+    const live = Boolean(config);
     res.json({
-      mode: live ? "openai" : "local",
+      mode: live ? config.provider : "local",
       liveExternalLlm: live,
-      llmProvider: live ? "openai" : null,
-      availableProviders: live ? ["openai"] : [],
+      llmProvider: live ? config.provider : null,
+      availableProviders: live ? [config.provider] : [],
       forwardingNotice: live
-        ? "Studio chat can use the server-side OpenAI key. The browser never receives the key."
+        ? "Studio chat can use the server-side AI key. The browser never receives the key."
         : "No server AI key is configured. Studio chat stays on built-in local replies.",
       ttsConfigured: false,
       lessonsIndexed: 0,
@@ -36,23 +36,20 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
       return res.status(400).json({ error: "A message of up to 4000 characters is required." });
     }
 
-    if (!process.env.OPENAI_API_KEY) {
+    if (!isAIConfigured()) {
       return res.json({
         reply: "Live AI replies are temporarily unavailable because the AI service is not configured or needs credits. You can still explore AI World, use the math engine, and open saved notes."
       });
     }
 
     try {
-      const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-      const response = await client.responses.create({
-        model: getOpenAIModel(),
+      const reply = await completeChat({
         instructions:
           "You are the GantryVane studio assistant inside GANTRY Personal AI. " +
           "Keep defensive-security, sample-finance, educational-health, and science-versus-fiction labels intact. " +
           "Do not impersonate real people, companies, or agencies. Do not claim real banking, brokerage, or emergency dispatch.",
         input: [{ role: "user", content: message }]
       });
-      const reply = typeof response.output_text === "string" ? response.output_text.trim() : "";
       if (!reply) throw new Error("The AI returned an empty response");
       res.json({ reply });
     } catch (error) {
@@ -238,7 +235,6 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
   app.post("/api/lessons/install-pack", authenticate, (req, res) => res.json({ installed: true }));
   app.get("/api/messages", authenticate, (req, res) => res.json({ messages: [] }));
   app.post("/api/messages", authenticate, (req, res) => res.status(201).json({ id: newId("msg") }));
-  app.get("/api/announcements", (req, res) => res.json({ announcements: [] }));
   app.get("/api/search", authenticate, (req, res) => res.json({ results: [] }));
   app.get("/api/orgs", authenticate, (req, res) => res.json({ orgs: [], orgCount: 0, memberCount: 0 }));
   app.get("/api/ai/usage", authenticate, (req, res) => res.json({ rows: [], dailyLimit: null }));

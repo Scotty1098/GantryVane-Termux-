@@ -194,6 +194,8 @@ export function ChatWorkspace({ compact = false, onOpenPolicy }: Props) {
         turns = remote.data.turns.map((turn) => ({ speaker: turn.speaker, text: turn.reply }))
       } else if (remote.ok) {
         turns = [{ speaker: agentMode === 'reviewer' ? 'reviewer' : 'gantryvane', text: remote.data.reply }]
+      } else {
+        setLlmNotice(remote.error || 'The AI reply failed. A local reply is shown instead.')
       }
     }
     const assistants: ChatMessage[] = turns.map((turn) => {

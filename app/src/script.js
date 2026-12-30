@@ -1001,7 +1001,7 @@ async function messagingPage() {
 
       list.replaceChildren();
       if (!result.conversations.length) {
-        status.textContent = "No conversations yet. Authorized contacts and new conversation creation will be added next.";
+        status.textContent = "No conversations yet. Open a conversation when one is available, then use Send Message.";
         return;
       }
 
@@ -1050,11 +1050,17 @@ async function messagingPage() {
 
   document.querySelector("#gvSendMessageForm").addEventListener("submit", async event => {
     event.preventDefault();
-    if (!selectedId) return;
+    if (!selectedId) {
+      status.textContent = "Open a conversation before sending.";
+      return;
+    }
 
     const input = document.querySelector("#gvMessageText");
     const content = input.value.trim();
-    if (!content) return;
+    if (!content) {
+      status.textContent = "Type a message, then press Send Message.";
+      return;
+    }
 
     const button = event.submitter;
     button.disabled = true;
@@ -1113,9 +1119,18 @@ function phoneConnectionPage() {
           Import phone contacts
         </button>
         <button type="button" id="gantryExportContacts">
-          Export GANTRY contacts
+          Export GANTRY contacts (coming soon)
         </button>
         <p id="gantryContactStatus">Native phone integration required.</p>
+      </div>
+
+      <div class="workspace-card">
+        <h3>Send a text message</h3>
+        <p>This opens the phone SMS composer with your text filled in. You press Send in the Messages app.</p>
+        <label>Phone number <input id="gantrySmsNumber" type="tel" placeholder="Optional phone number"></label>
+        <textarea id="gantrySmsBody" rows="3" maxlength="1000" placeholder="Message text"></textarea>
+        <button type="button" id="gantrySmsCompose">Open SMS composer</button>
+        <p id="gantrySmsStatus" class="gantry-small">SMS is not opened yet.</p>
       </div>
 
       <div class="workspace-card">
@@ -2593,7 +2608,7 @@ app.addEventListener("click", e => {
 
   if (e.target.closest("#gantryExportContacts")) {
     const message = document.getElementById("gantryContactStatus");
-    if (message) message.textContent = "Contact export is not connected yet.";
+    if (message) message.textContent = "Coming soon: contact export is not available yet.";
     return;
   }
 
@@ -2879,6 +2894,22 @@ function bindPhoneControls() {
   if (notifications) {
     notifications.onclick = function() {
       requestPhoneNotifications();
+    };
+  }
+
+  const smsButton = document.getElementById("gantrySmsCompose");
+  if (smsButton) {
+    smsButton.onclick = function() {
+      const status = document.getElementById("gantrySmsStatus");
+      const number = (document.getElementById("gantrySmsNumber")?.value || "").trim();
+      const body = (document.getElementById("gantrySmsBody")?.value || "").trim();
+      if (!body) {
+        if (status) status.textContent = "Type the message text first.";
+        return;
+      }
+      const target = number ? "sms:" + encodeURIComponent(number) : "sms:";
+      window.location.href = target + "?body=" + encodeURIComponent(body);
+      if (status) status.textContent = "Opening the SMS composer. Press Send in Messages.";
     };
   }
 }

@@ -31,7 +31,7 @@ const { registerPhoneContactsRoutes } = require("./phone-contacts");
 const { registerPersonalAIRoutes } = require("./personal-ai");
 const { registerPersonalDataRoutes } = require("./personal-data");
 const { registerPaymentRoutes } = require("./payments");
-const { registerAnnouncementRoutes } = require("./announcements");
+const { registerAnnouncementRoutes, seedFounderAnnouncements } = require("./announcements");
 const { registerMessagingRoutes } = require("./messaging");
 const { registerPersonalInvitationRoutes } = require("./personal-invitations");
 const { registerAgencyAccessRoutes } = require("./agency-access");
@@ -39,6 +39,15 @@ const { registerAgencyInvitationRoutes } = require("./agency-invitations");
 const { registerAccountRoutes } = require("./account");
 const { registerLegalPages } = require("./legal-pages");
 const { optionalEnvStatus, logOptionalEnv } = require("./env");
+const {
+  ensureFounderSchema,
+  issueEmailVerification,
+  publicUser,
+  promoteFoundersOnBoot,
+  promoteUserIfFounder,
+  verifyEmailCode,
+  approveFounderEmail
+} = require("./founder");
 const { ensureWorldSchema } = require("./world-schema");
 const { ensureWorldKnowledgeSchema } = require("./world-knowledge-schema");
 const { registerWorldApi } = require("./world-api");
@@ -70,6 +79,7 @@ async function startServer(options = {}) {
   ensureSubscriptionSchema(db, save);
   ensureOrganizationApprovalSchema(db, save);
   ensureAgencyAccessSchema(db, save);
+  ensureFounderSchema(db, save);
 
   if (process.env.RENDER || process.env.NODE_ENV === "production" || process.env.TRUST_PROXY === "1") {
     app.set("trust proxy", 1);
@@ -283,6 +293,18 @@ async function startServer(options = {}) {
     }
   }
 
+  try {
+    promoteFoundersOnBoot(db, save);
+  } catch (error) {
+    console.warn("Founder account promotion could not be completed:", error.message);
+  }
+
+  try {
+    seedFounderAnnouncements(db, save, queryOne);
+  } catch (error) {
+    console.warn("Founder announcement seed could not be completed:", error.message);
+  }
+
   registerLegalPages(app);
 
   app.get("/api/health", (req, res) => {
@@ -300,6 +322,9 @@ async function startServer(options = {}) {
       services: {
         openai: services.openai,
         openaiModel: services.openaiModel,
+        gemini: services.gemini,
+        aiProvider: services.aiProvider,
+        aiModel: services.aiModel,
         contactsEncryption: services.contactsEncryption
       }
     });
@@ -642,10 +667,12 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
         VALUES (?, ?, 'citizen', 'citizen', 'active')
       `, [email, passwordHash]);
 
-      const user = queryOne(
-        "SELECT id, email, role, workspace, status FROM users WHERE email = ?",
+      const created = queryOne(
+        "SELECT id, email, role, workspace, status, email_verified FROM users WHERE email = ?",
         [email]
       );
+      const verificationCode = issueEmailVerification(db, save, created);
+      const user = promoteUserIfFounder(db, save, created);
 
       const issuedCard = createAccessCard(db, save, user.id);
       const session = createLoginSession(user.id);
@@ -653,7 +680,7 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
       res.status(201).json({
         success: true,
         accessCard: issuedCard ? { cardNumber: issuedCard.cardNumber, credential: issuedCard.credential } : null,
-        user,
+        user: publicUser(user, verificationCode),
         token: session.token,
         expires: session.expires
       });
@@ -684,7 +711,7 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
       const password = req.body.password;
 
       const user = queryOne(
-        "SELECT * FROM users WHERE email = ?",
+        "SELECT id, email, password_hash, role, workspace, status, email_verified FROM users WHERE email = ?",
         [email]
       );
 
@@ -705,16 +732,13 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
         });
       }
 
-      const session = createLoginSession(user.id);
+      const verificationCode = issueEmailVerification(db, save, user);
+      const promoted = promoteUserIfFounder(db, save, user);
+      const session = createLoginSession(promoted.id);
 
       res.json({
         success: true,
-        user: {
-          id: user.id,
-          email: user.email,
-          role: user.role,
-          workspace: user.workspace
-        },
+        user: publicUser(promoted, verificationCode),
         token: session.token,
         expires: session.expires
       });
@@ -725,6 +749,40 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
         error: "Login failed"
       });
     }
+  });
+
+  app.post("/api/auth/verify-email", authLimiter, async (req, res) => {
+    try {
+      const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+      const password = req.body.password;
+      const code = typeof req.body.code === "string" ? req.body.code.trim() : "";
+      const user = queryOne(
+        "SELECT id, email, password_hash, role, workspace, status, email_verified FROM users WHERE email = ?",
+        [email]
+      );
+      if (!user || !(await verifyPassword(password, user.password_hash))) {
+        return res.status(401).json({ success: false, error: "Invalid email or password" });
+      }
+      const verified = verifyEmailCode(db, save, user, code);
+      if (!verified.ok) {
+        return res.status(400).json({ success: false, error: verified.error });
+      }
+      res.json({ success: true, user: publicUser(verified.user) });
+    } catch (error) {
+      console.error("Email verification error:", error.message);
+      res.status(500).json({ success: false, error: "Email verification failed" });
+    }
+  });
+
+  app.post("/api/founder/approve-founder", authenticate, (req, res) => {
+    if (req.user.role !== "founder") {
+      return res.status(403).json({ success: false, error: "Founder authorization required." });
+    }
+    const approved = approveFounderEmail(db, save, req.body && req.body.email);
+    if (!approved.ok) {
+      return res.status(400).json({ success: false, error: approved.error });
+    }
+    res.json({ success: true, user: publicUser(approved.user) });
   });
 
   // Verify current session.

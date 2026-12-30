@@ -14,9 +14,12 @@ describe("health and startup", () => {
       assert.match(body.storageWarning, /DATABASE_URL/);
       assert.equal(body.free, true);
       assert.equal(body.services.openai, "missing");
+      assert.equal(body.services.gemini, "missing");
+      assert.equal(body.services.aiProvider, null);
       assert.equal(body.services.contactsEncryption, "missing");
       const serialized = JSON.stringify(body);
       assert.equal(serialized.includes("OPENAI_API_KEY"), false);
+      assert.equal(serialized.includes("GEMINI_API_KEY"), false);
       assert.equal(serialized.includes("sk-"), false);
     });
   });
