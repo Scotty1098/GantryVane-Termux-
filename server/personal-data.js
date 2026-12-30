@@ -1,0 +1,353 @@
+const { queryAll } = require("./query");
+
+const ALLOWED_MIME = new Set([
+  "text/plain",
+  "text/markdown",
+  "text/csv",
+  "application/json",
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "image/webp"
+]);
+
+function registerPersonalDataRoutes(app, { db, save, queryOne, authenticate }) {
+  app.get("/api/personal-ai/notes", authenticate, (req, res) => {
+    const notes = queryAll(db, `
+      SELECT id, title, body, created_at, updated_at
+      FROM personal_notes
+      WHERE user_id = ?
+      ORDER BY updated_at DESC
+    `, [req.user.id]);
+    res.json({ success: true, notes });
+  });
+
+  app.post("/api/personal-ai/notes", authenticate, (req, res) => {
+    const title = typeof req.body.title === "string" ? req.body.title.trim() : "";
+    const body = typeof req.body.body === "string" ? req.body.body.trim() : "";
+
+    if (!title || title.length > 120 || !body || body.length > 8000) {
+      return res.status(400).json({
+        success: false,
+        error: "A note title up to 120 characters and body up to 8000 characters are required"
+      });
+    }
+
+    db.run(
+      "INSERT INTO personal_notes (user_id, title, body) VALUES (?, ?, ?)",
+      [req.user.id, title, body]
+    );
+    save();
+
+    const note = queryOne(
+      "SELECT id, title, body, created_at, updated_at FROM personal_notes WHERE user_id = ? ORDER BY id DESC LIMIT 1",
+      [req.user.id]
+    );
+    res.status(201).json({ success: true, note });
+  });
+
+  app.delete("/api/personal-ai/notes/:id", authenticate, (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) {
+      return res.status(400).json({ success: false, error: "Invalid note ID" });
+    }
+
+    const note = queryOne(
+      "SELECT id FROM personal_notes WHERE id = ? AND user_id = ?",
+      [id, req.user.id]
+    );
+    if (!note) {
+      return res.status(404).json({ success: false, error: "Note not found" });
+    }
+
+    db.run("DELETE FROM personal_notes WHERE id = ? AND user_id = ?", [id, req.user.id]);
+    save();
+    res.json({ success: true, deleted: true });
+  });
+
+  app.get("/api/personal-ai/files", authenticate, (req, res) => {
+    const files = queryAll(db, `
+      SELECT id, filename, mime_type, size_bytes, created_at
+      FROM personal_files
+      WHERE user_id = ?
+      ORDER BY created_at DESC
+    `, [req.user.id]);
+    res.json({ success: true, files });
+  });
+
+  app.post("/api/personal-ai/files", authenticate, (req, res) => {
+    const filename = typeof req.body.filename === "string"
+      ? req.body.filename.trim().replace(/[/\\]/g, "").slice(0, 120)
+      : "";
+    const mimeType = typeof req.body.mimeType === "string"
+      ? req.body.mimeType.trim().toLowerCase()
+      : "";
+    const contentBase64 = typeof req.body.contentBase64 === "string"
+      ? req.body.contentBase64.trim()
+      : "";
+
+    if (!filename || !ALLOWED_MIME.has(mimeType) || !contentBase64) {
+      return res.status(400).json({
+        success: false,
+        error: "A filename, supported file type, and file content are required"
+      });
+    }
+
+    let buffer;
+    try {
+      buffer = Buffer.from(contentBase64, "base64");
+    } catch {
+      return res.status(400).json({ success: false, error: "File content must be valid base64" });
+    }
+
+    if (!buffer.length || buffer.length > 400 * 1024) {
+      return res.status(400).json({
+        success: false,
+        error: "Files must be between 1 byte and 400 KB"
+      });
+    }
+
+    db.run(
+      `INSERT INTO personal_files
+        (user_id, filename, mime_type, size_bytes, content_base64)
+       VALUES (?, ?, ?, ?, ?)`,
+      [req.user.id, filename, mimeType, buffer.length, buffer.toString("base64")]
+    );
+    save();
+
+    const file = queryOne(
+      `SELECT id, filename, mime_type, size_bytes, created_at
+       FROM personal_files WHERE user_id = ? ORDER BY id DESC LIMIT 1`,
+      [req.user.id]
+    );
+    res.status(201).json({ success: true, file });
+  });
+
+  app.get("/api/personal-ai/files/:id", authenticate, (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) {
+      return res.status(400).json({ success: false, error: "Invalid file ID" });
+    }
+
+    const file = queryOne(
+      `SELECT id, filename, mime_type, size_bytes, content_base64, created_at
+       FROM personal_files WHERE id = ? AND user_id = ?`,
+      [id, req.user.id]
+    );
+    if (!file) {
+      return res.status(404).json({ success: false, error: "File not found" });
+    }
+
+    res.json({ success: true, file });
+  });
+
+  app.delete("/api/personal-ai/files/:id", authenticate, (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) {
+      return res.status(400).json({ success: false, error: "Invalid file ID" });
+    }
+
+    const file = queryOne(
+      "SELECT id FROM personal_files WHERE id = ? AND user_id = ?",
+      [id, req.user.id]
+    );
+    if (!file) {
+      return res.status(404).json({ success: false, error: "File not found" });
+    }
+
+    db.run("DELETE FROM personal_files WHERE id = ? AND user_id = ?", [id, req.user.id]);
+    save();
+    res.json({ success: true, deleted: true });
+  });
+
+  app.get("/api/personal-ai/goals", authenticate, (req, res) => {
+    const goals = queryAll(db, `
+      SELECT id, title, details, status, created_at, updated_at
+      FROM personal_goals
+      WHERE user_id = ?
+      ORDER BY updated_at DESC
+    `, [req.user.id]);
+
+    const withProgress = goals.map(goal => {
+      const latest = queryOne(
+        `SELECT progress, note, created_at
+         FROM personal_goal_checkins
+         WHERE goal_id = ? AND user_id = ?
+         ORDER BY id DESC LIMIT 1`,
+        [goal.id, req.user.id]
+      );
+      const checkins = queryAll(db, `
+        SELECT id, note, progress, created_at
+        FROM personal_goal_checkins
+        WHERE goal_id = ? AND user_id = ?
+        ORDER BY id DESC
+        LIMIT 20
+      `, [goal.id, req.user.id]);
+
+      return {
+        ...goal,
+        progress: latest ? latest.progress : 0,
+        latestCheckin: latest || null,
+        checkins
+      };
+    });
+
+    res.json({ success: true, goals: withProgress });
+  });
+
+  app.post("/api/personal-ai/goals", authenticate, (req, res) => {
+    const title = typeof req.body.title === "string" ? req.body.title.trim() : "";
+    const details = typeof req.body.details === "string" ? req.body.details.trim() : "";
+
+    if (!title || title.length > 120 || details.length > 1000) {
+      return res.status(400).json({
+        success: false,
+        error: "A goal title up to 120 characters is required"
+      });
+    }
+
+    db.run(
+      "INSERT INTO personal_goals (user_id, title, details) VALUES (?, ?, ?)",
+      [req.user.id, title, details || null]
+    );
+    save();
+
+    const goal = queryOne(
+      "SELECT id, title, details, status, created_at, updated_at FROM personal_goals WHERE user_id = ? ORDER BY id DESC LIMIT 1",
+      [req.user.id]
+    );
+    res.status(201).json({ success: true, goal: { ...goal, progress: 0, checkins: [] } });
+  });
+
+  app.post("/api/personal-ai/goals/:id/checkins", authenticate, (req, res) => {
+    const id = Number(req.params.id);
+    const progress = Number(req.body.progress);
+    const note = typeof req.body.note === "string" ? req.body.note.trim() : "";
+
+    if (!Number.isSafeInteger(id) || id < 1 ||
+        !Number.isInteger(progress) || progress < 0 || progress > 100 ||
+        note.length > 500) {
+      return res.status(400).json({
+        success: false,
+        error: "A valid goal, progress from 0 to 100, and an optional note are required"
+      });
+    }
+
+    const goal = queryOne(
+      "SELECT id, status FROM personal_goals WHERE id = ? AND user_id = ?",
+      [id, req.user.id]
+    );
+    if (!goal) {
+      return res.status(404).json({ success: false, error: "Goal not found" });
+    }
+
+    db.run(
+      "INSERT INTO personal_goal_checkins (goal_id, user_id, note, progress) VALUES (?, ?, ?, ?)",
+      [id, req.user.id, note || null, progress]
+    );
+    db.run(
+      "UPDATE personal_goals SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?",
+      [progress >= 100 ? "completed" : "active", id, req.user.id]
+    );
+    save();
+
+    res.status(201).json({ success: true, progress });
+  });
+
+  app.delete("/api/personal-ai/goals/:id", authenticate, (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) {
+      return res.status(400).json({ success: false, error: "Invalid goal ID" });
+    }
+
+    const goal = queryOne(
+      "SELECT id FROM personal_goals WHERE id = ? AND user_id = ?",
+      [id, req.user.id]
+    );
+    if (!goal) {
+      return res.status(404).json({ success: false, error: "Goal not found" });
+    }
+
+    db.run("DELETE FROM personal_goal_checkins WHERE goal_id = ? AND user_id = ?", [id, req.user.id]);
+    db.run("DELETE FROM personal_goals WHERE id = ? AND user_id = ?", [id, req.user.id]);
+    save();
+    res.json({ success: true, deleted: true });
+  });
+
+  app.get("/api/personal-ai/export", authenticate, (req, res) => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      application: "GANTRY Personal AI",
+      free: true,
+      account: { email: req.user.email },
+      memories: queryAll(db, "SELECT category, content, created_at, updated_at FROM personal_ai_memories WHERE user_id = ?", [req.user.id]),
+      conversations: queryAll(db, "SELECT id, title, created_at, updated_at FROM personal_ai_conversations WHERE user_id = ?", [req.user.id]),
+      messages: queryAll(db, "SELECT conversation_id, role, content, created_at FROM personal_ai_messages WHERE user_id = ? ORDER BY id ASC", [req.user.id]),
+      notes: queryAll(db, "SELECT title, body, created_at, updated_at FROM personal_notes WHERE user_id = ?", [req.user.id]),
+      files: queryAll(db, "SELECT filename, mime_type, size_bytes, content_base64, created_at FROM personal_files WHERE user_id = ?", [req.user.id]),
+      goals: queryAll(db, "SELECT id, title, details, status, created_at, updated_at FROM personal_goals WHERE user_id = ?", [req.user.id]),
+      checkins: queryAll(db, "SELECT goal_id, note, progress, created_at FROM personal_goal_checkins WHERE user_id = ?", [req.user.id])
+    };
+
+    res.json({ success: true, data: payload });
+  });
+
+  app.post("/api/personal-ai/import", authenticate, (req, res) => {
+    const data = req.body && req.body.data && typeof req.body.data === "object"
+      ? req.body.data
+      : req.body;
+
+    if (!data || typeof data !== "object") {
+      return res.status(400).json({ success: false, error: "A JSON export object is required" });
+    }
+
+    let imported = { memories: 0, notes: 0, goals: 0 };
+
+    try {
+      db.run("BEGIN TRANSACTION");
+
+      for (const memory of Array.isArray(data.memories) ? data.memories.slice(0, 50) : []) {
+        const content = typeof memory.content === "string" ? memory.content.trim() : "";
+        const category = typeof memory.category === "string" ? memory.category.trim().toLowerCase() : "general";
+        if (!content || content.length > 1000 || !/^[a-z0-9_-]{1,30}$/.test(category)) continue;
+        db.run(
+          "INSERT INTO personal_ai_memories (user_id, category, content) VALUES (?, ?, ?)",
+          [req.user.id, category, content]
+        );
+        imported.memories += 1;
+      }
+
+      for (const note of Array.isArray(data.notes) ? data.notes.slice(0, 100) : []) {
+        const title = typeof note.title === "string" ? note.title.trim() : "";
+        const body = typeof note.body === "string" ? note.body.trim() : "";
+        if (!title || !body || title.length > 120 || body.length > 8000) continue;
+        db.run(
+          "INSERT INTO personal_notes (user_id, title, body) VALUES (?, ?, ?)",
+          [req.user.id, title, body]
+        );
+        imported.notes += 1;
+      }
+
+      for (const goal of Array.isArray(data.goals) ? data.goals.slice(0, 50) : []) {
+        const title = typeof goal.title === "string" ? goal.title.trim() : "";
+        const details = typeof goal.details === "string" ? goal.details.trim() : "";
+        if (!title || title.length > 120) continue;
+        db.run(
+          "INSERT INTO personal_goals (user_id, title, details) VALUES (?, ?, ?)",
+          [req.user.id, title, details || null]
+        );
+        imported.goals += 1;
+      }
+
+      db.run("COMMIT");
+      save();
+      res.json({ success: true, imported });
+    } catch (error) {
+      try { db.run("ROLLBACK"); } catch {}
+      console.error("Personal data import failed:", error.message);
+      res.status(500).json({ success: false, error: "Could not import personal data" });
+    }
+  });
+}
+
+module.exports = { registerPersonalDataRoutes };

@@ -25,23 +25,37 @@ const { ensurePhoneContactsSchema } = require("./phone-contacts-schema");
 const { ensureSubscriptionSchema } = require("./subscription-schema");
 const { ensureOrganizationApprovalSchema } = require("./organization-approval-schema");
 const { ensureAgencyAccessSchema } = require("./agency-access-schema");
+const { ensurePersonalDataSchema } = require("./personal-data-schema");
 const { registerPhoneRoutes } = require("./phone");
-
-
 const { registerPhoneContactsRoutes } = require("./phone-contacts");
 const { registerPersonalAIRoutes } = require("./personal-ai");
+const { registerPersonalDataRoutes } = require("./personal-data");
 const { registerPaymentRoutes } = require("./payments");
 const { registerAnnouncementRoutes } = require("./announcements");
 const { registerMessagingRoutes } = require("./messaging");
 const { registerPersonalInvitationRoutes } = require("./personal-invitations");
 const { registerAgencyAccessRoutes } = require("./agency-access");
 const { registerAgencyInvitationRoutes } = require("./agency-invitations");
-async function startServer() {
+const { registerAccountRoutes } = require("./account");
+const { registerLegalPages } = require("./legal-pages");
+const { optionalEnvStatus, logOptionalEnv } = require("./env");
+
+const DEFAULT_AI_WORLD_URL = "https://golden-tundra-5c24.apps.grok.bot";
+
+function getAIWorldUrl() {
+  const value = typeof process.env.AI_WORLD_URL === "string"
+    ? process.env.AI_WORLD_URL.trim()
+    : "";
+  return value || DEFAULT_AI_WORLD_URL;
+}
+
+async function startServer(options = {}) {
   const app = express();
   const { db, save } = await openDatabase();
   ensureEmployeeSchema(db, save);
   ensureAccessCardSchema(db, save);
   ensurePersonalAISchema(db, save);
+  ensurePersonalDataSchema(db, save);
   ensureInvitationSchema(db, save);
   ensureMessagingSchema(db, save);
   ensurePhoneSchema(db, save);
@@ -50,23 +64,59 @@ async function startServer() {
   ensureOrganizationApprovalSchema(db, save);
   ensureAgencyAccessSchema(db, save);
 
+  if (process.env.RENDER || process.env.NODE_ENV === "production" || process.env.TRUST_PROXY === "1") {
+    app.set("trust proxy", 1);
+  }
+
   app.disable("x-powered-by");
-  app.use(helmet());
+  app.use(helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" }
+  }));
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    const allowed = new Set([
+      process.env.PUBLIC_BASE_URL,
+      "https://gantryvane-termux.onrender.com",
+      "https://localhost",
+      "capacitor://localhost",
+      "http://localhost",
+      "http://localhost:5173"
+    ].filter(Boolean));
+
+    if (origin && allowed.has(origin)) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Vary", "Origin");
+      res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+      res.setHeader("Access-Control-Allow-Methods", "GET,POST,DELETE,OPTIONS");
+    }
+
+    if (req.method === "OPTIONS") {
+      return res.status(204).end();
+    }
+
+    next();
+  });
   app.use(express.json({
-    limit: "1mb",
+    limit: "2mb",
     verify: (req, res, buf) => {
       req.rawBody = Buffer.from(buf);
     }
   }));
+  app.use(express.urlencoded({ extended: false }));
 
   app.use("/api/", rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: 100
+    limit: 300,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: req => req.path === "/health" || req.originalUrl === "/api/health"
   }));
 
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: 10
+    limit: 20,
+    standardHeaders: true,
+    legacyHeaders: false
   });
 
   function queryOne(sql, params = []) {
@@ -172,18 +222,49 @@ async function startServer() {
     authenticate
   });
 
-  registerPaymentRoutes(app, {
+  registerPersonalDataRoutes(app, {
     db,
     save,
     queryOne,
     authenticate
   });
+
+  registerPaymentRoutes(app);
+
+  registerAccountRoutes(app, {
+    db,
+    save,
+    queryOne,
+    authenticate,
+    verifyPassword,
+    authLimiter
+  });
+
+  registerLegalPages(app);
+
   app.get("/api/health", (req, res) => {
+    const services = optionalEnvStatus();
     res.json({
       success: true,
-      application: "GantryVane",
+      application: "GANTRY Personal AI",
       status: "operational",
-      database: "connected"
+      database: "connected",
+      free: true,
+      services: {
+        openai: services.openai,
+        openaiModel: services.openaiModel,
+        contactsEncryption: services.contactsEncryption
+      }
+    });
+  });
+
+  app.get("/api/config", (req, res) => {
+    res.json({
+      success: true,
+      application: "GANTRY Personal AI",
+      free: true,
+      aiWorldUrl: getAIWorldUrl(),
+      aiWorldNote: "GantryVane AI World is a separate app with its own free sign-up."
     });
   });
 
@@ -417,7 +498,7 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
       organizationId,
       managerUserId: user.id,
       managerEmail: user.email,
-      message: "Manager appointed. Employee enrollment and subscription access remain separate."
+      message: "Manager appointed. Employee enrollment remains a separate step. GANTRY Personal AI is free."
     });
   } catch (error) {
     try { db.run("ROLLBACK"); } catch {}
@@ -879,27 +960,48 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
 
   app.use(express.static(require("path").join(__dirname, "../app/src/dist")));
 
-  const PORT = Number(process.env.PORT) || 3000;
-  const HOST = process.env.HOST || "0.0.0.0";
+  const requestedPort = options.port ?? process.env.PORT;
+  const PORT = requestedPort === 0 || requestedPort === "0"
+    ? 0
+    : (Number(requestedPort) || 3000);
+  const HOST = options.host || process.env.HOST || "0.0.0.0";
 
-  const server = app.listen(PORT, HOST, () => {
-    console.log("GantryVane API running on port 3000");
-    console.log("Authentication endpoints enabled");
-    console.log("Database connected");
+  const server = await new Promise((resolve, reject) => {
+    const listener = app.listen(PORT, HOST, () => resolve(listener));
+    listener.on("error", reject);
   });
 
-  function shutdown() {
+  const address = server.address();
+  const actualPort = address && typeof address === "object" ? address.port : PORT;
+
+  logOptionalEnv();
+  console.log("GANTRY Personal AI API running on port " + actualPort);
+  console.log("Authentication endpoints enabled");
+  console.log("Database connected");
+  console.log("App is free: no subscriptions or in-app purchases");
+
+  async function close() {
     save();
     db.close();
-    server.close();
-    process.exit(0);
+    await new Promise(resolve => server.close(resolve));
   }
 
-  process.on("SIGINT", shutdown);
-  process.on("SIGTERM", shutdown);
+  if (require.main === module) {
+    const shutdown = () => {
+      close().finally(() => process.exit(0));
+    };
+    process.on("SIGINT", shutdown);
+    process.on("SIGTERM", shutdown);
+  }
+
+  return { app, server, db, save, close, port: actualPort };
 }
 
-startServer().catch(error => {
-  console.error("GantryVane startup failed:", error);
-  process.exit(1);
-});
+if (require.main === module) {
+  startServer().catch(error => {
+    console.error("GANTRY Personal AI startup failed:", error);
+    process.exit(1);
+  });
+}
+
+module.exports = { startServer, getAIWorldUrl };

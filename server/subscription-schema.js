@@ -1,4 +1,6 @@
 function ensureSubscriptionSchema(db, save) {
+  // Keep existing tables so older databases still open, but GANTRY Personal AI
+  // is free: do not seed paid plans or expose billing features.
   db.run(`
     CREATE TABLE IF NOT EXISTS subscription_plans (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -88,34 +90,21 @@ function ensureSubscriptionSchema(db, save) {
     );
   `);
 
+  db.run(`
+    UPDATE subscription_plans
+    SET price_cents = 0,
+        name = CASE
+          WHEN name LIKE '%Free%' THEN name
+          ELSE name || ' (Free)'
+        END,
+        status = 'inactive'
+  `);
 
-  const plans = [
-    ["consumer_basic", "Basic Personal AI", "consumer", 500],
-    ["consumer_advanced", "Advanced Personal AI", "consumer", 2000],
-    ["consumer_premium", "Premium Personal AI", "consumer", 3000],
-    ["level5_invitation", "Level 5 Invitation Only", "invitation_only", 15000],
-    ["business_seat", "Business Employee Seat", "business", 1500],
-    ["professional_seat", "Professional Employee Seat", "business", 3500],
-    ["spacex_sponsored", "SpaceX Sponsored Access", "sponsored_company", 0],
-    ["tesla_sponsored", "Tesla Sponsored Access", "sponsored_company", 0],
-    ["nasa_sponsored", "NASA Sponsored Access", "sponsored_company", 0]
-  ];
-
-  plans.push(
-    ["consumer_basic_annual", "Basic Personal AI Annual", "consumer", 6000, "year"],
-    ["consumer_advanced_annual", "Advanced Personal AI Annual", "consumer", 24000, "year"],
-    ["consumer_premium_annual", "Premium Personal AI Annual", "consumer", 36000, "year"],
-    ["level5_invitation_annual", "Level 5 Invitation Only Annual", "invitation_only", 180000, "year"]
-  );
-
-  for (const [code, name, accountType, price, interval = "month"] of plans) {
-    db.run(
-      `INSERT OR IGNORE INTO subscription_plans
-       (plan_code, name, account_type, price_cents, billing_interval)
-       VALUES (?, ?, ?, ?, ?)`,
-      [code, name, accountType, price, interval]
-    );
-  }
+  db.run(`
+    INSERT OR IGNORE INTO subscription_plans
+      (plan_code, name, account_type, price_cents, billing_interval, status)
+    VALUES ('free', 'GANTRY Personal AI Free', 'consumer', 0, 'month', 'active')
+  `);
 
   save();
 }

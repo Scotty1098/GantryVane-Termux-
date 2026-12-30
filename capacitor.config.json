@@ -1,5 +1,15 @@
 {
   "appId": "com.gantryvane.personalai",
   "appName": "GANTRY Personal AI",
-  "webDir": "app/src/dist"
+  "webDir": "app/src/dist",
+  "server": {
+    "url": "https://gantryvane-termux.onrender.com",
+    "cleartext": false,
+    "allowNavigation": [
+      "gantryvane-termux.onrender.com"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false
+  }
 }

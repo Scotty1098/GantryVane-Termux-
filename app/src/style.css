@@ -80,6 +80,23 @@ a { color: #00e5ff; }
   gap: 12px;
   flex-wrap: wrap;
 }
+.gantry-header-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.gantry-sidebar select, .gantry-sidebar textarea, .gantry-goal input {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  margin: 8px 0;
+  border-radius: 7px;
+  border: 1px solid #00bcd4;
+  background: #102235;
+  color: white;
+}
+.gantry-goal { margin: 10px 0; }
+.gantry-goal progress { width: 100%; }
 .gantry-status {
   margin: 18px 0;
   padding: 12px;
@@ -162,6 +179,33 @@ a { color: #00e5ff; }
   text-align: center;
   font-size: 12px;
   margin-top: 20px;
+}
+.gantry-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+.gantry-tabs button.active {
+  background: #07516a;
+}
+.gantry-timer-alert {
+  background: #3d2a10;
+  border: 1px solid #e5b84b;
+  border-radius: 9px;
+  padding: 12px;
+}
+.gantry-timer-form, .gantry-timer-fields, .gantry-timer-actions {
+  display: grid;
+  gap: 8px;
+}
+.gantry-timer-fields, .gantry-timer-actions {
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+}
+.gantry-stopwatch {
+  font-size: 28px;
+  letter-spacing: 1px;
+  color: #00e5ff;
 }
 @media (max-width: 650px) {
   .gantry-layout { grid-template-columns: 1fr; }
