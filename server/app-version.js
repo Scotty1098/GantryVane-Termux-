@@ -1,9 +1,9 @@
 const fs = require("fs");
 const path = require("path");
 
-const APP_VERSION = "1.3.2";
-const VERSION_CODE = 6;
-const MIN_VERSION_CODE = Number(process.env.MIN_VERSION_CODE || 6);
+const APP_VERSION = "1.3.3";
+const VERSION_CODE = 7;
+const MIN_VERSION_CODE = Number(process.env.MIN_VERSION_CODE || 7);
 const CRITICAL_UPDATE = process.env.CRITICAL_UPDATE === "1";
 
 function readBuildHash() {
