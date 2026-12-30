@@ -87,6 +87,8 @@ npm test
 
 The GitHub Actions workflow `.github/workflows/android-build.yml` builds a signed release AAB/APK on `workflow_dispatch`. Signing secrets stay in GitHub and should not be changed here.
 
+Version 1.3 adds local printer connections and user-started network discovery. Android asks for nearby Wi-Fi, Wi-Fi state, and multicast so a scan can run only when you press Scan network. Printer keys stay encrypted on the device.
+
 The Capacitor app name is **GANTRY Personal AI**. It loads `https://gantryvane-termux.onrender.com` so the WebView and API stay on the same origin.
 
 Timer alerts use sound and vibration in the app. On Android, Capacitor local notifications can also alert when the app is backgrounded if notification permission is granted. In a plain browser, background alerts stay in-app only.

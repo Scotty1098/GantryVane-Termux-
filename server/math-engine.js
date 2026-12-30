@@ -17,7 +17,7 @@ function evaluateExpression(expression) {
   if (/[;{}]|import|require|process|global/i.test(text)) throw new Error("That expression is not allowed.");
   const value = math.evaluate(text);
   const result = typeof value === "object" && value && value.toString ? value.toString() : String(value);
-  return { result, steps: stepsFor(text, result), latex: text };
+  return { result, steps: stepsFor(text, result), latex: `${text} = ${result}` };
 }
 
 function cas(expression, action) {
