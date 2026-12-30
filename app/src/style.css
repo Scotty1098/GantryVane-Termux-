@@ -193,6 +193,10 @@ a { color: #00e5ff; }
 }
 .gantry-input-area input { flex: 1; min-width: 0; }
 .gantry-input-area button { width: auto; }
+.gantry-chat-error {
+  color: #ffb4a8;
+  margin: 8px 0 0;
+}
 .gantry-separation {
   color: #a7bacb;
   text-align: center;

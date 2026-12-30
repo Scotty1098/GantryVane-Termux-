@@ -1,5 +1,6 @@
 
 import { renderPersonalAI } from "./personal-ai-ui.js";
+import { redirectToSignIn, takeSignInNotice } from "./session-redirect.js";
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
@@ -1283,7 +1284,7 @@ function accountPage(id, mode) {
             placeholder="Password" autocomplete="current-password" required>
           <button type="submit">Sign In</button>
         </form>
-        <p id="accountMessage"></p>
+        <p id="accountMessage">${mode === "login" ? takeSignInNotice() : ""}</p>
         ${isPersonalAI ? `
           <button data-route="register-gantry">Create Personal AI Account</button>
         ` : ""}
@@ -2506,12 +2507,16 @@ async function render() {
         headers: { Authorization: "Bearer " + token }
       });
 
+      if (response.status === 401 || response.status === 403) {
+        redirectToSignIn("Please sign in again");
+        return accountPage("gantry", "login");
+      }
       if (!response.ok) throw new Error("Personal AI session expired or access denied.");
 
       const result = await response.json();
       return renderPersonalAI(app, result.personalAI || {});
     } catch (error) {
-      localStorage.removeItem("gv_session_token");
+      redirectToSignIn("Please sign in again");
       return accountPage("gantry", "login");
     }
   }
