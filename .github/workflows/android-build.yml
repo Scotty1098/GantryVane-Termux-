@@ -43,7 +43,19 @@ jobs:
       - name: Build production frontend
         run: npm run build
 
-      - name: Synchronize Capacitor Android
+      - name:      - name: Decode and verify Android signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-key.jks
+          chmod 600 android/app/upload-key.jks
+          keytool -list -storetype JKS \
+            -keystore android/app/upload-key.jks \
+            -alias "$ANDROID_KEY_ALIAS" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" > /dev/null
+          echo "Keystore verification successful."
         run: npx cap sync android
 
       - name:      - name: Decode and verify Android signing keystore
