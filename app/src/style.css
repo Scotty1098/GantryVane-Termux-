@@ -163,6 +163,15 @@ a { color: #00e5ff; }
   background: #102c40;
   border: 1px solid #17617a;
 }
+.gantry-code-out, .gantry-term, .gantry-code-editor {
+  background: #05080d;
+  color: #d7ffe8;
+  min-height: 160px;
+  padding: 8px;
+  overflow: auto;
+  border-radius: 8px;
+}
+.gantry-message button { margin-top: 6px; }
 .gantry-message.user {
   margin-left: auto;
   background: #173d4b;

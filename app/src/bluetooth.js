@@ -2,6 +2,16 @@ import { bluetoothSupport } from "../../shared/device-support.mjs";
 
 const devices = new Map();
 
+function deviceType(name) {
+  const text = String(name || "").toLowerCase();
+  if (/head|bud|airpod|audio|speaker|car/.test(text)) return "audio · can play audio";
+  if (/watch|band/.test(text)) return "watch";
+  if (/pad|controller|game/.test(text)) return "controller";
+  if (/print|octo|bambu|prusa/.test(text)) return "printer · can print";
+  if (/sensor|thermo|heart/.test(text)) return "sensor";
+  return "Bluetooth device";
+}
+
 function setStatus(text) {
   const node = document.getElementById("gantryBluetoothStatus");
   if (node) node.textContent = text;
@@ -17,7 +27,7 @@ function renderDevices() {
   }
   for (const device of devices.values()) {
     const row = document.createElement("p");
-    row.textContent = `${device.name || "Unnamed device"} · ${device.connected ? "connected" : "found"} · ${device.note}`;
+    row.textContent = `${device.name || "Unnamed device"} · ${deviceType(device.name)} · ${device.connected ? "connected" : "found"} · ${device.note}`;
     list.appendChild(row);
   }
 }
@@ -134,6 +144,8 @@ export function bluetoothPanelHtml() {
       <button id="gantryBluetoothConnect" type="button">Connect first listed device</button>
       <p id="gantryBluetoothStatus" class="gantry-small">No scan started.</p>
       <div id="gantryBluetoothList" class="gantry-small">No Bluetooth devices listed yet.</div>
+      <p class="gantry-small">Coming soon: local-network discovery for printers and other devices. Discovery will run only when you open this screen, and nothing will be uploaded.</p>
+      <label class="gantry-small">Manual device address <input id="gantryDeviceIp" placeholder="192.168.1.20"></label>
     </section>
   `;
 }

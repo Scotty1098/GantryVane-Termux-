@@ -19,18 +19,18 @@ export function vrCompatibility(env = globalThis) {
   if (/PlayStation|PSVR|OculusBrowser\/.*Quest/i.test(ua) && /PlayStation|PSVR/i.test(ua)) {
     return {
       mode: "unsupported",
-      headset: "PlayStation VR2",
-      message: "PlayStation VR2 has no web browser that can run WebXR, so AI World VR cannot start on that headset."
+      headset: "Console VR headset",
+      message: "This console VR headset has no web browser that can run WebXR, so AI World VR cannot start on that headset."
     };
   }
   if (/Quest|OculusBrowser/i.test(ua)) {
-    return { mode: xr ? "webxr" : "stereo", headset: "Meta Quest", message: "Meta Quest browser can use WebXR when immersive VR is available." };
+    return { mode: xr ? "webxr" : "stereo", headset: "Standalone VR headset", message: "This standalone headset browser can use WebXR when immersive VR is available." };
   }
   if (/Pico|PICO/i.test(ua)) {
     return { mode: xr ? "webxr" : "stereo", headset: "Pico", message: "Pico browser can use WebXR when immersive VR is available." };
   }
   if (/Vision|Apple Vision/i.test(ua)) {
-    return { mode: xr ? "webxr" : "unsupported", headset: "Apple Vision Pro", message: xr ? "Safari WebXR is available." : "Apple Vision Pro needs Safari WebXR for immersive VR." };
+    return { mode: xr ? "webxr" : "unsupported", headset: "Spatial headset", message: xr ? "This headset browser reports WebXR." : "This spatial headset needs a browser with WebXR for immersive VR." };
   }
   if (xr) {
     return { mode: "webxr", headset: "WebXR headset", message: "This browser reports WebXR. PC VR headsets need a SteamVR-compatible browser." };

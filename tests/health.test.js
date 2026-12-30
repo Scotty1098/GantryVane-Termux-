@@ -10,6 +10,8 @@ describe("health and startup", () => {
       assert.equal(body.success, true);
       assert.equal(body.status, "operational");
       assert.equal(body.database, "connected");
+      assert.equal(body.storage, "ephemeral-sqlite");
+      assert.match(body.storageWarning, /DATABASE_URL/);
       assert.equal(body.free, true);
       assert.equal(body.services.openai, "missing");
       assert.equal(body.services.contactsEncryption, "missing");

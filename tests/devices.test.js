@@ -11,7 +11,7 @@ describe("bluetooth and vr compatibility", () => {
 
     const psvr = vrCompatibility({ navigator: { userAgent: "PlayStation VR2", xr: null } });
     assert.equal(psvr.mode, "unsupported");
-    assert.match(psvr.message, /PlayStation VR2/);
+    assert.match(psvr.message, /console VR headset/i);
 
     const desktop = vrCompatibility({ navigator: { userAgent: "Chrome", xr: null } });
     assert.equal(desktop.mode, "stereo");

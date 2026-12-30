@@ -29,7 +29,7 @@ export const PLAN_FAQ = [
   },
   {
     q: 'Is GantryVane an official company or agency product?',
-    a: 'No. GantryVane is an independent prototype. It is not affiliated with Tesla or any other company, and it is not a government or military product. It uses no official logos or seals, includes no street address, and does not claim affiliation or endorsement.',
+    a: 'No. GantryVane is an independent prototype. It is not affiliated with any other company, and it is not a government or military product. It uses no official logos or seals, includes no street address, and does not claim affiliation or endorsement.',
   },
   {
     q: 'Do I need an account or invite?',
