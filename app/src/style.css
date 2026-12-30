@@ -182,7 +182,7 @@ a { color: #00e5ff; }
 }
 .gantry-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 8px;
   margin: 12px 0;
 }
@@ -210,4 +210,6 @@ a { color: #00e5ff; }
 @media (max-width: 650px) {
   .gantry-layout { grid-template-columns: 1fr; }
   .gantry-messages { height: 300px; }
+  #gantryBluetoothHost:not([hidden]) ~ .gantry-sidebar,
+  .gantry-layout:has(#gantryBluetoothHost:not([hidden])) .gantry-sidebar { display: none; }
 }

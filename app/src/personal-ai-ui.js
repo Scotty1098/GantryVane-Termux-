@@ -1,4 +1,5 @@
 import { createTimerController, prepareTimerAlerts } from "./timer.js";
+import { bindBluetoothPanel, bluetoothPanelHtml } from "./bluetooth.js";
 
 const TOKEN_KEY = "gv_session_token";
 
@@ -127,6 +128,7 @@ export async function renderPersonalAI(app, profile = {}) {
       <nav class="gantry-tabs" aria-label="GANTRY sections">
         <button type="button" data-gantry-tab="chat" class="active">Chat</button>
         <button type="button" data-gantry-tab="timer">Timer</button>
+        <button type="button" data-gantry-tab="bluetooth">Bluetooth</button>
         <button type="button" data-gantry-tab="tools">Tools</button>
       </nav>
       <p id="gantryTimerAlert" class="gantry-timer-alert" hidden></p>
@@ -259,9 +261,12 @@ export async function renderPersonalAI(app, profile = {}) {
             <div id="gantryStopwatchLaps" class="gantry-small"></div>
           </section>
         </main>
+        <div id="gantryBluetoothHost" hidden></div>
       </div>
     </section>
   `;
+
+  document.querySelector("#gantryBluetoothHost").innerHTML = bluetoothPanelHtml();
 
   const messages = document.querySelector("#gantryMessages");
   const input = document.querySelector("#gantryMessageInput");
@@ -285,13 +290,15 @@ export async function renderPersonalAI(app, profile = {}) {
   function showTab(tab) {
     const chat = document.querySelector("#gantryChatPanel");
     const timer = document.querySelector("#gantryTimerPanel");
+    const bluetooth = document.querySelector("#gantryBluetoothHost");
     const tools = document.querySelector(".gantry-sidebar");
     document.querySelectorAll("[data-gantry-tab]").forEach(button => {
       button.classList.toggle("active", button.dataset.gantryTab === tab);
     });
     chat.hidden = tab !== "chat";
     timer.hidden = tab !== "timer";
-    tools.hidden = tab === "timer" ? window.matchMedia("(max-width: 650px)").matches : false;
+    if (bluetooth) bluetooth.hidden = tab !== "bluetooth";
+    tools.hidden = tab === "timer" || tab === "bluetooth" ? window.matchMedia("(max-width: 650px)").matches : false;
     if (tab === "tools") tools.hidden = false;
     if (tab === "chat" && window.matchMedia("(max-width: 650px)").matches) tools.hidden = true;
   }
@@ -588,6 +595,7 @@ export async function renderPersonalAI(app, profile = {}) {
   document.querySelector("#gantryStopwatchLap").addEventListener("click", () => timerController.lapStopwatch());
   document.querySelector("#gantryStopwatchReset").addEventListener("click", () => timerController.resetStopwatch());
 
+  bindBluetoothPanel();
   prepareTimerAlerts().then(result => {
     const note = document.querySelector("#gantryTimerAlertNote");
     if (note) note.textContent = result.message;

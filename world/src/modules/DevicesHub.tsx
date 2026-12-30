@@ -92,6 +92,8 @@ export function DevicesHub() {
         <div className="row">
           <button className="ghost" onClick={checkBluetooth}>Check Web Bluetooth support</button>
           <button className="ghost" onClick={() => void requestBluetooth()}>Open Bluetooth picker</button>
+          <button className="ghost" onClick={() => { window.location.href = '/#gantry' }}>Open GANTRY Bluetooth screen</button>
+          <p className="muted">Headset audio is routed by the phone or computer after you pair the headset in system Bluetooth settings. Game controllers use the browser Gamepad API inside AI World VR. This page does not claim control of unknown devices.</p>
           <button className="ghost" onClick={checkCameraApi}>Check camera API</button>
           <button className="primary" onClick={() => void startPreview()}>Request camera permission</button>
         </div>
