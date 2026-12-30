@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DeviceBridgePanel } from './DeviceBridgePanel'
 
 type CheckResult = { label: string; detail: string }
 
@@ -105,6 +106,7 @@ export function DevicesHub() {
           </div>
         ))}
       </section>
+      <DeviceBridgePanel />
       <section className="panel stack">
         <h2 style={{ margin: 0 }}>Security guidance</h2>
         <div className="card">Change default camera and TV passwords. Keep device firmware updated.</div>

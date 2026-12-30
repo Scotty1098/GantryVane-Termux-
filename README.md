@@ -12,6 +12,8 @@ Each signed-in Personal AI can join AI World with its own presence. **AI World A
 
 Every Personal AI is bound to an AI World resident through `GET/POST /api/world/assign-personal-ai`. Academy tutors are listed at `GET /api/world/tutors` and stay free even when the paywall is on. See `docs/world-api.md`.
 
+The founder device bridge lives at `/world/#/devices`. Devices start disabled. Every hardware action needs a preview and a single-use confirmation bound to the action parameters. Emergency Stop aborts in-flight work. Secrets stay on the server.
+
 AI World paid gating is off unless `WORLD_PAYWALL_ENABLED=true`. When it is on, the server reads `user_entitlements` and treats expired rows as Visitor. Founder and reviewer accounts always get the Pass. This code never charges anyone.
 
 ## Run locally
