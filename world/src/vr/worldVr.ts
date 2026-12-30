@@ -1,5 +1,7 @@
 import { vrCompatibility } from '../../../shared/device-support.mjs'
 import catalog from '../../../shared/knowledge-catalog.json'
+import { chooseInitialTier, profileFor, saveTier, type QualityTier } from './quality'
+import { createResidentStage } from './realisticResidents'
 
 type Comfort = { snapTurn: boolean; vignette: boolean; immersive?: boolean }
 type Peer = { id: string; name: string; x: number; y: number; z: number; yaw: number; mode: string }
@@ -54,26 +56,30 @@ export async function enterWorldVr(host: HTMLElement, comfort: Comfort) {
   const THREE = await import('three')
   const compat = vrCompatibility()
   const scene = new THREE.Scene()
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x334422, 1.05)
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x334422, 0.55)
   scene.add(hemi)
-  const sun = new THREE.DirectionalLight(0xffffff, 0.85)
+  const sun = new THREE.DirectionalLight(0xfff1d6, 1.35)
   sun.position.set(12, 18, 8)
+  sun.castShadow = true
   scene.add(sun)
 
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(90, 48),
-    new THREE.MeshStandardMaterial({ color: 0x2f6b45 }),
+    new THREE.MeshStandardMaterial({ color: 0x2f6b45, roughness: 0.92, metalness: 0.02 }),
   )
   ground.rotation.x = -Math.PI / 2
+  ground.receiveShadow = true
   scene.add(ground)
 
   const labels: { mesh: InstanceType<typeof THREE.Mesh>; id: string }[] = []
   for (const district of DISTRICTS) {
     const hall = new THREE.Mesh(
       new THREE.BoxGeometry(8, 4, 8),
-      new THREE.MeshStandardMaterial({ color: district.color }),
+      new THREE.MeshStandardMaterial({ color: district.color, roughness: 0.7, metalness: 0.08 }),
     )
     hall.position.set(district.x, 2, district.z)
+    hall.castShadow = true
+    hall.receiveShadow = true
     scene.add(hall)
     labels.push({ mesh: hall, id: district.id })
   }
@@ -82,15 +88,6 @@ export async function enterWorldVr(host: HTMLElement, comfort: Comfort) {
   scene.add(eraGroup)
 
   const residentMeshes = new Map<string, InstanceType<typeof THREE.Group>>()
-  for (const resident of catalog.residents) {
-    if (resident.id === 'aria') continue
-    const group = new THREE.Group()
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 0.9, 3, 6), new THREE.MeshStandardMaterial({ color: resident.color }))
-    body.position.y = 0.9
-    group.add(body)
-    scene.add(group)
-    residentMeshes.set(resident.id, group)
-  }
 
   const companion = new THREE.Group()
   const companionBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.7, 3, 6), new THREE.MeshStandardMaterial({ color: 0x7ee0ff }))
@@ -118,8 +115,63 @@ export async function enterWorldVr(host: HTMLElement, comfort: Comfort) {
     host.appendChild(fail)
     return { stop: () => host.replaceChildren(), mode: 'unsupported', message: fail.textContent }
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
+  let qualityTier: QualityTier = chooseInitialTier({ immersiveVr: Boolean(comfort.immersive), headset: Boolean(comfort.immersive) })
+  let quality = profileFor(qualityTier)
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.pixelRatio))
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.05
+  renderer.shadowMap.enabled = quality.shadows
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  sun.castShadow = quality.shadows
+  sun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize)
   renderer.xr.enabled = true
+  const { EffectComposer } = await import('three/examples/jsm/postprocessing/EffectComposer.js')
+  const { RenderPass } = await import('three/examples/jsm/postprocessing/RenderPass.js')
+  const { UnrealBloomPass } = await import('three/examples/jsm/postprocessing/UnrealBloomPass.js')
+  const { ShaderPass } = await import('three/examples/jsm/postprocessing/ShaderPass.js')
+  const { OutputPass } = await import('three/examples/jsm/postprocessing/OutputPass.js')
+  const composer = new EffectComposer(renderer)
+  composer.addPass(new RenderPass(scene, camera))
+  const depthTarget = new THREE.WebGLRenderTarget(1, 1)
+  depthTarget.depthTexture = new THREE.DepthTexture(1, 1)
+  const ssaoPass = new ShaderPass({
+    uniforms: {
+      tDiffuse: { value: null },
+      tDepth: { value: depthTarget.depthTexture },
+      cameraNear: { value: camera.near },
+      cameraFar: { value: camera.far },
+      amount: { value: 0.55 },
+    },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      uniform sampler2D tDiffuse;
+      uniform sampler2D tDepth;
+      uniform float cameraNear;
+      uniform float cameraFar;
+      uniform float amount;
+      varying vec2 vUv;
+      float readDepth(vec2 uv) {
+        float fragCoordZ = texture2D(tDepth, uv).x;
+        float viewZ = (cameraNear * cameraFar) / ((cameraFar - cameraNear) * fragCoordZ - cameraFar);
+        return -viewZ;
+      }
+      void main() {
+        vec4 color = texture2D(tDiffuse, vUv);
+        float depth = readDepth(vUv);
+        float occlusion = 0.0;
+        occlusion += step(readDepth(vUv + vec2(0.004, 0.0)), depth - 0.08);
+        occlusion += step(readDepth(vUv - vec2(0.004, 0.0)), depth - 0.08);
+        occlusion += step(readDepth(vUv + vec2(0.0, 0.004)), depth - 0.08);
+        occlusion += step(readDepth(vUv - vec2(0.0, 0.004)), depth - 0.08);
+        float ao = 1.0 - amount * (occlusion / 4.0);
+        gl_FragColor = vec4(color.rgb * ao, color.a);
+      }
+    `,
+  })
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.18, 0.4, 0.85)
+  composer.addPass(ssaoPass)
+  composer.addPass(bloomPass)
+  composer.addPass(new OutputPass())
   host.replaceChildren()
   const canvas = renderer.domElement
   canvas.style.width = '100%'
@@ -134,6 +186,14 @@ export async function enterWorldVr(host: HTMLElement, comfort: Comfort) {
     <p class="world-note">Buildable technology, with knowledge districts for Earth, space, math, code, and respectful study. Residents are simulated AI, not conscious beings.</p>
     <p id="worldStatus">${compat.message}</p>
     <div class="world-row">
+      <label>Quality
+        <select id="worldQuality">
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+        </select>
+      </label>
+      <button type="button" id="worldCloseup">Close-up</button>
       <button type="button" id="worldThird">Third person</button>
       <button type="button" id="worldShareEra">Share era with room</button>
       <a id="worldHeadset" href="https://gantryvane-termux.onrender.com/world/#/world?section=home3d" target="_blank" rel="noreferrer">Open in headset browser</a>
@@ -151,6 +211,12 @@ export async function enterWorldVr(host: HTMLElement, comfort: Comfort) {
     <p class="world-note">Coming soon: live printer connections from the phone. You can still export a blueprint and STL after reviewing the model. Nothing prints until you choose to start.</p>
   `
   host.appendChild(hud)
+  const qualitySelect = hud.querySelector('#worldQuality') as HTMLSelectElement
+  qualitySelect.value = qualityTier
+  const closeup = document.createElement('div')
+  closeup.className = 'resident-closeup'
+  closeup.hidden = true
+  host.appendChild(closeup)
 
   const stick = document.createElement('div')
   stick.className = 'world-stick'
@@ -213,15 +279,22 @@ export async function enterWorldVr(host: HTMLElement, comfort: Comfort) {
     }
   }
 
+  let residentStage: Awaited<ReturnType<typeof createResidentStage>> | null = null
+
   function placeResidents(hour: number) {
     catalog.residents.forEach((resident, index) => {
-      const mesh = residentMeshes.get(resident.id)
-      if (!mesh) return
       const work = DISTRICTS.find(item => item.id === (resident.work === 'sciences' || resident.work === 'humanities' ? 'innovation' : resident.work)) || DISTRICTS[0]
-      const atWork = hour >= 8 && hour < 18
-      const angle = index * 0.7
-      mesh.position.set((atWork ? work.x : work.x + 6) + Math.cos(angle), 0, (atWork ? work.z : work.z + 6) + Math.sin(angle))
-      mesh.visible = era !== 'cosmic'
+      const angle = index * 0.55
+      const x = work.x + Math.cos(angle) * 7
+      const z = work.z + 8 + Math.sin(angle) * 3
+      const visible = era !== 'cosmic'
+      residentStage?.place(resident.id, x, z, visible)
+      const mesh = residentStage?.get(resident.id) || residentMeshes.get(resident.id)
+      if (mesh) {
+        mesh.position.set(x, 0, z)
+        mesh.visible = visible
+        residentMeshes.set(resident.id, mesh)
+      }
     })
   }
 
@@ -237,7 +310,76 @@ export async function enterWorldVr(host: HTMLElement, comfort: Comfort) {
 
   skyFor(era)
   rebuildEraProps()
+
+  try {
+    const { RGBELoader } = await import('three/examples/jsm/loaders/RGBELoader.js')
+    const hdr = await new RGBELoader().loadAsync('/world/assets/hdri/kloppenheim_01_1k.hdr')
+    hdr.mapping = THREE.EquirectangularReflectionMapping
+    scene.environment = hdr
+    scene.background = hdr
+  } catch {
+    skyFor(era)
+  }
+
+  try {
+    residentStage = await createResidentStage({ THREE, scene, renderer, host, profile: quality })
+    const loadList = catalog.residents.slice(0, quality.maxResidents)
+    for (const resident of loadList) {
+      try {
+        await residentStage.ensure(resident.id, quality)
+      } catch (error) {
+        console.warn('Resident asset failed to load', resident.id, error)
+      }
+    }
+  } catch (error) {
+    console.warn('Realistic residents failed to start', error)
+    log('Resident models could not load. The world view stays available.')
+  }
   placeResidents(12)
+
+  async function applyQuality(next: QualityTier) {
+    if (next === 'high') {
+      try {
+        const headers: Record<string, string> = {}
+        const session = localStorage.getItem('gv_session_token')
+        if (session) headers.Authorization = 'Bearer ' + session
+        const response = await fetch('/api/world/entitlement', { headers })
+        const data = await response.json().catch(() => ({}))
+        if (response.ok && data.entitlement?.paywallEnabled && !data.entitlement?.worldPass && !data.entitlement?.vr) {
+          const openPaywall = (window as Window & { openPaywall?: (plan: string) => void }).openPaywall
+          if (typeof openPaywall === 'function') openPaywall('world_pass')
+          qualitySelect.value = qualityTier
+          log('High quality and VR follow the AI World Pass when the paywall is on.')
+          return
+        }
+      } catch {
+        // Paywall off or entitlement unavailable: keep the chosen tier.
+      }
+    }
+    qualityTier = next
+    quality = profileFor(next)
+    saveTier(next)
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.pixelRatio))
+    renderer.shadowMap.enabled = quality.shadows
+    sun.castShadow = quality.shadows
+    sun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize)
+    for (const resident of catalog.residents.slice(0, quality.maxResidents)) {
+      await residentStage?.ensure(resident.id, quality)
+    }
+    placeResidents(12)
+    log('Quality set to ' + next + '.')
+  }
+  qualitySelect.addEventListener('change', () => { void applyQuality(qualitySelect.value as QualityTier) })
+  hud.querySelector('#worldCloseup')?.addEventListener('click', () => {
+    const near = catalog.residents.find((resident) => {
+      const mesh = residentMeshes.get(resident.id)
+      return mesh && mesh.position.distanceTo(rig.position) < 8
+    }) || catalog.residents[1]
+    closeup.hidden = false
+    closeup.innerHTML = `<strong><span class="resident-ai-badge" style="position:static;display:inline-block;transform:none;margin-right:6px">AI</span>${near.name}</strong><p>${near.role}. Simulated AI resident, not a real human.</p>`
+    const mesh = residentMeshes.get(near.id)
+    if (mesh) rig.position.set(mesh.position.x, 0, mesh.position.z + 2.4)
+  })
 
   const shot = hashQuery().get('shot') || hashQuery().get('district') || ''
   const spawn = DISTRICTS.find(item => item.id === shot)
@@ -309,6 +451,7 @@ export async function enterWorldVr(host: HTMLElement, comfort: Comfort) {
     const width = host.clientWidth || window.innerWidth
     const height = host.clientHeight || window.innerHeight
     renderer.setSize(width, height, false)
+    composer.setSize(width, height)
     camera.aspect = stereo ? width / 2 / height : width / height
     camera.updateProjectionMatrix()
   }
@@ -412,6 +555,7 @@ export async function enterWorldVr(host: HTMLElement, comfort: Comfort) {
     try {
       const result = await api(`/api/world/residents/${near?.id || 'librarian'}/talk`, { message: text, era })
       log(`${result.resident}: ${result.reply}`)
+      residentStage?.speak(near?.id || 'librarian', String(result.reply || ''))
       if (result.added) log(`Timeline: ${result.added.title} · AI-generated, may contain errors`)
       void refreshFeed()
     } catch (error) {
@@ -442,6 +586,7 @@ export async function enterWorldVr(host: HTMLElement, comfort: Comfort) {
     const dt = Math.min(clock.getDelta(), 0.05)
     const hour = 8 + ((Date.now() / 1000) % 60) * 0.2
     placeResidents(hour)
+    residentStage?.update(dt, camera, host.clientWidth || window.innerWidth, host.clientHeight || window.innerHeight)
     sun.position.set(Math.cos(hour) * 16, 8 + Math.sin(hour) * 10, 6)
     const forward = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - joy.y
     const strafe = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0) + joy.x
@@ -481,6 +626,17 @@ export async function enterWorldVr(host: HTMLElement, comfort: Comfort) {
       renderer.render(scene, camera)
       camera.position.x = 0
       renderer.setScissorTest(false)
+    } else if (quality.bloom || quality.ssao) {
+      ssaoPass.enabled = quality.ssao
+      bloomPass.enabled = quality.bloom
+      if (quality.ssao) {
+        depthTarget.setSize(width, height)
+        renderer.setRenderTarget(depthTarget)
+        renderer.render(scene, camera)
+        renderer.setRenderTarget(null)
+      }
+      composer.setSize(width, height)
+      composer.render()
     } else {
       renderer.render(scene, camera)
     }

@@ -107,7 +107,7 @@ async function startServer(options = {}) {
         ...helmet.contentSecurityPolicy.getDefaultDirectives(),
         "worker-src": ["'self'", "blob:"],
         "script-src": ["'self'", "'wasm-unsafe-eval'"],
-        "connect-src": ["'self'", "ws:", "wss:", "http:", "https:"],
+        "connect-src": ["'self'", "blob:", "ws:", "wss:", "http:", "https:"],
         "img-src": ["'self'", "data:", "blob:", "http:", "https:"]
       }
     }
