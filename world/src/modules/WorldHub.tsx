@@ -106,6 +106,10 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
     saveWorldSave(saved)
     return saved
   })
+  const [vrOpen, setVrOpen] = useState(false)
+  const [vrSnap, setVrSnap] = useState(true)
+  const [vrVignette, setVrVignette] = useState(true)
+  const vrHost = useRef<HTMLDivElement | null>(null)
   const [view, setView] = useState<ViewId>(() => {
     const section = readSectionParam()
     if (section === 'region') return 'region'
@@ -1343,8 +1347,29 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
     )
   }
 
+  useEffect(() => {
+    if (!vrOpen || !vrHost.current) return
+    let stop: (() => void) | undefined
+    void import('../vr/worldVr').then(async (mod) => {
+      if (!vrHost.current) return
+      const session = await mod.enterWorldVr(vrHost.current, { snapTurn: vrSnap, vignette: vrVignette })
+      stop = session.stop
+    })
+    return () => { stop?.() }
+  }, [vrOpen, vrSnap, vrVignette])
+
   return (
     <div className="stack world-hub">
+      {vrOpen && (
+        <div className="vr-overlay">
+          <div className="vr-comfort">
+            <label><input type="checkbox" checked={vrSnap} onChange={(event) => setVrSnap(event.target.checked)} /> Snap turn</label>
+            <label><input type="checkbox" checked={vrVignette} onChange={(event) => setVrVignette(event.target.checked)} /> Comfort vignette</label>
+            <button className="ghost" onClick={() => setVrOpen(false)}>Close VR</button>
+          </div>
+          <div className="vr-stage" ref={vrHost} />
+        </div>
+      )}
       <div className="banner warn"><strong>{GPS_LABEL}</strong></div>
       <div className="banner">{MOOD_NOTE}</div>
       <div className="card stack">
@@ -1384,6 +1409,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
       </div>
       {world.mood.enabled && <p className="muted">{world.mood.why}</p>}
       <div className="row">
+        <button className="tab" onClick={() => setVrOpen(true)}>Enter VR</button>
         <button className={`tab ${view === 'village' ? 'active' : ''}`} onClick={() => setView('village')}>Village Map</button>
         <button className={`tab ${view === 'region' ? 'active' : ''}`} onClick={() => setView('region')}>Regional Map</button>
         <button className={`tab ${view === 'globe' ? 'active' : ''}`} onClick={() => setView('globe')}>Globe View</button>
