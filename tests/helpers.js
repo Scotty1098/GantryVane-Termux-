@@ -21,6 +21,9 @@ async function withServer(run, env = {}) {
     AI_MODEL: "",
     GANTRY_CONTACTS_ENCRYPTION_KEY: "",
     FOUNDER_EMAILS: "",
+    WORLD_PAYWALL_ENABLED: "",
+    REVIEWER_EMAIL: "",
+    REVIEWER_PASSWORD: "",
     ...env
   };
 

@@ -29,6 +29,7 @@ import {
   type NoteCategory,
 } from '../lib/aiLog'
 import { api, currentUser, refreshSession, SESSION_EVENT } from '../lib/api'
+import { WorldNotesPanel } from './WorldNotesPanel'
 
 function download(filename: string, text: string, type: string) {
   const blob = new Blob([text], { type })
@@ -114,6 +115,7 @@ export function NotesHub() {
 
   return (
     <div className="stack notes-hub">
+      <WorldNotesPanel />
       <div className="banner warn">
         <strong>AI Log & Notes.</strong> {synced ? 'Synced Account Mode also saves new notes to your company account. Other companies cannot read them.' : 'Stored locally in this browser only — never save passwords, account numbers, or sensitive personal info in notes.'}
       </div>

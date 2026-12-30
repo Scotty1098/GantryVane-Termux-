@@ -162,6 +162,8 @@ export async function renderPersonalAI(app, profile = {}) {
           <button id="gantryWakeToggle" type="button">🗣 Enable Hey Gantry</button>
           <button id="gantryClear" type="button">Clear Conversation View</button>
           <button id="enterAIWorldSide" type="button">Enter AI World</button>
+          <button id="openAIWorldControl" type="button">AI World Control</button>
+          <button id="openAIWorldAcademy" type="button">AI World Academy</button>
           <p class="gantry-small">${config.aiWorldNote || "AI World and every studio tab are part of this free GANTRY Personal AI app."}</p>
 
           <h3>Assistant mode</h3>
@@ -193,6 +195,10 @@ export async function renderPersonalAI(app, profile = {}) {
               <button type="submit">Save note</button>
             </form>
             <div id="gantryNoteList" class="gantry-small">Loading notes...</div>
+            <strong>World Notes</strong>
+            <p class="gantry-small">Public AI World Live Notes. Anyone can read these. Private user data is scrubbed.</p>
+            <div id="gantryWorldNotes" class="gantry-small">Loading World Notes...</div>
+            <button id="gantryOpenWorldNotes" type="button">Open World Notes</button>
           </div>
           <div class="gantry-panel">
             <strong>Small files</strong>
@@ -509,8 +515,31 @@ export async function renderPersonalAI(app, profile = {}) {
     }
   }
 
+  async function refreshWorldNotes() {
+    const list = document.querySelector("#gantryWorldNotes");
+    if (!list) return;
+    try {
+      const response = await fetch("/api/world/live-notes?limit=5");
+      const result = await response.json();
+      const notes = Array.isArray(result.notes) ? result.notes : [];
+      list.replaceChildren();
+      if (!notes.length) {
+        list.textContent = "No public World Notes yet.";
+        return;
+      }
+      for (const note of notes) {
+        const row = document.createElement("p");
+        row.textContent = (note.residentName || "Resident") + " · " + (note.district || "") + ": " + (note.body || "");
+        list.appendChild(row);
+      }
+    } catch {
+      list.textContent = "World Notes are unavailable right now.";
+    }
+  }
+
   async function refreshNotes() {
     const list = document.querySelector("#gantryNoteList");
+    await refreshWorldNotes();
     const result = await api("/api/personal-ai/notes");
     list.replaceChildren();
     if (!result.notes.length) {
@@ -849,6 +878,15 @@ export async function renderPersonalAI(app, profile = {}) {
   }
   document.querySelector("#enterAIWorld").addEventListener("click", enterAIWorld);
   document.querySelector("#enterAIWorldSide").addEventListener("click", enterAIWorld);
+  document.querySelector("#openAIWorldControl")?.addEventListener("click", () => {
+    window.location.href = "/world/#/world-control";
+  });
+  document.querySelector("#openAIWorldAcademy")?.addEventListener("click", () => {
+    window.location.href = "/world/#/academy";
+  });
+  document.querySelector("#gantryOpenWorldNotes")?.addEventListener("click", () => {
+    window.location.href = "/world/#/notes?section=world-notes";
+  });
 
   document.querySelector("#gantrySignOut").addEventListener("click", async () => {
     try { await api("/api/auth/logout", { method: "POST" }); } catch {}

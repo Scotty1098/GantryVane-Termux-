@@ -64,6 +64,7 @@ function ensureWorldKnowledgeSchema(db, save) {
     CREATE TABLE IF NOT EXISTS world_user_consent (
       user_id INTEGER PRIMARY KEY,
       memory_consent INTEGER NOT NULL DEFAULT 0,
+      live_notes_opt_in INTEGER NOT NULL DEFAULT 0,
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 

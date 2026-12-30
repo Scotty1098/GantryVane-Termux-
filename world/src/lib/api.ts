@@ -86,7 +86,14 @@ export async function api<T>(path: string, options: { method?: string; body?: un
       user?: { id?: number | string; email?: string; role?: string } | AccountUser | null
       success?: boolean
     }
-    if (!response.ok) return { ok: false, status: response.status, error: data.error || 'Request failed.' }
+    if (!response.ok) {
+      if (response.status === 402 && typeof (window as Window & { openPaywall?: (plan: string) => void }).openPaywall === 'function') {
+        (window as Window & { openPaywall?: (plan: string) => void }).openPaywall?.('world_pass')
+      } else if (response.status === 402) {
+        console.info('AI World Pass required. The main app paywall hook is not installed.')
+      }
+      return { ok: false, status: response.status, error: data.error || 'Request failed.' }
+    }
 
     if ((isAuthLogin || isAuthSignup) && data.token) {
       localStorage.setItem(TOKEN_KEY, data.token)

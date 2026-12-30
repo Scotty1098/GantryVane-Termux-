@@ -1227,7 +1227,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
           <label className="row"><input type="checkbox" checked={world.showRegionRail !== false} onChange={(event) => persist({ ...world, showRegionRail: event.target.checked })} /> Rail/Shuttles</label>
           <label className="row"><input type="checkbox" checked={world.showFlightPaths !== false} onChange={(event) => persist({ ...world, showFlightPaths: event.target.checked })} /> Flight Paths</label>
           <label className="row"><input type="checkbox" checked={world.pauseFlights === true} onChange={(event) => persist({ ...world, pauseFlights: event.target.checked })} /> Pause flights</label>
-          <button className="ghost" onClick={() => persist({ ...world, pauseFlights: !world.pauseFlights })}>{world.pauseFlights ? 'Play' : 'Pause'}</button>
+          <button className="ghost" onClick={() => persist({ ...world, pauseFlights: !world.pauseFlights })}>{world.pauseFlights ? 'Resume' : 'Pause'}</button>
         </div>
         <div className="row">
           {world.airports.map((item) => (
@@ -2341,7 +2341,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
               />
               <button className="ghost" onClick={() => openKnowledge('space')}>Open Knowledge Hub</button>
               <h3 style={{ margin: 0 }}>Probe / Beacon waypoints</h3>
-              <p className="muted">Space XP {world.progress.xp} · Visited bodies {world.progress.visitedBodies.length}. These waypoints stay in the shared world save.</p>
+              <p className="muted">Space progress {world.progress.xp} · Visited bodies {world.progress.visitedBodies.length}. These waypoints stay in the shared world save.</p>
               <div className="row">
                 <input value={probeName} onChange={(event) => setProbeName(event.target.value)} placeholder="Probe or beacon name" />
                 <button className="ghost" onClick={() => {

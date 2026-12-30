@@ -10,7 +10,7 @@ function displayNameFromEmail(email) {
   return local.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24) || "guest";
 }
 
-function attachWorldPresence(server, { queryOne, hashSessionToken }) {
+function attachWorldPresence(server, { queryOne, hashSessionToken, listCompanions, listLiveNotes, onLiveNote, readEntitlement }) {
   const wss = new WebSocketServer({ server, path: "/world-presence" });
   const clients = new Map();
 
@@ -18,7 +18,7 @@ function attachWorldPresence(server, { queryOne, hashSessionToken }) {
     if (!/^[a-f0-9]{64}$/i.test(token || "")) return null;
     const tokenHash = hashSessionToken(token);
     const session = queryOne(`
-      SELECT users.id, users.email, users.status
+      SELECT users.id, users.email, users.role, users.status
       FROM sessions
       JOIN users ON users.id = sessions.user_id
       WHERE sessions.token_hash = ? AND sessions.expires_at > ?
@@ -52,12 +52,29 @@ function attachWorldPresence(server, { queryOne, hashSessionToken }) {
     }
   }
 
+  const guests = new Set();
+
+  if (typeof onLiveNote === "function") {
+    onLiveNote((note) => {
+      const payload = { type: "live-note", note };
+      for (const client of clients.values()) send(client.socket, payload);
+      for (const socket of guests) send(socket, payload);
+    });
+  }
+
   wss.on("connection", (socket, req) => {
     const url = new URL(req.url || "", "http://localhost");
     const user = sessionUser(url.searchParams.get("token") || "");
+    const liveNotes = typeof listLiveNotes === "function" ? listLiveNotes() : [];
     if (!user) {
-      send(socket, { type: "error", error: "Sign in with a free GANTRY account to enter the shared world." });
-      socket.close();
+      guests.add(socket);
+      send(socket, {
+        type: "welcome",
+        guest: true,
+        liveNotes,
+        notice: "Public AI World Live Notes. Sign in to appear in the shared world."
+      });
+      socket.on("close", () => guests.delete(socket));
       return;
     }
 
@@ -85,8 +102,15 @@ function attachWorldPresence(server, { queryOne, hashSessionToken }) {
       self: publicPeer(client),
       room: client.room,
       era: client.era,
-      peers: [...clients.values()].filter(peer => peer.id !== client.id && peer.room === client.room).map(publicPeer)
+      peers: [...clients.values()].filter(peer => peer.id !== client.id && peer.room === client.room).map(publicPeer),
+      companions: typeof listCompanions === "function"
+        ? listCompanions().map(peer => ({ ...peer, userId: undefined }))
+        : [],
+      liveNotes
     });
+    if (typeof listCompanions === "function") {
+      send(socket, { type: "companions", companions: listCompanions() });
+    }
     broadcast({ type: "join", peer: publicPeer(client) }, client.id, client.room);
 
     socket.on("message", raw => {
@@ -97,7 +121,15 @@ function attachWorldPresence(server, { queryOne, hashSessionToken }) {
         return;
       }
 
+      const entitlement = typeof readEntitlement === "function"
+        ? readEntitlement({ id: client.userId, email: user.email, role: user.role })
+        : { paywallEnabled: false, vr: true, timeTravelUnlimited: true };
+
       if (message.type === "pose") {
+        if (message.mode === "vr" && entitlement.paywallEnabled && !entitlement.vr) {
+          send(socket, { type: "error", error: "VR requires an AI World Pass.", status: 402, openPaywall: "world_pass" });
+          return;
+        }
         client.x = Number(message.x) || 0;
         client.y = Number(message.y) || 0;
         client.z = Number(message.z) || 0;
@@ -108,6 +140,10 @@ function attachWorldPresence(server, { queryOne, hashSessionToken }) {
       }
 
       if (message.type === "era") {
+        if (entitlement.paywallEnabled && !entitlement.timeTravelUnlimited) {
+          send(socket, { type: "error", error: "Unlimited time travel requires an AI World Pass.", status: 402, openPaywall: "world_pass" });
+          return;
+        }
         client.era = String(message.era || "present").slice(0, 40);
         if (message.share !== false) {
           broadcast({ type: "era", era: client.era, from: client.name }, client.id, client.room);
