@@ -135,8 +135,15 @@ async function startServer(options = {}) {
     limit: 300,
     standardHeaders: true,
     legacyHeaders: false,
-    skip: req => req.path === "/health" || req.originalUrl === "/api/health"
+    skip: req => req.path === "/health" || req.originalUrl === "/api/health" || req.path === "/ping" || req.originalUrl === "/api/ping"
   }));
+
+  const pingLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 20,
+    standardHeaders: true,
+    legacyHeaders: false
+  });
 
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -306,6 +313,10 @@ async function startServer(options = {}) {
   }
 
   registerLegalPages(app);
+
+  app.get("/api/ping", pingLimiter, (req, res) => {
+    res.json({ ok: true });
+  });
 
   app.get("/api/health", (req, res) => {
     const services = optionalEnvStatus();
