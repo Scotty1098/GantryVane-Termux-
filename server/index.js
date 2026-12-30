@@ -55,6 +55,8 @@ const { registerWorldApi } = require("./world-api");
 const { registerWorldKnowledge } = require("./world-knowledge");
 const { registerWorldLinkRoutes, listCompanions } = require("./world-link");
 const { registerAcademyRoutes } = require("./academy");
+const { registerLiveNoteRoutes, listLiveNotes, onLiveNote } = require("./live-notes");
+const { registerWorldJobRoutes } = require("./world-jobs");
 const { attachWorldPresence } = require("./world-presence");
 
 const DEFAULT_AI_WORLD_URL = "https://golden-tundra-5c24.apps.grok.bot";
@@ -274,6 +276,8 @@ async function startServer(options = {}) {
   registerWorldKnowledge(app, { db, save, queryOne, authenticate });
   registerWorldLinkRoutes(app, { db, save, queryOne, authenticate });
   registerAcademyRoutes(app, { db, save, queryOne, authenticate });
+  registerLiveNoteRoutes(app, { db, save });
+  registerWorldJobRoutes(app, { db, save, queryOne, authenticate });
 
   const reviewerEmail = typeof process.env.REVIEWER_EMAIL === "string"
     ? process.env.REVIEWER_EMAIL.trim().toLowerCase()
@@ -1101,7 +1105,9 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
   const presence = attachWorldPresence(server, {
     queryOne,
     hashSessionToken,
-    listCompanions: () => listCompanions(db)
+    listCompanions: () => listCompanions(db),
+    listLiveNotes: () => listLiveNotes(db, { limit: 12 }).notes,
+    onLiveNote
   });
 
   logOptionalEnv();

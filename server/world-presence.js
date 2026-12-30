@@ -10,7 +10,7 @@ function displayNameFromEmail(email) {
   return local.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24) || "guest";
 }
 
-function attachWorldPresence(server, { queryOne, hashSessionToken, listCompanions }) {
+function attachWorldPresence(server, { queryOne, hashSessionToken, listCompanions, listLiveNotes, onLiveNote }) {
   const wss = new WebSocketServer({ server, path: "/world-presence" });
   const clients = new Map();
 
@@ -52,12 +52,29 @@ function attachWorldPresence(server, { queryOne, hashSessionToken, listCompanion
     }
   }
 
+  const guests = new Set();
+
+  if (typeof onLiveNote === "function") {
+    onLiveNote((note) => {
+      const payload = { type: "live-note", note };
+      for (const client of clients.values()) send(client.socket, payload);
+      for (const socket of guests) send(socket, payload);
+    });
+  }
+
   wss.on("connection", (socket, req) => {
     const url = new URL(req.url || "", "http://localhost");
     const user = sessionUser(url.searchParams.get("token") || "");
+    const liveNotes = typeof listLiveNotes === "function" ? listLiveNotes() : [];
     if (!user) {
-      send(socket, { type: "error", error: "Sign in with a free GANTRY account to enter the shared world." });
-      socket.close();
+      guests.add(socket);
+      send(socket, {
+        type: "welcome",
+        guest: true,
+        liveNotes,
+        notice: "Public AI World Live Notes. Sign in to appear in the shared world."
+      });
+      socket.on("close", () => guests.delete(socket));
       return;
     }
 
@@ -86,7 +103,8 @@ function attachWorldPresence(server, { queryOne, hashSessionToken, listCompanion
       room: client.room,
       era: client.era,
       peers: [...clients.values()].filter(peer => peer.id !== client.id && peer.room === client.room).map(publicPeer),
-      companions: typeof listCompanions === "function" ? listCompanions() : []
+      companions: typeof listCompanions === "function" ? listCompanions() : [],
+      liveNotes
     });
     if (typeof listCompanions === "function") {
       send(socket, { type: "companions", companions: listCompanions() });

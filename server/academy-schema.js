@@ -84,6 +84,45 @@ function ensureAcademySchema(db, save) {
       ON academy_progress(user_id);
     CREATE INDEX IF NOT EXISTS idx_academy_knowledge_user
       ON academy_knowledge(user_id);
+
+    CREATE TABLE IF NOT EXISTS world_live_notes (
+      id TEXT PRIMARY KEY,
+      resident_id TEXT NOT NULL,
+      resident_name TEXT NOT NULL,
+      district TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      body TEXT NOT NULL,
+      skills_json TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS world_jobs (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      resident_id TEXT NOT NULL,
+      task TEXT NOT NULL,
+      status TEXT NOT NULL,
+      progress TEXT NOT NULL DEFAULT '',
+      result TEXT NOT NULL DEFAULT '',
+      error TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS world_job_usage (
+      user_id INTEGER NOT NULL,
+      day TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (user_id, day)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_world_live_notes_created
+      ON world_live_notes(created_at);
+    CREATE INDEX IF NOT EXISTS idx_world_live_notes_resident
+      ON world_live_notes(resident_id);
+    CREATE INDEX IF NOT EXISTS idx_world_jobs_user
+      ON world_jobs(user_id);
   `);
 
   const sim = db.exec("SELECT id FROM world_sim_state WHERE id = 1");

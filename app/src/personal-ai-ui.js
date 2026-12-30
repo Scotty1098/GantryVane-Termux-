@@ -195,6 +195,10 @@ export async function renderPersonalAI(app, profile = {}) {
               <button type="submit">Save note</button>
             </form>
             <div id="gantryNoteList" class="gantry-small">Loading notes...</div>
+            <strong>World Notes</strong>
+            <p class="gantry-small">Public AI World Live Notes. Anyone can read these. Private user data is scrubbed.</p>
+            <div id="gantryWorldNotes" class="gantry-small">Loading World Notes...</div>
+            <button id="gantryOpenWorldNotes" type="button">Open World Notes</button>
           </div>
           <div class="gantry-panel">
             <strong>Small files</strong>
@@ -511,8 +515,31 @@ export async function renderPersonalAI(app, profile = {}) {
     }
   }
 
+  async function refreshWorldNotes() {
+    const list = document.querySelector("#gantryWorldNotes");
+    if (!list) return;
+    try {
+      const response = await fetch("/api/world/live-notes?limit=5");
+      const result = await response.json();
+      const notes = Array.isArray(result.notes) ? result.notes : [];
+      list.replaceChildren();
+      if (!notes.length) {
+        list.textContent = "No public World Notes yet.";
+        return;
+      }
+      for (const note of notes) {
+        const row = document.createElement("p");
+        row.textContent = (note.residentName || "Resident") + " · " + (note.district || "") + ": " + (note.body || "");
+        list.appendChild(row);
+      }
+    } catch {
+      list.textContent = "World Notes are unavailable right now.";
+    }
+  }
+
   async function refreshNotes() {
     const list = document.querySelector("#gantryNoteList");
+    await refreshWorldNotes();
     const result = await api("/api/personal-ai/notes");
     list.replaceChildren();
     if (!result.notes.length) {
@@ -856,6 +883,9 @@ export async function renderPersonalAI(app, profile = {}) {
   });
   document.querySelector("#openAIWorldAcademy")?.addEventListener("click", () => {
     window.location.href = "/world/#/academy";
+  });
+  document.querySelector("#gantryOpenWorldNotes")?.addEventListener("click", () => {
+    window.location.href = "/world/#/notes?section=world-notes";
   });
 
   document.querySelector("#gantrySignOut").addEventListener("click", async () => {

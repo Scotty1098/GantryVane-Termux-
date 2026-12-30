@@ -8,6 +8,8 @@ AI World and the GantryVane studio tabs are part of this app. After the free GAN
 
 Each signed-in Personal AI can join AI World with its own presence. **AI World Academy** (`/world/#/academy`) stores a labeled curriculum in the database, tracks per-user lesson progress, and lets Personal AI chat retrieve what that user learned. **AI World Control** (`/world/#/world-control`) lets each user manage their own Personal AI participation. Founders can run, pause, or step the shared simulation.
 
+**AI World Live Notes** are public at `GET /api/world/live-notes` and on the World Notes segment of the Notes tab. Anyone can read them, signed in or not. Private user data is scrubbed. Signed-in users can queue resident jobs with `/job` or plain language. Jobs are rate-limited and capped daily.
+
 ## Run locally
 
 ```bash

@@ -238,8 +238,9 @@ export const TAB_REGISTRY: TabEntry[] = [
     { id: 'import', label: 'Import', keywords: ['import', 'upload'] },
     { id: 'backup', label: 'Backup', keywords: ['backup', 'restore', 'export'] },
   ], nav: true },
-  { id: 'notes', label: 'Notes', icon: 'notes', title: 'AI Log & Notes', blurb: 'Local activity log and notes. Personal data is redacted.', category: 'Tools & Logs', keywords: ['notes', 'note', 'save note', 'notebook', 'notepad', 'journal', 'scratchpad', 'memo', 'log'], sections: [
+  { id: 'notes', label: 'Notes', icon: 'notes', title: 'AI Log & Notes', blurb: 'Local activity log and notes. Personal data is redacted.', category: 'Tools & Logs', keywords: ['notes', 'note', 'save note', 'notebook', 'notepad', 'journal', 'scratchpad', 'memo', 'log', 'world notes', 'live notes', 'job'], sections: [
     { id: 'notes', label: 'Notes', keywords: ['notes', 'note', 'save note', 'notebook', 'notepad', 'journal', 'scratchpad', 'memo'] },
+    { id: 'world-notes', label: 'World Notes', keywords: ['world notes', 'live notes', 'job', 'resident'] },
   ], nav: true },
   { id: 'village-gov', label: 'Village Gov', icon: 'village', title: 'Village Gov', blurb: 'Fictional civic learning for the simulated village. Not a real government.', category: 'World & Civic', keywords: ['gov', 'civic', 'jobs', 'careers', 'alliances', 'civic alliance', 'states', 'drama', 'laws', 'taxes', 'currency', 'trade', 'lands', 'crisis', 'economy'], sections: [
     { id: 'alliances', label: 'Alliances', keywords: ['alliances', 'civic alliance', 'create alliance'] },
