@@ -1,5 +1,6 @@
 const { Worker } = require("worker_threads");
 const path = require("path");
+const { isWriteQuery } = require("./pg-retry");
 
 const BUFFER_BYTES = 8 * 1024 * 1024;
 const QUERY_TIMEOUT_MS = 20000;
@@ -51,7 +52,7 @@ function readPayload(lock, sab) {
 }
 
 function openPostgres(connectionString) {
-  const ssl = /localhost|127\.0\.0\.1/.test(connectionString) ? false : { rejectUnauthorized: false };
+  const ssl = /localhost|127\.0\.0\.1/.test(connectionString) ? false : { rejectUnauthorized: true };
   let worker = null;
 
   function spawnWorker() {
@@ -85,15 +86,17 @@ function openPostgres(connectionString) {
     worker = spawnWorker();
   }
 
-  function runOnce(sql, params) {
+  function runOnce(sql, params, options = {}) {
+    const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : QUERY_TIMEOUT_MS;
     const sab = new SharedArrayBuffer(8 + BUFFER_BYTES);
     const lock = new Int32Array(sab, 0, 2);
     worker.postMessage({
       sab,
       sql,
-      params
+      params,
+      retry: options.retry !== false
     });
-    const waited = Atomics.wait(lock, 0, 0, QUERY_TIMEOUT_MS);
+    const waited = Atomics.wait(lock, 0, 0, timeoutMs);
     if (waited === "timed-out") {
       const error = new Error("Postgres query timed out");
       error.code = "PG_QUERY_TIMEOUT";
@@ -104,16 +107,19 @@ function openPostgres(connectionString) {
     return payload;
   }
 
-  function querySync(sql, params = []) {
+  function querySync(sql, params = [], options = {}) {
     const translated = translateSql(sql);
     if (translated.skip) return { rows: [], fields: [], rowCount: 0 };
     const queryParams = translated.params || params;
+    const allowRestart = options.restart !== false;
+    const allowRetry = options.retry !== false && !isWriteQuery(translated.sql);
     try {
-      return runOnce(translated.sql, queryParams);
+      return runOnce(translated.sql, queryParams, { ...options, retry: allowRetry });
     } catch (error) {
-      if (!error || error.code !== "PG_QUERY_TIMEOUT") throw error;
+      if (!error || error.code !== "PG_QUERY_TIMEOUT" || !allowRestart) throw error;
       restartWorker();
-      return runOnce(translated.sql, queryParams);
+      if (!allowRetry) throw error;
+      return runOnce(translated.sql, queryParams, { retry: false });
     }
   }
 
@@ -142,6 +148,14 @@ function openPostgres(connectionString) {
         last = querySync(statement, params);
       }
       return resultFromRows(last);
+    },
+    probe() {
+      const payload = querySync("SELECT 1 AS ok", [], {
+        timeoutMs: 2000,
+        retry: false,
+        restart: false
+      });
+      return resultFromRows(payload);
     },
     prepare(sql) {
       let bound = [];

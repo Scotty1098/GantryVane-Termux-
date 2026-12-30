@@ -2,10 +2,26 @@ const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const { Client } = require("pg");
 const { openPostgres } = require("../server/pg-database");
+const { shouldRetryQuery } = require("../server/pg-retry");
 const { startServer } = require("../server/index");
 const { json } = require("./helpers");
 
 const databaseUrl = process.env.TEST_DATABASE_URL || "";
+
+describe("postgres retry policy", () => {
+  it("retries reads and never retries writes after a dropped connection", () => {
+    const dropped = new Error("Connection terminated unexpectedly");
+    dropped.code = "ECONNRESET";
+    assert.equal(shouldRetryQuery("SELECT 1", dropped), true);
+    assert.equal(shouldRetryQuery("INSERT INTO users (email) VALUES ('a')", dropped), false);
+    assert.equal(shouldRetryQuery("UPDATE users SET email = 'b'", dropped), false);
+    assert.equal(shouldRetryQuery("DELETE FROM users WHERE id = 1", dropped), false);
+    const refused = new Error("connect ECONNREFUSED 127.0.0.1:5432");
+    refused.code = "ECONNREFUSED";
+    assert.equal(shouldRetryQuery("SELECT 1", refused), true);
+    assert.equal(shouldRetryQuery("INSERT INTO users (email) VALUES ('a')", refused), false);
+  });
+});
 
 describe("postgres dropped connection recovery", { skip: !databaseUrl }, () => {
   it("retries after pooled connections are terminated and health runs SELECT 1", async () => {

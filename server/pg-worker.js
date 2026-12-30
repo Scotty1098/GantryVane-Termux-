@@ -1,5 +1,6 @@
 const { parentPort, workerData } = require("worker_threads");
 const { Pool } = require("pg");
+const { shouldRetryQuery } = require("./pg-retry");
 
 const pool = new Pool({
   connectionString: workerData.connectionString,
@@ -47,20 +48,11 @@ function signalReady(payload) {
   writeResponse(lock, bytes, payload);
 }
 
-function isConnectionError(error) {
-  const code = String(error && error.code ? error.code : "");
-  const message = String(error && error.message ? error.message : error || "");
-  if (/^(ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|ENOTFOUND|EAI_AGAIN|57P01|57P02|57P03|08000|08001|08003|08004|08006)$/.test(code)) {
-    return true;
-  }
-  return /connection terminated|connection timeout|timeout expired|server closed the connection|Client has encountered a connection error|terminating connection|Connection ended|not queryable|Query read timeout|Connection terminated unexpectedly/i.test(message);
-}
-
-async function queryWithRetry(sql, params) {
+async function queryWithRetry(sql, params, allowRetry) {
   try {
     return await pool.query(sql, params);
   } catch (error) {
-    if (!isConnectionError(error)) throw error;
+    if (!allowRetry || !shouldRetryQuery(sql, error)) throw error;
     return pool.query(sql, params);
   }
 }
@@ -80,7 +72,7 @@ async function main() {
       const lock = new Int32Array(message.sab, 0, 2);
       const bytes = new Uint8Array(message.sab, 8);
       try {
-        const result = await queryWithRetry(message.sql, message.params || []);
+        const result = await queryWithRetry(message.sql, message.params || [], message.retry !== false);
         writeResponse(lock, bytes, {
           ok: true,
           rows: result.rows,

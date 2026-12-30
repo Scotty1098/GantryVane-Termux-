@@ -81,7 +81,9 @@ async function startServer(options = {}) {
   ensureAgencyAccessSchema(db, save);
   ensureFounderSchema(db, save);
 
-  app.set("trust proxy", 1);
+  if (process.env.RENDER || process.env.NODE_ENV === "production" || process.env.TRUST_PROXY === "1") {
+    app.set("trust proxy", 1);
+  }
 
   app.disable("x-powered-by");
   app.use(helmet({
@@ -142,6 +144,32 @@ async function startServer(options = {}) {
     standardHeaders: true,
     legacyHeaders: false
   });
+
+  const healthLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 30,
+    standardHeaders: true,
+    legacyHeaders: false
+  });
+
+  let healthCache = { at: 0, ok: false };
+
+  function databaseHealthy() {
+    const now = Date.now();
+    if (now - healthCache.at < 8000) return healthCache.ok;
+    try {
+      if (typeof db.probe === "function") db.probe();
+      else {
+        const probe = db.exec("SELECT 1 AS ok");
+        if (!probe.length || !probe[0].values.length) throw new Error("Database check returned no rows");
+      }
+      healthCache = { at: now, ok: true };
+    } catch (error) {
+      console.error("Health check database error:", error.message);
+      healthCache = { at: now, ok: false };
+    }
+    return healthCache.ok;
+  }
 
   function queryOne(sql, params = []) {
     const statement = db.prepare(sql);
@@ -305,13 +333,9 @@ async function startServer(options = {}) {
 
   registerLegalPages(app);
 
-  app.get("/api/health", (req, res) => {
+  app.get("/api/health", healthLimiter, (req, res) => {
     const services = optionalEnvStatus();
-    try {
-      const probe = db.exec("SELECT 1 AS ok");
-      if (!probe.length || !probe[0].values.length) throw new Error("Database check returned no rows");
-    } catch (error) {
-      console.error("Health check database error:", error.message);
+    if (!databaseHealthy()) {
       res.status(503).json({
         success: false,
         application: "GANTRY Personal AI",
