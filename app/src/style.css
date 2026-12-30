@@ -2,7 +2,7 @@
 
 body {
   margin: 0;
-  padding: 20px;
+  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   background: #071321;
   color: #eaf6ff;
   font-family: Arial, sans-serif;
@@ -30,6 +30,12 @@ button, .workspace-card {
   border-radius: 9px;
   font-size: 15px;
   cursor: pointer;
+  touch-action: manipulation;
+  min-height: 44px;
+}
+
+button:disabled {
+  opacity: 0.7;
 }
 
 button:hover, .workspace-card:hover {
@@ -180,6 +186,10 @@ a { color: #00e5ff; }
 .gantry-input-area {
   display: flex;
   gap: 8px;
+  position: sticky;
+  bottom: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: #0b1b2b;
 }
 .gantry-input-area input { flex: 1; min-width: 0; }
 .gantry-input-area button { width: auto; }

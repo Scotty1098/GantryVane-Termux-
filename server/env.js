@@ -3,9 +3,14 @@ function isHexKey(value) {
 }
 
 function optionalEnvStatus() {
+  const { resolveAIConfig } = require("./ai-provider");
+  const ai = resolveAIConfig();
   return {
     openai: process.env.OPENAI_API_KEY ? "configured" : "missing",
     openaiModel: process.env.OPENAI_MODEL ? "configured" : "default",
+    gemini: process.env.GEMINI_API_KEY ? "configured" : "missing",
+    aiProvider: ai ? ai.provider : null,
+    aiModel: ai ? ai.model : null,
     contactsEncryption: isHexKey(process.env.GANTRY_CONTACTS_ENCRYPTION_KEY)
       ? "configured"
       : "missing",
@@ -16,16 +21,12 @@ function optionalEnvStatus() {
 function logOptionalEnv() {
   const status = optionalEnvStatus();
 
-  if (status.openai === "missing") {
+  if (!status.aiProvider) {
     console.warn(
-      "Optional env OPENAI_API_KEY is missing. Personal AI chat will stay unavailable until it is set."
+      "Optional env GEMINI_API_KEY or OPENAI_API_KEY is missing. Personal AI chat will stay unavailable until one is set."
     );
-  }
-
-  if (!process.env.OPENAI_MODEL) {
-    console.warn(
-      "Optional env OPENAI_MODEL is not set. Using default model gpt-4o-mini."
-    );
+  } else {
+    console.log("AI provider: " + status.aiProvider + " (" + status.aiModel + ")");
   }
 
   if (status.contactsEncryption === "missing") {
@@ -42,10 +43,8 @@ function logOptionalEnv() {
 }
 
 function getOpenAIModel() {
-  const model = typeof process.env.OPENAI_MODEL === "string"
-    ? process.env.OPENAI_MODEL.trim()
-    : "";
-  return model || "gpt-4o-mini";
+  const { getAIModel } = require("./ai-provider");
+  return getAIModel();
 }
 
 module.exports = {

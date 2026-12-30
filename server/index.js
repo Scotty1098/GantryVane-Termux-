@@ -313,6 +313,9 @@ async function startServer(options = {}) {
       services: {
         openai: services.openai,
         openaiModel: services.openaiModel,
+        gemini: services.gemini,
+        aiProvider: services.aiProvider,
+        aiModel: services.aiModel,
         contactsEncryption: services.contactsEncryption
       }
     });

@@ -374,7 +374,10 @@ export async function enterWorldVr(host: HTMLElement, comfort: Comfort) {
   async function sendTalk() {
     const input = hud.querySelector('#worldTalk') as HTMLInputElement
     const text = input.value.trim()
-    if (!text) return
+    if (!text) {
+      log('Type a message, then press Send.')
+      return
+    }
     input.value = ''
     const take = text.match(/take me to (?:the )?(.+)/i)
     if (take) {
@@ -416,6 +419,12 @@ export async function enterWorldVr(host: HTMLElement, comfort: Comfort) {
     }
   }
   hud.querySelector('#worldSend')?.addEventListener('click', () => { void sendTalk() })
+  hud.querySelector('#worldTalk')?.addEventListener('keydown', event => {
+    if ((event as KeyboardEvent).key === 'Enter') {
+      event.preventDefault()
+      void sendTalk()
+    }
+  })
   hud.querySelector('#worldThird')?.addEventListener('click', () => { thirdPerson = !thirdPerson })
   hud.querySelector('#worldShareEra')?.addEventListener('click', () => {
     shareEra = !shareEra

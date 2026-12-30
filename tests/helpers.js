@@ -14,6 +14,11 @@ async function withServer(run, env = {}) {
     NODE_ENV: "test",
     OPENAI_API_KEY: "",
     OPENAI_MODEL: "",
+    GEMINI_API_KEY: "",
+    GEMINI_MODEL: "",
+    AI_API_KEY: "",
+    AI_BASE_URL: "",
+    AI_MODEL: "",
     GANTRY_CONTACTS_ENCRYPTION_KEY: "",
     FOUNDER_EMAILS: "",
     ...env

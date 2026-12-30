@@ -42,8 +42,13 @@ Copy `.env.example` to `.env` if you want local values. Never commit `.env` or A
 
 | Variable | Required? | Purpose |
 | --- | --- | --- |
-| `OPENAI_API_KEY` | Required for AI replies | OpenAI API key. If missing, the server still starts and chat shows a clear unavailable message. |
-| `OPENAI_MODEL` | Optional | Model name. Defaults to `gpt-4o-mini`. |
+| `GEMINI_API_KEY` | Preferred for AI replies | Google Gemini API key. If set, Gemini is the primary provider for chat, AI World residents, research, and helpers. |
+| `GEMINI_MODEL` | Optional | Gemini model name. Defaults to `gemini-3.5-flash-lite`. |
+| `OPENAI_API_KEY` | Fallback for AI replies | Used only when `GEMINI_API_KEY` is unset. If both are missing, the server still starts and chat shows a clear unavailable message. |
+| `OPENAI_MODEL` | Optional | OpenAI model name. Defaults to `gpt-4o-mini`. |
+| `AI_API_KEY` | Optional | Generic OpenAI-compatible API key. When set, this overrides Gemini and OpenAI. |
+| `AI_BASE_URL` | Optional | Generic OpenAI-compatible base URL. |
+| `AI_MODEL` | Optional | Generic model name override. |
 | `GANTRY_CONTACTS_ENCRYPTION_KEY` | Optional | 64-character hex key for encrypted phone-contact import. If missing or invalid, the server still starts and contact import stays disabled. |
 | `DATA_DIR` | Optional | Directory for `gantryvane.sqlite` when `DATABASE_URL` is unset. Defaults to `./data`. This file storage is ephemeral on Render free tier. |
 | `DATABASE_URL` | Required on Render free tier | Hosted Postgres URL, for example from Neon or Supabase. When set, accounts, memories, timeline, and projects survive restarts. When unset, the server falls back to sql.js. |
@@ -65,7 +70,7 @@ Keep deploying from `main`.
 - Start command: `npm start`
 - Health check: `/api/health`
 
-Set `OPENAI_API_KEY` on Render. Add OpenAI credits if chat says the AI account needs credits. If the key or credits are missing, chat and residents still answer with a clear in-app message and the rest of the app stays usable.
+Set `GEMINI_API_KEY` on Render for free Gemini replies. `OPENAI_API_KEY` is used only when no Gemini key is set. If chat is rate-limited, the app asks the user to try again in a minute. If no key is set, chat and residents still answer with a clear in-app message and the rest of the app stays usable. Check `/api/health`: `services.aiProvider` is `gemini`, `openai`, `custom`, or `null`.
 
 Set `DATABASE_URL` to a hosted Postgres database. Render free tier wipes local files on every restart, redeploy, and spin-down, so sql.js alone will lose accounts. Check `/api/health`: `storage` is `postgres` or `ephemeral-sqlite`.
 
