@@ -52,6 +52,8 @@ const { ensureWorldSchema } = require("./world-schema");
 const { ensureWorldKnowledgeSchema } = require("./world-knowledge-schema");
 const { ensureAcademySchema } = require("./academy-schema");
 const { ensureEntitlementSchema } = require("./entitlement-schema");
+const { ensureDeviceBridgeSchema } = require("./device-bridge-schema");
+const { registerDeviceBridgeRoutes } = require("./device-bridge");
 const { registerWorldApi } = require("./world-api");
 const { registerWorldKnowledge } = require("./world-knowledge");
 const { registerWorldLinkRoutes, listCompanions } = require("./world-link");
@@ -83,6 +85,7 @@ async function startServer(options = {}) {
   ensureWorldKnowledgeSchema(db, save);
   ensureAcademySchema(db, save);
   ensureEntitlementSchema(db, save);
+  ensureDeviceBridgeSchema(db, save);
   ensureInvitationSchema(db, save);
   ensureMessagingSchema(db, save);
   ensurePhoneSchema(db, save);
@@ -287,6 +290,7 @@ async function startServer(options = {}) {
   registerEntitlementRoutes(app, { db, save, authenticate });
   registerPersonalAiAssignRoutes(app, { db, save, authenticate });
   registerTutorRoutes(app, { db, save, authenticate });
+  registerDeviceBridgeRoutes(app, { db, save, authenticate });
 
   const reviewerEmail = typeof process.env.REVIEWER_EMAIL === "string"
     ? process.env.REVIEWER_EMAIL.trim().toLowerCase()
