@@ -1,4 +1,9 @@
 import "@xterm/xterm/css/xterm.css";
+import "katex/dist/katex.min.css";
+import { printSafetyProblem } from "../../shared/printer-safety.mjs";
+import { loadPrinterSecret, pauseOrCancel, printerStatus, savePrinterSecret, startPrint, uploadPrint } from "./printers.js";
+import PythonWorker from "./python-worker.js?worker";
+import LuaWorker from "./lua-worker.js?worker";
 
 function token() {
   return localStorage.getItem("gv_session_token") || "";
@@ -31,23 +36,34 @@ export function makerPanelsHtml() {
         <button id="gantryMathSolve" type="button">Solve for x</button>
         <button id="gantryMathOhm" type="button">Ohm's law 12 V / 2 A</button>
       </div>
-      <pre id="gantryMathOut" class="gantry-code-out">No calculation yet.</pre>
+      <div id="gantryMathOut" class="gantry-code-out">No calculation yet.</div>
     </main>
     <main class="gantry-chat" id="gantryCodePanel" hidden>
       <div class="gantry-chat-heading">
         <h2>Code Campus</h2>
-        <p>The browser sandbox runs console.log examples with a time limit. Other languages can be written and exported. Nothing runs on the server. Full JavaScript execution is coming soon.</p>
+        <p>JavaScript, Python, and Lua run in browser sandboxes with time limits. Nothing runs on the server.</p>
       </div>
       <div id="gantryCodeEditor" class="gantry-code-editor"></div>
       <div class="gantry-input-area">
         <button id="gantryCodeRun" type="button">Run JavaScript</button>
+        <button id="gantryPythonRun" type="button">Run Python</button>
+        <button id="gantryLuaRun" type="button">Run Lua</button>
         <button id="gantryCodeExport" type="button">Export</button>
       </div>
       <pre id="gantryCodeOut" class="gantry-code-out">Sandbox idle.</pre>
-      <p class="gantry-small">Coming soon: Python, Lua, and a full language-design lab. You can save a language sketch below.</p>
-      <input id="gantryLangName" maxlength="40" placeholder="New language name">
-      <textarea id="gantryLangGrammar" rows="3" placeholder="Grammar notes"></textarea>
-      <button id="gantryLangSave" type="button">Save language sketch</button>
+      <h3>Language Lab</h3>
+      <p class="gantry-small">Write a Peggy grammar, try a program, and save the language. Residents can critique the design in AI World.</p>
+      <input id="gantryLangName" maxlength="40" placeholder="New language name" value="Glimmer">
+      <textarea id="gantryLangGrammar" rows="5">start = line+
+line = "print" _ value "\\n"?
+value = string / number
+string = "\\"" chars:[^"]* "\\"" { return chars.join("") }
+number = digits:[0-9]+ { return Number(digits.join("")) }
+_ = [ \\t]*</textarea>
+      <textarea id="gantryLangProgram" rows="3" placeholder="print &quot;hello&quot;"></textarea>
+      <button id="gantryLangRun" type="button">Run language</button>
+      <button id="gantryLangSave" type="button">Save language</button>
+      <button id="gantryLangCritique" type="button">Ask a resident to critique</button>
     </main>
     <main class="gantry-chat" id="gantryTermPanel" hidden>
       <div class="gantry-chat-heading">
@@ -61,7 +77,7 @@ export function makerPanelsHtml() {
     <main class="gantry-chat" id="gantryPrintPanel" hidden>
       <div class="gantry-chat-heading">
         <h2>Print</h2>
-        <p>Review the model, then download a blueprint and STL for any slicer. Live printer connections are coming soon. Nothing starts a print by itself.</p>
+        <p>Review the model, download a blueprint, STL, or PDF, or connect a local printer. Nothing starts until you tap Start print.</p>
       </div>
       <input id="gantryPrintTitle" maxlength="80" placeholder="Part name" value="Maker bracket">
       <div class="gantry-timer-fields">
@@ -71,6 +87,26 @@ export function makerPanelsHtml() {
       </div>
       <button id="gantryPrintMake" type="button">Make blueprint</button>
       <div id="gantryPrintPreview"></div>
+      <label>Printer type
+        <select id="gantryPrinterKind">
+          <option value="export">File export</option>
+          <option value="octoprint">OctoPrint</option>
+          <option value="moonraker">Moonraker</option>
+          <option value="prusalink">PrusaLink</option>
+          <option value="bambu">Bambu LAN</option>
+        </select>
+      </label>
+      <input id="gantryPrinterHost" placeholder="192.168.1.40">
+      <input id="gantryPrinterSecret" type="password" placeholder="API key or access code">
+      <div class="gantry-input-area">
+        <button id="gantryPrinterSave" type="button">Save printer key</button>
+        <button id="gantryPrinterStatus" type="button">Check printer</button>
+        <button id="gantryPrinterUpload" type="button">Upload reviewed file</button>
+        <button id="gantryPrinterStart" type="button">Start print</button>
+        <button id="gantryPrinterPause" type="button">Pause</button>
+        <button id="gantryPrinterCancel" type="button">Cancel</button>
+      </div>
+      <p id="gantryPrinterNote" class="gantry-small">Printer keys stay encrypted on this device and are never sent to the GANTRY server.</p>
       <p class="gantry-small">Safety: check temperatures, never leave a hot printer unattended, and do not print weapons or dangerous parts.</p>
     </main>
   `;
@@ -134,7 +170,7 @@ export async function bindMakerPanels() {
   document.querySelector("#gantryMathEval")?.addEventListener("click", async () => {
     try {
       const result = await api("/api/math", { mode: "evaluate", expression: document.querySelector("#gantryMathInput").value });
-      mathOut.textContent = result.result + "\n" + result.steps.join("\n");
+      await renderMath(mathOut, result);
     } catch (error) {
       mathOut.textContent = error.message;
     }
@@ -142,7 +178,7 @@ export async function bindMakerPanels() {
   document.querySelector("#gantryMathSolve")?.addEventListener("click", async () => {
     try {
       const result = await api("/api/math", { mode: "cas", action: "solve", expression: document.querySelector("#gantryMathInput").value });
-      mathOut.textContent = result.result + "\n" + result.steps.join("\n");
+      await renderMath(mathOut, result);
     } catch (error) {
       mathOut.textContent = error.message;
     }
@@ -150,7 +186,7 @@ export async function bindMakerPanels() {
   document.querySelector("#gantryMathOhm")?.addEventListener("click", async () => {
     try {
       const result = await api("/api/math", { mode: "engineering", calculator: "ohm", input: { voltage: 12, current: 2 } });
-      mathOut.textContent = result.result + "\n" + result.steps.join("\n");
+      await renderMath(mathOut, result);
     } catch (error) {
       mathOut.textContent = error.message;
     }
@@ -185,6 +221,60 @@ export async function bindMakerPanels() {
       out.textContent = error.message;
     }
   });
+  document.querySelector("#gantryPythonRun")?.addEventListener("click", async () => {
+    const out = document.querySelector("#gantryCodeOut");
+    out.textContent = "Loading Python sandbox…";
+    const source = code.includes("console.log") ? "print('Hello from the Python sandbox')" : code;
+    try {
+      out.textContent = await runWorker(PythonWorker, source, 15000);
+    } catch (error) {
+      out.textContent = error.message;
+    }
+  });
+  document.querySelector("#gantryLuaRun")?.addEventListener("click", async () => {
+    const out = document.querySelector("#gantryCodeOut");
+    try {
+      const source = code.includes("console.log") ? "return 'Hello from the Lua sandbox'" : code;
+      out.textContent = await runWorker(LuaWorker, source, 4000);
+    } catch (error) {
+      out.textContent = error.message;
+    }
+  });
+  document.querySelector("#gantryLangRun")?.addEventListener("click", async () => {
+    const out = document.querySelector("#gantryCodeOut");
+    try {
+      const program = document.querySelector("#gantryLangProgram").value;
+      try {
+        const peggy = await import("peggy");
+        const parser = peggy.generate(document.querySelector("#gantryLangGrammar").value);
+        const parsed = parser.parse(program);
+        out.textContent = Array.isArray(parsed) ? parsed.map(item => String(item)).join("\n") : String(parsed);
+      } catch (error) {
+        const lines = program.split(/\n/).map(line => line.trim()).filter(Boolean);
+        const output = [];
+        for (const line of lines) {
+          const printed = line.match(/^print\s+"([^"]*)"$/);
+          if (!printed) throw error;
+          output.push(printed[1]);
+        }
+        out.textContent = output.join("\n") || "No output.";
+      }
+    } catch (error) {
+      out.textContent = error.message;
+    }
+  });
+  document.querySelector("#gantryLangCritique")?.addEventListener("click", async () => {
+    const out = document.querySelector("#gantryCodeOut");
+    try {
+      const result = await api("/api/world/residents/coding-mentor/talk", {
+        message: "Critique this language design: " + document.querySelector("#gantryLangName").value + "\n" + document.querySelector("#gantryLangGrammar").value,
+        era: "present"
+      });
+      out.textContent = result.reply;
+    } catch (error) {
+      out.textContent = error.message;
+    }
+  });
   document.querySelector("#gantryCodeExport")?.addEventListener("click", () => {
     const blob = new Blob([code], { type: "text/javascript" });
     const link = document.createElement("a");
@@ -200,7 +290,7 @@ export async function bindMakerPanels() {
         grammar: document.querySelector("#gantryLangGrammar").value,
         docs: "Saved from Code Campus. Interpreter playground is coming soon."
       });
-      out.textContent = "Language sketch saved. The playground interpreter is coming soon.";
+      out.textContent = "Language saved. Use Run language to try a program.";
     } catch (error) {
       out.textContent = error.message;
     }
@@ -283,8 +373,123 @@ export async function bindMakerPanels() {
       svg.download = "blueprint.svg";
       svg.textContent = "Download SVG";
       preview.append(stl, document.createTextNode(" "), svg);
+      const pdfButton = document.createElement("button");
+      pdfButton.type = "button";
+      pdfButton.textContent = "Download PDF";
+      pdfButton.addEventListener("click", async () => {
+        const { jsPDF } = await import("jspdf");
+        const doc = new jsPDF();
+        doc.text("Blueprint: " + document.querySelector("#gantryPrintTitle").value, 14, 18);
+        doc.text("Width " + document.querySelector("#gantryPrintW").value + " mm", 14, 30);
+        doc.text("Depth " + document.querySelector("#gantryPrintD").value + " mm", 14, 38);
+        doc.text("Height " + document.querySelector("#gantryPrintH").value + " mm", 14, 46);
+        doc.text("Tolerance +/- 0.4 mm. Review before printing.", 14, 58);
+        doc.save("blueprint.pdf");
+      });
+      preview.append(document.createTextNode(" "), pdfButton);
     } catch (error) {
       preview.textContent = error.message;
     }
+  });
+
+  const printerNote = document.querySelector("#gantryPrinterNote");
+  const printerFields = () => ({
+    kind: document.querySelector("#gantryPrinterKind").value,
+    host: document.querySelector("#gantryPrinterHost").value.trim(),
+    secret: document.querySelector("#gantryPrinterSecret").value,
+    title: document.querySelector("#gantryPrintTitle").value
+  });
+  document.querySelector("#gantryPrinterSave")?.addEventListener("click", async () => {
+    await savePrinterSecret(document.querySelector("#gantryPrinterSecret").value);
+    if (printerNote) printerNote.textContent = "Printer key saved encrypted on this device.";
+  });
+  document.querySelector("#gantryPrinterStatus")?.addEventListener("click", async () => {
+    try {
+      const fields = printerFields();
+      const secret = fields.secret || await loadPrinterSecret();
+      const status = await printerStatus(fields.kind, fields.host, secret);
+      printerNote.textContent = `State: ${status.state}. Nozzle: ${status.nozzle ?? "n/a"}. Bed: ${status.bed ?? "n/a"}.`;
+    } catch (error) {
+      printerNote.textContent = error.message;
+    }
+  });
+  document.querySelector("#gantryPrinterUpload")?.addEventListener("click", async () => {
+    try {
+      const fields = printerFields();
+      const blocked = printSafetyProblem(fields.title);
+      if (blocked) throw new Error(blocked);
+      const secret = fields.secret || await loadPrinterSecret();
+      const blueprint = await api("/api/world/blueprint", {
+        title: fields.title,
+        width: Number(document.querySelector("#gantryPrintW").value),
+        depth: Number(document.querySelector("#gantryPrintD").value),
+        height: Number(document.querySelector("#gantryPrintH").value)
+      });
+      printerNote.textContent = await uploadPrint(fields.kind, fields.host, secret, "part.stl", blueprint.stl);
+    } catch (error) {
+      printerNote.textContent = error.message;
+    }
+  });
+  document.querySelector("#gantryPrinterStart")?.addEventListener("click", async () => {
+    try {
+      const fields = printerFields();
+      const secret = fields.secret || await loadPrinterSecret();
+      if (!confirm("Start this print only after you have reviewed the model, temperatures, and printer?")) return;
+      printerNote.textContent = await startPrint(fields.kind, fields.host, secret, "part.stl");
+    } catch (error) {
+      printerNote.textContent = error.message;
+    }
+  });
+  document.querySelector("#gantryPrinterPause")?.addEventListener("click", async () => {
+    try {
+      const fields = printerFields();
+      printerNote.textContent = await pauseOrCancel(fields.kind, fields.host, fields.secret || await loadPrinterSecret(), "pause");
+    } catch (error) {
+      printerNote.textContent = error.message;
+    }
+  });
+  document.querySelector("#gantryPrinterCancel")?.addEventListener("click", async () => {
+    try {
+      const fields = printerFields();
+      printerNote.textContent = await pauseOrCancel(fields.kind, fields.host, fields.secret || await loadPrinterSecret(), "cancel");
+    } catch (error) {
+      printerNote.textContent = error.message;
+    }
+  });
+}
+
+async function renderMath(target, result) {
+  const katex = await import("katex");
+  target.replaceChildren();
+  const formula = document.createElement("div");
+  try {
+    formula.innerHTML = katex.renderToString(result.latex || result.result, { throwOnError: false });
+  } catch {
+    formula.textContent = result.result;
+  }
+  const steps = document.createElement("pre");
+  steps.textContent = (result.steps || []).join("\n");
+  target.append(formula, steps);
+}
+
+function runWorker(WorkerClass, source, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const worker = new WorkerClass();
+    const timer = setTimeout(() => {
+      worker.terminate();
+      reject(new Error("Sandbox timed out."));
+    }, timeoutMs);
+    worker.onmessage = (event) => {
+      clearTimeout(timer);
+      worker.terminate();
+      if (event.data.ok) resolve(event.data.output);
+      else reject(new Error(event.data.error || "Sandbox failed."));
+    };
+    worker.onerror = (event) => {
+      clearTimeout(timer);
+      worker.terminate();
+      reject(new Error(event.message || "Sandbox failed to start."));
+    };
+    worker.postMessage(source);
   });
 }

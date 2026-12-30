@@ -56,9 +56,20 @@ describe("reviewer seeding and graceful AI", () => {
 
 describe("math engine", () => {
   it("evaluates units, solves equations, and runs Ohm's law", () => {
-    assert.match(runMath({ expression: "2 inch to cm" }).result, /5\.08/);
+    const converted = runMath({ expression: "2 inch to cm" });
+    assert.match(converted.result, /5\.08/);
+    assert.match(converted.latex, /5\.08/);
     assert.match(runMath({ mode: "cas", action: "solve", expression: "x^2-4" }).result, /2/);
     assert.equal(runMath({ mode: "engineering", calculator: "ohm", input: { voltage: 12, current: 2 } }).result, "6 ohm");
+  });
+});
+
+describe("printer safety", () => {
+  it("allows local printer addresses and blocks weapon prints", async () => {
+    const { lanHostProblem, printSafetyProblem } = await import("../shared/printer-safety.mjs");
+    assert.equal(lanHostProblem("192.168.1.40"), null);
+    assert.match(lanHostProblem("8.8.8.8"), /local network/);
+    assert.match(printSafetyProblem("firearm jig"), /blocked/);
   });
 });
 

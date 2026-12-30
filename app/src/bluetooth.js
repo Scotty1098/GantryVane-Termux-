@@ -59,11 +59,12 @@ async function scanNative() {
   setStatus("Scanning for nearby Bluetooth Low Energy devices…");
   await BleClient.requestLEScan({}, result => {
     const id = result.device.deviceId;
+    const uuids = (result.uuids || []).join(" ");
     devices.set(id, {
       id,
       name: result.device.name || result.localName || "Unnamed BLE device",
       connected: false,
-      note: "Nearby advertisement only. This app does not control the device."
+      note: "Nearby advertisement only. " + deviceType((result.device.name || "") + " " + uuids) + ". This app does not control the device."
     });
     renderDevices();
   });
@@ -144,10 +145,68 @@ export function bluetoothPanelHtml() {
       <button id="gantryBluetoothConnect" type="button">Connect first listed device</button>
       <p id="gantryBluetoothStatus" class="gantry-small">No scan started.</p>
       <div id="gantryBluetoothList" class="gantry-small">No Bluetooth devices listed yet.</div>
-      <p class="gantry-small">Coming soon: local-network discovery for printers and other devices. Discovery will run only when you open this screen, and nothing will be uploaded.</p>
+      <p class="gantry-small">Local-network discovery runs only when you press Scan network. Nothing is uploaded.</p>
+      <button id="gantryLanScan" type="button">Scan network</button>
       <label class="gantry-small">Manual device address <input id="gantryDeviceIp" placeholder="192.168.1.20"></label>
+      <button id="gantryLanProbe" type="button">Check address</button>
+      <div id="gantryLanList" class="gantry-small">No network devices listed yet.</div>
     </section>
   `;
+}
+
+function lanType(serviceType) {
+  const text = String(serviceType || "").toLowerCase();
+  if (text.includes("octoprint") || text.includes("moonraker") || text.includes("printer") || text.includes("ipp")) return "printer · can print";
+  if (text.includes("googlecast") || text.includes("airplay")) return "media · can play audio";
+  return "network device";
+}
+
+async function scanLan() {
+  const list = document.getElementById("gantryLanList");
+  if (!list) return;
+  list.textContent = "Scanning the local network…";
+  const found = [];
+  const native = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
+  if (!native) {
+    list.textContent = "Network discovery needs the Android app. You can still type a local address.";
+    return;
+  }
+  try {
+    const { ZeroConf } = await import("capacitor-zeroconf");
+    const types = ["_octoprint._tcp.", "_moonraker._tcp.", "_ipp._tcp.", "_printer._tcp.", "_http._tcp.", "_googlecast._tcp.", "_airplay._tcp."];
+    const handles = [];
+    for (const type of types) {
+      const handle = await ZeroConf.addListener("discover", event => {
+        if (event.action !== "resolved" && event.action !== "added") return;
+        const service = event.service || {};
+        found.push(`${service.name || "Unnamed"} · ${lanType(service.type || type)} · ${(service.ipv4Addresses || [])[0] || service.hostname || ""}`);
+        list.textContent = found.join("\n");
+      });
+      handles.push(handle);
+      await ZeroConf.watch({ type, domain: "local." });
+    }
+    setTimeout(() => {
+      handles.forEach(handle => handle.remove && handle.remove());
+      ZeroConf.unwatch({ type: "_http._tcp.", domain: "local." }).catch(() => {});
+      if (!found.length) list.textContent = "Scan finished. No advertised printers or media devices were found.";
+    }, 5000);
+  } catch (error) {
+    list.textContent = error && error.message ? error.message : "Network scan failed.";
+  }
+}
+
+async function probeAddress() {
+  const input = document.getElementById("gantryDeviceIp");
+  const list = document.getElementById("gantryLanList");
+  const host = input && input.value.trim();
+  if (!host || !list) return;
+  list.textContent = "Checking " + host + "…";
+  try {
+    const response = await fetch("http://" + host + "/", { method: "GET" });
+    list.textContent = host + " answered with HTTP " + response.status + ". If this is a printer, open Print and choose its type.";
+  } catch {
+    list.textContent = host + " did not answer a browser request. On Android, Print can still try the local printer connection.";
+  }
 }
 
 export function bindBluetoothPanel() {
@@ -157,6 +216,10 @@ export function bindBluetoothPanel() {
   }
   const scan = document.getElementById("gantryBluetoothScan");
   const connect = document.getElementById("gantryBluetoothConnect");
+  const lanScan = document.getElementById("gantryLanScan");
+  const lanProbe = document.getElementById("gantryLanProbe");
+  if (lanScan) lanScan.addEventListener("click", () => { void scanLan(); });
+  if (lanProbe) lanProbe.addEventListener("click", () => { void probeAddress(); });
   if (!scan || !connect) return;
   scan.addEventListener("click", async () => {
     try {
