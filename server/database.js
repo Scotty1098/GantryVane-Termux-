@@ -2,10 +2,13 @@ const fs = require("fs");
 const path = require("path");
 const initSqlJs = require("sql.js");
 
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "..", "data");
-const DB_FILE = path.join(DATA_DIR, "gantryvane.sqlite");
+function resolveDataDir() {
+  return process.env.DATA_DIR || path.join(__dirname, "..", "data");
+}
 
 async function openDatabase() {
+  const DATA_DIR = resolveDataDir();
+  const DB_FILE = path.join(DATA_DIR, "gantryvane.sqlite");
   fs.mkdirSync(DATA_DIR, { recursive: true });
 
   const SQL = await initSqlJs();

@@ -2,9 +2,24 @@ const crypto = require("crypto");
 
 function registerPhoneContactsRoutes(app, { db, save, authenticate }) {
   const keyHex = process.env.GANTRY_CONTACTS_ENCRYPTION_KEY;
+  const encryptionReady = /^[a-f0-9]{64}$/i.test(keyHex || "");
 
-  if (!/^[a-f0-9]{64}$/i.test(keyHex || "")) {
-    throw new Error("GANTRY_CONTACTS_ENCRYPTION_KEY is missing or invalid");
+  if (!encryptionReady) {
+    console.warn(
+      "Phone contacts encryption is disabled because GANTRY_CONTACTS_ENCRYPTION_KEY is missing or invalid."
+    );
+
+    const unavailable = (req, res) => {
+      res.status(503).json({
+        success: false,
+        error: "Phone contact storage is temporarily unavailable."
+      });
+    };
+
+    app.post("/api/phone/contacts", authenticate, unavailable);
+    app.get("/api/phone/contacts", authenticate, unavailable);
+    app.delete("/api/phone/contacts/:id", authenticate, unavailable);
+    return;
   }
 
   const encryptionKey = Buffer.from(keyHex, "hex");

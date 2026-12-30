@@ -1,4 +1,6 @@
 
+import { renderPersonalAI } from "./personal-ai-ui.js";
+
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/service-worker.js")
@@ -49,6 +51,11 @@ function home() {
       <div id="gvAnnouncementEditor"></div>
     </section>
     <h2>Main Command Center</h2>
+    <p class="muted">GANTRY Personal AI is free. No subscriptions or in-app purchases.</p>
+    <button class="workspace-card" id="homeEnterAIWorld" type="button">
+      <strong>Enter AI World</strong>
+      <p>Open AI World, the globe, Bible reader, and every studio tab →</p>
+    </button>
     <div class="cards">
       ${workspaces.map(p => `
         <button class="workspace-card" data-route="${p[1]}">
@@ -57,8 +64,19 @@ function home() {
         </button>
       `).join("")}
     </div>
+    <p class="gantry-small"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/delete-account">Delete account</a></p>
   `;
   loadFounderAnnouncements();
+  const worldButton = document.getElementById("homeEnterAIWorld");
+  if (worldButton) {
+    worldButton.addEventListener("click", () => {
+      if (!localStorage.getItem("gv_session_token")) {
+        location.hash = "login-gantry";
+        return;
+      }
+      window.location.href = "/world/#/world";
+    });
+  }
 }
 
 async function loadFounderAnnouncements() {
@@ -1235,7 +1253,8 @@ function accountPage(id, mode) {
       <h2>${mode === "register" ? "Create Your Personal AI Account" : "Sign In"}</h2>
 
       ${mode === "register" && isPersonalAI ? `
-        <p>Create your own private GANTRY Personal AI account.</p>
+        <p>Create your own private GANTRY Personal AI account. The app is free, with no subscriptions or in-app purchases.</p>
+        <p class="gantry-small"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
         <form id="accountForm">
           <input id="accountEmail" type="email"
             placeholder="Email address" autocomplete="email" required>
@@ -1294,7 +1313,7 @@ function accountPage(id, mode) {
         }
 
         localStorage.setItem("gv_session_token", result.token);
-        location.hash = "gantry";
+        await navigateAfterAuth("gantry");
       } catch (error) {
         message.textContent = error.message;
       }
@@ -1363,7 +1382,7 @@ function accountPage(id, mode) {
       }
 
       localStorage.setItem("gv_session_token", result.token);
-      location.hash = id;
+      await navigateAfterAuth(id);
 
     } catch (error) {
       message.textContent = error.message;
@@ -2459,6 +2478,15 @@ async function invitationCenterPage() {
   await loadApprovals();
 }
 
+async function navigateAfterAuth(route) {
+  const nextHash = "#" + route;
+  if (location.hash === nextHash) {
+    await render();
+    return;
+  }
+  location.hash = route;
+}
+
 async function render() {
   const route = location.hash.slice(1) || "home";
 
@@ -2476,7 +2504,7 @@ async function render() {
       if (!response.ok) throw new Error("Personal AI session expired or access denied.");
 
       const result = await response.json();
-      return gantryPage(result.personalAI || {});
+      return renderPersonalAI(app, result.personalAI || {});
     } catch (error) {
       localStorage.removeItem("gv_session_token");
       return accountPage("gantry", "login");

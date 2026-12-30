@@ -1,1 +1,85 @@
-# GantryVane-Termux-
+# GANTRY Personal AI
+
+GANTRY Personal AI is a free personal assistant. Every signed-up user gets the available features. There are no subscriptions, paid tiers, or in-app purchases.
+
+The Node.js + Express backend serves the web app, API, privacy policy, terms, and account-deletion page. The Android app is a Capacitor wrapper (`com.gantryvane.personalai`) that loads the Render deployment.
+
+AI World and the GantryVane studio tabs are part of this app. After the free GANTRY sign-in, **Enter AI World** opens `/world/#/world`. The studio keeps its own look, phone navigation, and guardrails.
+
+## Run locally
+
+```bash
+npm install
+npm run build
+npm start
+```
+
+Then open `http://127.0.0.1:3000`.
+
+For frontend live-reload during development:
+
+```bash
+npm start
+npm run dev
+```
+
+## Run in Termux
+
+Scott can update and run the same Node server on Android Termux:
+
+```bash
+git pull origin main
+npm install
+npm run build
+npm start
+```
+
+`npm start` runs `node server/index.js`. Do not add native Node modules that cannot compile in Termux. The database uses `sql.js`, which does not need a native compile step.
+
+Copy `.env.example` to `.env` if you want local values. Never commit `.env` or API keys.
+
+## Environment variables
+
+| Variable | Required? | Purpose |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | Required for AI replies | OpenAI API key. If missing, the server still starts and chat shows a clear unavailable message. |
+| `OPENAI_MODEL` | Optional | Model name. Defaults to `gpt-4o-mini`. |
+| `GANTRY_CONTACTS_ENCRYPTION_KEY` | Optional | 64-character hex key for encrypted phone-contact import. If missing or invalid, the server still starts and contact import stays disabled. |
+| `DATA_DIR` | Optional | Directory for `gantryvane.sqlite`. Defaults to `./data`. |
+| `PORT` | Optional | HTTP port. Defaults to `3000`. Render sets this automatically. |
+| `HOST` | Optional | Bind address. Defaults to `0.0.0.0`. |
+| `NODE_ENV` | Optional | Set to `production` on Render. |
+| `PUBLIC_BASE_URL` | Optional | Public site URL, currently `https://gantryvane-termux.onrender.com`. |
+| `AI_WORLD_URL` | Optional | Unused for navigation now. Enter AI World opens the in-app `/world/#/world` studio. |
+| `TRUST_PROXY` | Optional | Set to `1` to trust proxy headers. Production and Render enable this automatically. |
+
+## Render
+
+Keep deploying from `main`.
+
+- Build command: `npm install && npm run build`
+- Start command: `npm start`
+- Health check: `/api/health`
+
+Set `OPENAI_API_KEY` on Render. Add OpenAI credits if chat returns that the AI account needs credits. Set `GANTRY_CONTACTS_ENCRYPTION_KEY` if phone-contact import should stay enabled. Set `DATA_DIR` to the persistent disk path if one is attached.
+
+## Public pages
+
+- Privacy policy: `/privacy`
+- Terms: `/terms`
+- Account deletion: `/delete-account`
+- Health: `/api/health`
+
+## Tests
+
+```bash
+npm test
+```
+
+## Android
+
+The GitHub Actions workflow `.github/workflows/android-build.yml` builds a signed release AAB/APK on `workflow_dispatch`. Signing secrets stay in GitHub and should not be changed here.
+
+The Capacitor app name is **GANTRY Personal AI**. It loads `https://gantryvane-termux.onrender.com` so the WebView and API stay on the same origin.
+
+Timer alerts use sound and vibration in the app. On Android, Capacitor local notifications can also alert when the app is backgrounded if notification permission is granted. In a plain browser, background alerts stay in-app only.

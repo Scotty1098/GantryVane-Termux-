@@ -1,4 +1,26 @@
 const OpenAI = require("openai");
+const { queryAll } = require("./query");
+const { getOpenAIModel } = require("./env");
+const { sendAIError } = require("./ai-errors");
+
+const REMEMBER_PATTERN =
+  /^\s*(?:please\s+)?(?:remember this|save this to my personal memory|remember that)\s*[:,-]?\s*([\s\S]+?)\s*$/i;
+
+const MODE_INSTRUCTIONS = {
+  default: "Be helpful, accurate, respectful, and clear.",
+  coding: "You are in coding mode. Help write, explain, review, and debug code. Prefer clear examples and practical steps.",
+  research: "You are in research mode. Organize findings, note uncertainty, and separate facts from speculation.",
+  writing: "You are in writing mode. Help draft, edit, and improve text while matching the user's requested tone.",
+  translation: "You are in translation mode. Translate the user's text unless they ask a different question."
+};
+
+function parseRememberRequest(message) {
+  const match = String(message || "").match(REMEMBER_PATTERN);
+  if (!match) return null;
+  const content = match[1].trim();
+  if (!content || content.length > 1000) return null;
+  return content;
+}
 
 function registerPersonalAIRoutes(app, options) {
   const { db, save, queryOne, authenticate, rateLimit } = options;
@@ -7,29 +29,12 @@ function registerPersonalAIRoutes(app, options) {
     ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
     : null;
 
-  const model = process.env.OPENAI_MODEL || "gpt-6.3-astra";
+  const model = getOpenAIModel();
 
   const aiLimiter = rateLimit({
     windowMs: 60 * 1000,
     limit: 10
   });
-
-  function queryAll(sql, params = []) {
-    const statement = db.prepare(sql);
-    const rows = [];
-
-    try {
-      statement.bind(params);
-
-      while (statement.step()) {
-        rows.push(statement.getAsObject());
-      }
-
-      return rows;
-    } finally {
-      statement.free();
-    }
-  }
 
   function getProfile(userId) {
     return queryOne(`
@@ -41,15 +46,39 @@ function registerPersonalAIRoutes(app, options) {
     `, [userId]);
   }
 
-  app.get("/api/personal-ai/me", authenticate, (req, res) => {
+  function requireActiveProfile(req, res) {
     const profile = getProfile(req.user.id);
-
     if (!profile || profile.card_status !== "active") {
-      return res.status(403).json({
+      res.status(403).json({
         success: false,
-        error: "An active Personal AI access card is required"
+        error: "An active Personal AI profile is required"
       });
+      return null;
     }
+    return profile;
+  }
+
+  function saveMemory(userId, content, category = "general") {
+    const existingMemory = queryOne(
+      `SELECT id FROM personal_ai_memories
+       WHERE user_id = ? AND category = ? AND content = ?`,
+      [userId, category, content]
+    );
+
+    if (!existingMemory) {
+      db.run(
+        `INSERT INTO personal_ai_memories
+         (user_id, category, content)
+         VALUES (?, ?, ?)`,
+        [userId, category, content]
+      );
+      save();
+    }
+  }
+
+  app.get("/api/personal-ai/me", authenticate, (req, res) => {
+    const profile = requireActiveProfile(req, res);
+    if (!profile) return;
 
     res.json({
       success: true,
@@ -57,14 +86,12 @@ function registerPersonalAIRoutes(app, options) {
         name: profile.ai_name,
         avatar: profile.avatar_key,
         preferences: profile.preferences,
-        accessLevel: profile.access_level
+        accessLevel: profile.access_level,
+        free: true
       }
     });
   });
 
-
-
-  // Founder-only Gantry Telepathy development interface.
   function requireFounderTelepathy(req, res, next) {
     if (!req.user || req.user.role !== "founder") {
       return res.status(403).json({
@@ -74,11 +101,10 @@ function registerPersonalAIRoutes(app, options) {
     }
 
     const profile = getProfile(req.user.id);
-
     if (!profile || profile.card_status !== "active") {
       return res.status(403).json({
         success: false,
-        error: "An active Personal AI access card is required"
+        error: "An active Personal AI profile is required"
       });
     }
 
@@ -120,30 +146,19 @@ function registerPersonalAIRoutes(app, options) {
     }
   );
 
-
-// Founder-only GANTRY TELEPATHY translation service.
-app.post(
-  "/api/personal-ai/telepathy/translate",
-  aiLimiter,
-  authenticate,
-  requireFounderTelepathy,
-  async (req, res) => {
+  async function translateText(req, res) {
     try {
       if (!client) {
         return res.status(503).json({
           success: false,
-          error: "Personal AI service is not configured"
+          error: "AI is temporarily unavailable — the AI service is not configured."
         });
       }
 
-      const text = typeof req.body.text === "string"
-        ? req.body.text.trim()
+      const text = typeof req.body.text === "string" ? req.body.text.trim() : "";
+      const targetLanguage = typeof req.body.targetLanguage === "string"
+        ? req.body.targetLanguage.trim()
         : "";
-
-      const targetLanguage =
-        typeof req.body.targetLanguage === "string"
-          ? req.body.targetLanguage.trim()
-          : "";
 
       if (!text || text.length > 4000 ||
           !targetLanguage || targetLanguage.length > 80) {
@@ -169,9 +184,7 @@ app.post(
       });
 
       const translatedText = response.output_text;
-
-      if (typeof translatedText !== "string" ||
-          !translatedText.trim()) {
+      if (typeof translatedText !== "string" || !translatedText.trim()) {
         throw new Error("The AI returned an empty translation");
       }
 
@@ -181,24 +194,27 @@ app.post(
         translatedText: translatedText.trim()
       });
     } catch (error) {
-      console.error("GANTRY translation diagnostic:", {
-        name: error.name || "Error",
-        status: error.status || null,
-        code: error.code || null,
-        message: String(error.message || "No message").slice(0, 300)
-      });
-
-      res.status(502).json({
-        success: false,
-        error: "GANTRY could not complete the translation"
-      });
+      sendAIError(res, error, "GANTRY translation diagnostic:");
     }
   }
-);
 
-// Persistent Personal AI memory: private to the authenticated user.
+  app.post(
+    "/api/personal-ai/translate",
+    aiLimiter,
+    authenticate,
+    translateText
+  );
+
+  app.post(
+    "/api/personal-ai/telepathy/translate",
+    aiLimiter,
+    authenticate,
+    requireFounderTelepathy,
+    translateText
+  );
+
   app.get("/api/personal-ai/memories", authenticate, (req, res) => {
-    const memories = queryAll(`
+    const memories = queryAll(db, `
       SELECT id, category, content, created_at, updated_at
       FROM personal_ai_memories
       WHERE user_id = ?
@@ -210,19 +226,11 @@ app.post(
   });
 
   app.post("/api/personal-ai/memories", authenticate, (req, res) => {
-    const profile = getProfile(req.user.id);
-
-    if (!profile || profile.card_status !== "active") {
-      return res.status(403).json({
-        success: false,
-        error: "An active Personal AI access card is required"
-      });
-    }
+    if (!requireActiveProfile(req, res)) return;
 
     const content = typeof req.body.content === "string"
       ? req.body.content.trim()
       : "";
-
     const category = typeof req.body.category === "string"
       ? req.body.category.trim().toLowerCase()
       : "general";
@@ -235,12 +243,7 @@ app.post(
       });
     }
 
-    db.run(`
-      INSERT INTO personal_ai_memories (user_id, category, content)
-      VALUES (?, ?, ?)
-    `, [req.user.id, category, content]);
-
-    save();
+    saveMemory(req.user.id, content, category);
 
     const memory = queryOne(`
       SELECT id, category, content, created_at
@@ -284,7 +287,7 @@ app.post(
   });
 
   app.get("/api/personal-ai/conversations", authenticate, (req, res) => {
-    const conversations = queryAll(`
+    const conversations = queryAll(db, `
       SELECT id, title, created_at, updated_at
       FROM personal_ai_conversations
       WHERE user_id = ?
@@ -295,14 +298,7 @@ app.post(
   });
 
   app.post("/api/personal-ai/conversations", authenticate, (req, res) => {
-    const profile = getProfile(req.user.id);
-
-    if (!profile || profile.card_status !== "active") {
-      return res.status(403).json({
-        success: false,
-        error: "An active Personal AI access card is required"
-      });
-    }
+    if (!requireActiveProfile(req, res)) return;
 
     const title = typeof req.body.title === "string"
       ? req.body.title.trim().slice(0, 80)
@@ -350,7 +346,7 @@ app.post(
         });
       }
 
-      const messages = queryAll(`
+      const messages = queryAll(db, `
         SELECT id, role, content, created_at
         FROM personal_ai_messages
         WHERE conversation_id = ? AND user_id = ?
@@ -367,16 +363,15 @@ app.post(
     authenticate,
     async (req, res) => {
       try {
-        if (!client) {
-          return res.status(503).json({
-            success: false,
-            error: "Personal AI service is not configured"
-          });
-        }
-
         const id = Number(req.params.id);
         const message = typeof req.body.message === "string"
           ? req.body.message.trim()
+          : "";
+        const mode = typeof req.body.mode === "string"
+          ? req.body.mode.trim().toLowerCase()
+          : "default";
+        const targetLanguage = typeof req.body.targetLanguage === "string"
+          ? req.body.targetLanguage.trim()
           : "";
 
         if (!Number.isSafeInteger(id) || id < 1 ||
@@ -384,6 +379,13 @@ app.post(
           return res.status(400).json({
             success: false,
             error: "A valid conversation and message of up to 4000 characters are required"
+          });
+        }
+
+        if (!MODE_INSTRUCTIONS[mode]) {
+          return res.status(400).json({
+            success: false,
+            error: "Unknown assistant mode"
           });
         }
 
@@ -399,54 +401,32 @@ app.post(
           });
         }
 
-        const profile = getProfile(req.user.id);
-
-        if (!profile || profile.card_status !== "active") {
-          return res.status(403).json({
-            success: false,
-            error: "An active Personal AI access card is required"
-          });
-        }
+        const profile = requireActiveProfile(req, res);
+        if (!profile) return;
 
         let preferences = {};
-
         try {
           preferences = JSON.parse(profile.preferences || "{}");
         } catch {
           preferences = {};
         }
 
-        // Save only when the user explicitly asks GANTRY to remember something.
         let memorySaved = false;
-        const rememberMatch = message.match(
-          /^\\s*(?:remember this|save this to my personal memory|remember that)\\s*[:,-]?\\s*([\\s\\S]+?)\\s*$/i
-        );
-
-        if (rememberMatch) {
-          const memoryContent = rememberMatch[1].trim();
-
-          if (memoryContent.length > 0 && memoryContent.length <= 1000) {
-            const existingMemory = queryOne(
-              `SELECT id FROM personal_ai_memories
-               WHERE user_id = ? AND category = 'general' AND content = ?`,
-              [req.user.id, memoryContent]
-            );
-
-            if (!existingMemory) {
-              db.run(
-                `INSERT INTO personal_ai_memories
-                 (user_id, category, content)
-                 VALUES (?, 'general', ?)`,
-                [req.user.id, memoryContent]
-              );
-              save();
-            }
-
-            memorySaved = true;
-          }
+        const memoryContent = parseRememberRequest(message);
+        if (memoryContent) {
+          saveMemory(req.user.id, memoryContent, "general");
+          memorySaved = true;
         }
 
-        const memories = queryAll(`
+        if (!client) {
+          return res.status(503).json({
+            success: false,
+            error: "AI is temporarily unavailable — the AI service is not configured.",
+            memorySaved
+          });
+        }
+
+        const memories = queryAll(db, `
           SELECT category, content
           FROM personal_ai_memories
           WHERE user_id = ?
@@ -459,20 +439,24 @@ app.post(
             memories.map(m => "[" + m.category + "] " + m.content).join("\n")
           : "";
 
-        const history = queryAll(`
+        const history = queryAll(db, `
           SELECT role, content
           FROM personal_ai_messages
           WHERE conversation_id = ? AND user_id = ?
           ORDER BY id DESC LIMIT 12
         `, [id, req.user.id]).reverse();
 
+        const modeInstruction = MODE_INSTRUCTIONS[mode] +
+          (mode === "translation" && targetLanguage
+            ? " Translate into " + targetLanguage + "."
+            : "");
+
         const response = await client.responses.create({
           model,
           instructions:
-            `You are ${profile.ai_name}, the user's private GantryVane Personal AI. ` +
-            `Be helpful, accurate, respectful, and clear. ` +
-            `The user's approved access level is ${profile.access_level}. ` +
-            `Never claim permissions or access beyond that level. ` +
+            `You are ${profile.ai_name}, the user's private GANTRY Personal AI. ` +
+            `${modeInstruction} ` +
+            `GANTRY Personal AI is free for every signed-up user. ` +
             `Respect these user preferences: ${JSON.stringify(preferences)}. ` +
             `Relevant saved memories: ${memoryContext}. ` +
             `Keep this user's conversations private. ` +
@@ -514,30 +498,17 @@ app.post(
         res.json({
           success: true,
           aiName: profile.ai_name,
-          message: answer
+          message: answer,
+          memorySaved
         });
       } catch (error) {
-        console.error("Personal AI diagnostic:", {
-          name: error.name || "Error",
-          status: error.status || null,
-          code: error.code || null,
-          requestId: error.requestID || error.request_id || null,
-          message: String(error.message || "No message").slice(0, 400)
-        });
-
-        res.status(502).json({
-          success: false,
-          error: "Personal AI could not complete that request",
-          diagnostic: {
-            status: error.status || null,
-            code: error.code || null,
-            type: error.type || null,
-            message: String(error.message || "Unknown error").slice(0, 300)
-          }
-        });
+        sendAIError(res, error, "Personal AI diagnostic:");
       }
     }
   );
 }
 
-module.exports = { registerPersonalAIRoutes };
+module.exports = {
+  registerPersonalAIRoutes,
+  parseRememberRequest
+};

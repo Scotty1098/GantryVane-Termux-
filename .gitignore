@@ -59,6 +59,7 @@ npm-debug.log*
 /backups/
 /logs/
 /app/src/dist/
+/world/dist/
 
 # Local development backups
 *.backup

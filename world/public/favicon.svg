@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="GantryVane">
+  <title>GantryVane</title>
+  <rect width="64" height="64" rx="16" fill="#0c1117"/>
+  <path d="M30.5 18.5c-7.4 0-12.5 5.2-12.5 13.5S23.1 45.5 30.8 45.5c4.2 0 7.4-1.8 9.2-4.8V34h-8.2v-5.2H46v14.2c-3.2 4.4-8.2 7-14.8 7C20.2 50 13 42.4 13 32S20.4 14 31.2 14c5.4 0 9.8 2 12.8 5.4l-4.2 3.8c-2.2-2.6-5.2-4.7-9.3-4.7z" fill="#3dd6c6"/>
+  <path d="M48 18h6l-7.2 28h-6.2L48 18z" fill="#f0b429"/>
+</svg>
