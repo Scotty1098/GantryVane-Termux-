@@ -82,6 +82,7 @@ async function openSqlite() {
   }
 
   save();
+  db.engine = "sqlite";
 
   return { db, save, storage: "ephemeral-sqlite" };
 }
@@ -95,6 +96,7 @@ async function openDatabase() {
   }
 
   const db = await openPostgres(process.env.DATABASE_URL);
+  db.engine = "postgres";
   db.run("PRAGMA foreign_keys = ON");
   db.run(`
     CREATE TABLE IF NOT EXISTS users (

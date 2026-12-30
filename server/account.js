@@ -1,8 +1,36 @@
+function safeTableName(name) {
+  return String(name || "").replace(/[^a-zA-Z0-9_]/g, "");
+}
+
 function tableExists(db, name) {
-  const result = db.exec(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = '" + name.replace(/'/g, "") + "'"
-  );
-  return Boolean(result.length && result[0].values.length);
+  const table = safeTableName(name);
+  if (!table) return false;
+
+  if (db && db.engine === "postgres") {
+    const result = db.exec(
+      "SELECT to_regclass('public." + table + "') AS oid"
+    );
+    const value = result[0] && result[0].values[0] ? result[0].values[0][0] : null;
+    if (value) return true;
+    const listed = db.exec(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name = '" + table + "'"
+    );
+    return Boolean(listed.length && listed[0].values.length);
+  }
+
+  try {
+    const result = db.exec(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = '" + table + "'"
+    );
+    return Boolean(result.length && result[0].values.length);
+  } catch (error) {
+    const message = String(error && error.message || error);
+    if (!/sqlite_master|does not exist/i.test(message)) throw error;
+    const listed = db.exec(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name = '" + table + "'"
+    );
+    return Boolean(listed.length && listed[0].values.length);
+  }
 }
 
 function deleteUserAccount(db, save, userId) {
@@ -159,6 +187,7 @@ function registerAccountRoutes(app, {
 }
 
 module.exports = {
+  tableExists,
   deleteUserAccount,
   registerAccountRoutes
 };
