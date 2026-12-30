@@ -58,6 +58,8 @@ const { registerWorldLinkRoutes, listCompanions } = require("./world-link");
 const { registerAcademyRoutes } = require("./academy");
 const { registerLiveNoteRoutes, registerLiveNoteConsent, listLiveNotes, onLiveNote } = require("./live-notes");
 const { registerEntitlementRoutes, readEntitlement } = require("./entitlements");
+const { registerPersonalAiAssignRoutes } = require("./personal-ai-assign");
+const { registerTutorRoutes } = require("./tutors");
 const { registerWorldJobRoutes } = require("./world-jobs");
 const { attachWorldPresence } = require("./world-presence");
 
@@ -283,6 +285,8 @@ async function startServer(options = {}) {
   registerLiveNoteConsent(app, { db, save, authenticate });
   registerWorldJobRoutes(app, { db, save, queryOne, authenticate });
   registerEntitlementRoutes(app, { db, save, authenticate });
+  registerPersonalAiAssignRoutes(app, { db, save, authenticate });
+  registerTutorRoutes(app, { db, save, authenticate });
 
   const reviewerEmail = typeof process.env.REVIEWER_EMAIL === "string"
     ? process.env.REVIEWER_EMAIL.trim().toLowerCase()

@@ -33,6 +33,8 @@ export function AcademyHub() {
   const [status, setStatus] = useState('Loading Academy…')
   const [knowledge, setKnowledge] = useState<{ title: string; label: string; body: string }[]>([])
   const [query, setQuery] = useState('')
+  const [tutors, setTutors] = useState<{ id: string; name: string; role: string; subject: string }[]>([])
+  const [tutorSubject, setTutorSubject] = useState('math')
 
   const lessons = useMemo(
     () => (curriculum?.modules || []).flatMap((module) => module.lessons),
@@ -40,11 +42,17 @@ export function AcademyHub() {
   )
   const active = lessons.find((lesson) => lesson.id === activeId) || lessons[0] || null
 
+  async function loadTutors() {
+    const tutorList = await api<{ tutors: { id: string; name: string; role: string; subject: string }[] }>('/api/world/tutors?subject=' + encodeURIComponent(tutorSubject) + '&lang=en')
+    if (tutorList.ok) setTutors(tutorList.data.tutors)
+  }
+
   async function load() {
     await refreshSession()
+    await loadTutors()
     const result = await api<Curriculum & { success: boolean }>('/api/academy/curriculum')
     if (!result.ok) {
-      setStatus(result.error || 'Sign in to open the Academy.')
+      setStatus((result.error || 'Sign in to open the Academy.') + ' Free tutors stay available.')
       return
     }
     setCurriculum(result.data)
@@ -89,7 +97,7 @@ export function AcademyHub() {
   return (
     <div className="stack">
       <div className="banner">
-        <strong>AI World Academy.</strong> AI World teaches each signed-in user's Personal AI. Every lesson is labeled Established Science, Theory/Hypothesis, or Fiction/Simulation. Resident self-models are simulations, not consciousness.
+        <strong>AI World Academy.</strong> AI World is a technology platform. Academy residents teach each signed-in user's Personal AI. Every lesson is labeled Established Science, Theory/Hypothesis, or Fiction/Simulation. Resident self-models are simulations, not consciousness. Tutoring stays free.
       </div>
       <p className="muted">{status}</p>
       {progress && <p>Progress: {progress.completed} of {progress.total} lessons completed.</p>}
@@ -139,6 +147,17 @@ export function AcademyHub() {
           )}
         </article>
       </div>
+      <article className="card stack">
+        <strong>Free Academy tutors</strong>
+        <p className="muted">Tutors are AI World residents. Tutoring stays free for everyone and does not require an AI World Pass.</p>
+        <div className="row">
+          <input value={tutorSubject} onChange={(event) => setTutorSubject(event.target.value)} placeholder="Subject" />
+          <button className="ghost" onClick={() => void loadTutors()}>Find tutors</button>
+        </div>
+        {tutors.map((tutor) => (
+          <p key={tutor.id}>{tutor.name} · {tutor.role} · {tutor.subject}</p>
+        ))}
+      </article>
       <article className="card stack">
         <strong>Personal AI knowledge store</strong>
         <p className="muted">Completed lessons are stored per user and can be retrieved in Personal AI chat.</p>

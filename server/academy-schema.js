@@ -123,6 +123,38 @@ function ensureAcademySchema(db, save) {
       ON world_live_notes(resident_id);
     CREATE INDEX IF NOT EXISTS idx_world_jobs_user
       ON world_jobs(user_id);
+
+    CREATE TABLE IF NOT EXISTS world_personal_ai_bindings (
+      user_id INTEGER PRIMARY KEY,
+      resident_id TEXT NOT NULL,
+      display_name TEXT NOT NULL,
+      avatar_key TEXT NOT NULL DEFAULT '',
+      look TEXT NOT NULL DEFAULT '',
+      voice TEXT NOT NULL DEFAULT '',
+      personality TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS world_tutor_usage (
+      user_id INTEGER NOT NULL,
+      day TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (user_id, day)
+    );
+
+    CREATE TABLE IF NOT EXISTS world_tutor_progress (
+      user_id INTEGER NOT NULL,
+      tutor_id TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      lang TEXT NOT NULL DEFAULT 'en',
+      experience_hours REAL NOT NULL DEFAULT 0,
+      certifications_json TEXT NOT NULL DEFAULT '[]',
+      last_step TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, tutor_id)
+    );
   `);
 
   const sim = db.exec("SELECT id FROM world_sim_state WHERE id = 1");

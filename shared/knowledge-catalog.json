@@ -194,7 +194,7 @@
       "district": "civic",
       "residentId": "coach",
       "topics": [
-        { "id": "play", "title": "Play and fitness", "label": "Educational", "summary": "Sports teach skill, teamwork, and healthy movement. Advice stays general and non-medical." }
+        { "id": "play", "title": "Movement and fitness", "label": "Educational", "summary": "Sports teach skill, teamwork, and healthy movement. Advice stays general and non-medical." }
       ]
     }
   ],
