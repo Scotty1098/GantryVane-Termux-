@@ -81,9 +81,7 @@ async function startServer(options = {}) {
   ensureAgencyAccessSchema(db, save);
   ensureFounderSchema(db, save);
 
-  if (process.env.RENDER || process.env.NODE_ENV === "production" || process.env.TRUST_PROXY === "1") {
-    app.set("trust proxy", 1);
-  }
+  app.set("trust proxy", 1);
 
   app.disable("x-powered-by");
   app.use(helmet({
@@ -309,6 +307,20 @@ async function startServer(options = {}) {
 
   app.get("/api/health", (req, res) => {
     const services = optionalEnvStatus();
+    try {
+      const probe = db.exec("SELECT 1 AS ok");
+      if (!probe.length || !probe[0].values.length) throw new Error("Database check returned no rows");
+    } catch (error) {
+      console.error("Health check database error:", error.message);
+      res.status(503).json({
+        success: false,
+        application: "GANTRY Personal AI",
+        status: "unavailable",
+        database: "unavailable",
+        storage: storage || "ephemeral-sqlite"
+      });
+      return;
+    }
     res.json({
       success: true,
       application: "GANTRY Personal AI",
