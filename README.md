@@ -4,7 +4,7 @@ GANTRY Personal AI is a free personal assistant. Every signed-up user gets the a
 
 The Node.js + Express backend serves the web app, API, privacy policy, terms, and account-deletion page. The Android app is a Capacitor wrapper (`com.gantryvane.personalai`) that loads the Render deployment.
 
-GantryVane AI World is a separate product. This app only opens it in the browser.
+AI World and the GantryVane studio tabs are part of this app. After the free GANTRY sign-in, **Enter AI World** opens `/world/#/world`. The studio keeps its own look, phone navigation, and guardrails.
 
 ## Run locally
 
@@ -50,7 +50,7 @@ Copy `.env.example` to `.env` if you want local values. Never commit `.env` or A
 | `HOST` | Optional | Bind address. Defaults to `0.0.0.0`. |
 | `NODE_ENV` | Optional | Set to `production` on Render. |
 | `PUBLIC_BASE_URL` | Optional | Public site URL, currently `https://gantryvane-termux.onrender.com`. |
-| `AI_WORLD_URL` | Optional | Separate AI World URL. Defaults to `https://golden-tundra-5c24.apps.grok.bot`. |
+| `AI_WORLD_URL` | Optional | Unused for navigation now. Enter AI World opens the in-app `/world/#/world` studio. |
 | `TRUST_PROXY` | Optional | Set to `1` to trust proxy headers. Production and Render enable this automatically. |
 
 ## Render

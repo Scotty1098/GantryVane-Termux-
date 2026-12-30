@@ -30,8 +30,8 @@ async function loadConfig() {
     return result;
   } catch {
     return {
-      aiWorldUrl: "https://golden-tundra-5c24.apps.grok.bot",
-      aiWorldNote: "GantryVane AI World is a separate app with its own free sign-up."
+      aiWorldUrl: "/world/#/world",
+      aiWorldNote: "AI World and every studio tab are part of this free GANTRY Personal AI app."
     };
   }
 }
@@ -155,7 +155,7 @@ export async function renderPersonalAI(app, profile = {}) {
           <button id="gantryWakeToggle" type="button">🗣 Enable Hey Gantry</button>
           <button id="gantryClear" type="button">Clear Conversation View</button>
           <button id="enterAIWorldSide" type="button">Enter AI World</button>
-          <p class="gantry-small">${config.aiWorldNote || "GantryVane AI World is a separate app with its own free sign-up."}</p>
+          <p class="gantry-small">${config.aiWorldNote || "AI World and every studio tab are part of this free GANTRY Personal AI app."}</p>
 
           <h3>Assistant mode</h3>
           <label class="gantry-small" for="gantryMode">Preset</label>
@@ -759,7 +759,7 @@ export async function renderPersonalAI(app, profile = {}) {
   });
 
   async function enterAIWorld() {
-    await openExternal(config.aiWorldUrl);
+    window.location.href = "/world/#/world";
   }
   document.querySelector("#enterAIWorld").addEventListener("click", enterAIWorld);
   document.querySelector("#enterAIWorldSide").addEventListener("click", enterAIWorld);

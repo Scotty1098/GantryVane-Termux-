@@ -52,6 +52,10 @@ function home() {
     </section>
     <h2>Main Command Center</h2>
     <p class="muted">GANTRY Personal AI is free. No subscriptions or in-app purchases.</p>
+    <button class="workspace-card" id="homeEnterAIWorld" type="button">
+      <strong>Enter AI World</strong>
+      <p>Open AI World, the globe, Bible reader, and every studio tab →</p>
+    </button>
     <div class="cards">
       ${workspaces.map(p => `
         <button class="workspace-card" data-route="${p[1]}">
@@ -63,6 +67,16 @@ function home() {
     <p class="gantry-small"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/delete-account">Delete account</a></p>
   `;
   loadFounderAnnouncements();
+  const worldButton = document.getElementById("homeEnterAIWorld");
+  if (worldButton) {
+    worldButton.addEventListener("click", () => {
+      if (!localStorage.getItem("gv_session_token")) {
+        location.hash = "login-gantry";
+        return;
+      }
+      window.location.href = "/world/#/world";
+    });
+  }
 }
 
 async function loadFounderAnnouncements() {

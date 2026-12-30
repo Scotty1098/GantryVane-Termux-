@@ -39,6 +39,8 @@ const { registerAgencyInvitationRoutes } = require("./agency-invitations");
 const { registerAccountRoutes } = require("./account");
 const { registerLegalPages } = require("./legal-pages");
 const { optionalEnvStatus, logOptionalEnv } = require("./env");
+const { ensureWorldSchema } = require("./world-schema");
+const { registerWorldApi } = require("./world-api");
 
 const DEFAULT_AI_WORLD_URL = "https://golden-tundra-5c24.apps.grok.bot";
 
@@ -56,6 +58,7 @@ async function startServer(options = {}) {
   ensureAccessCardSchema(db, save);
   ensurePersonalAISchema(db, save);
   ensurePersonalDataSchema(db, save);
+  ensureWorldSchema(db, save);
   ensureInvitationSchema(db, save);
   ensureMessagingSchema(db, save);
   ensurePhoneSchema(db, save);
@@ -240,6 +243,8 @@ async function startServer(options = {}) {
     authLimiter
   });
 
+  registerWorldApi(app, { db, save, queryOne, authenticate });
+
   registerLegalPages(app);
 
   app.get("/api/health", (req, res) => {
@@ -263,8 +268,8 @@ async function startServer(options = {}) {
       success: true,
       application: "GANTRY Personal AI",
       free: true,
-      aiWorldUrl: getAIWorldUrl(),
-      aiWorldNote: "GantryVane AI World is a separate app with its own free sign-up."
+      aiWorldUrl: "/world/#/world",
+      aiWorldNote: "AI World and every studio tab are part of this free GANTRY Personal AI app."
     });
   });
 
@@ -958,7 +963,14 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
     }
   });
 
-  app.use(express.static(require("path").join(__dirname, "../app/src/dist")));
+  const path = require("path");
+  const worldDist = path.join(__dirname, "../world/dist");
+  app.use("/world", express.static(worldDist));
+  app.get(/^\/world(?:\/.*)?$/, (req, res) => {
+    res.sendFile(path.join(worldDist, "index.html"));
+  });
+
+  app.use(express.static(path.join(__dirname, "../app/src/dist")));
 
   const requestedPort = options.port ?? process.env.PORT;
   const PORT = requestedPort === 0 || requestedPort === "0"
