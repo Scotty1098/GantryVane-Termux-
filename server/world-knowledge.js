@@ -50,7 +50,9 @@ async function maybeModelReply(instructions, message) {
   }
 }
 
-function registerWorldKnowledge(app, { db, save, queryOne, authenticate }) {
+function registerWorldKnowledge(app, { db, save, queryOne, authenticate, aiGuards }) {
+  const { replyLanguageInstruction } = require("./languages");
+  const talkGuards = aiGuards ? [aiGuards.minuteLimiter, authenticate, aiGuards.dailyCapGuard] : [authenticate];
   app.get("/api/world/catalog", (req, res) => {
     res.json({ catalog, sharedCore: SHARED_CORE });
   });
@@ -129,7 +131,7 @@ function registerWorldKnowledge(app, { db, save, queryOne, authenticate }) {
     });
   });
 
-  app.post("/api/world/residents/:id/talk", authenticate, async (req, res) => {
+  app.post("/api/world/residents/:id/talk", ...talkGuards, async (req, res) => {
     const resident = residentById(req.params.id);
     const message = typeof req.body.message === "string" ? req.body.message.trim() : "";
     const era = typeof req.body.era === "string" ? req.body.era.slice(0, 40) : "present";
@@ -150,7 +152,7 @@ function registerWorldKnowledge(app, { db, save, queryOne, authenticate }) {
       }
     }
 
-    const instructions = residentPrompt(resident, era) + (sources.length ? " Use these sources and cite them: " + JSON.stringify(sources) : "");
+    const instructions = residentPrompt(resident, era) + (sources.length ? " Use these sources and cite them: " + JSON.stringify(sources) : "") + replyLanguageInstruction(req.body.replyLanguage || req.body.language);
     const modelReply = await maybeModelReply(instructions, message);
     const reply = modelReply || localResidentReply(resident, message, era, sources);
 

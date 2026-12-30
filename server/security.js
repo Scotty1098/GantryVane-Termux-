@@ -52,6 +52,24 @@ function createSessionToken() {
 }
 
 function hashSessionToken(token) {
+  const secret = typeof process.env.SESSION_SECRET === "string" && process.env.SESSION_SECRET.trim()
+    ? process.env.SESSION_SECRET.trim()
+    : "";
+  try {
+    const stored = require("./session-secret").getSessionSecret();
+    const key = stored || secret;
+    if (key) {
+      return crypto.createHmac("sha256", key).update(String(token)).digest("hex");
+    }
+  } catch {
+    // Fall through to the legacy hash if the secret helper is unavailable.
+  }
+  return crypto.createHash("sha256")
+    .update(token)
+    .digest("hex");
+}
+
+function legacyHashSessionToken(token) {
   return crypto.createHash("sha256")
     .update(token)
     .digest("hex");
@@ -61,5 +79,6 @@ module.exports = {
   hashPassword,
   verifyPassword,
   createSessionToken,
-  hashSessionToken
+  hashSessionToken,
+  legacyHashSessionToken
 };

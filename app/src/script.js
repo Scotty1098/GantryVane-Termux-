@@ -1,6 +1,13 @@
 
 import { renderPersonalAI } from "./personal-ai-ui.js";
 import { redirectToSignIn, takeSignInNotice } from "./session-redirect.js";
+import { installBugCapture } from "../../shared/bug-capture.mjs";
+import { startUpdateChecks } from "./updates.js";
+import { refreshSessionToken, saveSession } from "./session.js";
+
+installBugCapture();
+startUpdateChecks();
+void refreshSessionToken();
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
@@ -1318,7 +1325,7 @@ function accountPage(id, mode) {
           throw new Error("Account created, but no login session was returned.");
         }
 
-        localStorage.setItem("gv_session_token", result.token);
+        saveSession(result);
         await navigateAfterAuth("gantry");
       } catch (error) {
         message.textContent = error.message;
@@ -1387,7 +1394,7 @@ function accountPage(id, mode) {
         throw new Error("This account is not authorized for this workspace.");
       }
 
-      localStorage.setItem("gv_session_token", result.token);
+      saveSession(result);
       await navigateAfterAuth(id);
 
     } catch (error) {

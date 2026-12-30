@@ -2,6 +2,12 @@ import { createTimerController, prepareTimerAlerts } from "./timer.js";
 import { bindBluetoothPanel, bluetoothPanelHtml } from "./bluetooth.js";
 import { bindMakerPanels, makerPanelsHtml } from "./maker-tools.js";
 import { isAuthFailure, redirectToSignIn } from "./session-redirect.js";
+import { bindNotesPanel, notesPanelHtml } from "./notes-ui.js";
+import { bindTranslatePanel, translatePanelHtml } from "./translate-ui.js";
+import { bindWifiPanel, wifiPanelHtml } from "./wifi.js";
+import { bindBugReport, bugReportHtml } from "./bug-ui.js";
+import { createHandsFreeController, listVoices, setReplyLanguage, setVoiceName, setVoiceRate, speakText, voiceRate } from "./voice.js";
+import { saveSession } from "./session.js";
 
 const TOKEN_KEY = "gv_session_token";
 
@@ -65,11 +71,7 @@ async function openExternal(url) {
 }
 
 function speak(text, enabled) {
-  if (!enabled || !("speechSynthesis" in window) || !text) return;
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = navigator.language || "en-US";
-  window.speechSynthesis.speak(utterance);
+  void speakText(text, enabled);
 }
 
 async function requestMicPermission() {
@@ -141,6 +143,9 @@ export async function renderPersonalAI(app, profile = {}) {
         <button type="button" data-gantry-tab="chat" class="active">Chat</button>
         <button type="button" data-gantry-tab="timer">Timer</button>
         <button type="button" data-gantry-tab="bluetooth">Bluetooth</button>
+        <button type="button" data-gantry-tab="wifi">WiFi</button>
+        <button type="button" data-gantry-tab="notes">Notes</button>
+        <button type="button" data-gantry-tab="translate">Translate</button>
         <button type="button" data-gantry-tab="math">Math</button>
         <button type="button" data-gantry-tab="code">Code</button>
         <button type="button" data-gantry-tab="terminal">Terminal</button>
@@ -169,6 +174,14 @@ export async function renderPersonalAI(app, profile = {}) {
           <button id="gantryOpenTimer" type="button">⏱ Timer</button>
           <button id="gantryNewChat" type="button">＋ New Conversation</button>
           <button id="gantrySpeak" type="button">🎙 Speak</button>
+          <button id="gantryHandsFree" type="button" class="gantry-handsfree">Hands-free talk</button>
+          <p id="gantryListening" class="gantry-listening" hidden>Listening</p>
+          <label class="gantry-small">Voice
+            <select id="gantryVoiceName"></select>
+          </label>
+          <label class="gantry-small">Speed
+            <input id="gantryVoiceRate" type="range" min="0.6" max="1.6" step="0.1" value="1">
+          </label>
           <button id="gantryVoiceToggle" type="button">🔊 Voice replies: On</button>
           <button id="gantryWakeToggle" type="button">🗣 Enable Hey Gantry</button>
           <button id="gantryClear" type="button">Clear Conversation View</button>
@@ -229,7 +242,9 @@ export async function renderPersonalAI(app, profile = {}) {
             <p><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/delete-account">Delete account</a></p>
             <button id="gantryDeleteAccount" type="button">Delete my account</button>
             <button id="gantrySignOut" type="button">Sign out</button>
+            <button id="gantryReportBug" type="button">Report a bug</button>
           </div>
+          ${bugReportHtml()}
         </aside>
 
         <main class="gantry-chat" id="gantryChatPanel">
@@ -279,12 +294,16 @@ export async function renderPersonalAI(app, profile = {}) {
           </section>
         </main>
         <div id="gantryBluetoothHost" hidden></div>
+        <div id="gantryWifiHost" hidden></div>
+        ${notesPanelHtml()}
+        ${translatePanelHtml()}
         ${makerPanelsHtml()}
       </div>
     </section>
   `;
 
   document.querySelector("#gantryBluetoothHost").innerHTML = bluetoothPanelHtml();
+  document.querySelector("#gantryWifiHost").innerHTML = wifiPanelHtml();
 
   const messages = document.querySelector("#gantryMessages");
   const input = document.querySelector("#gantryMessageInput");
@@ -309,12 +328,15 @@ export async function renderPersonalAI(app, profile = {}) {
     const chat = document.querySelector("#gantryChatPanel");
     const timer = document.querySelector("#gantryTimerPanel");
     const bluetooth = document.querySelector("#gantryBluetoothHost");
+    const wifi = document.querySelector("#gantryWifiHost");
     const tools = document.querySelector(".gantry-sidebar");
     const extra = {
       math: document.querySelector("#gantryMathPanel"),
       code: document.querySelector("#gantryCodePanel"),
       terminal: document.querySelector("#gantryTermPanel"),
-      print: document.querySelector("#gantryPrintPanel")
+      print: document.querySelector("#gantryPrintPanel"),
+      notes: document.querySelector("#gantryNotesPanel"),
+      translate: document.querySelector("#gantryTranslatePanel")
     };
     document.querySelectorAll("[data-gantry-tab]").forEach(button => {
       button.classList.toggle("active", button.dataset.gantryTab === tab);
@@ -322,6 +344,7 @@ export async function renderPersonalAI(app, profile = {}) {
     chat.hidden = tab !== "chat";
     timer.hidden = tab !== "timer";
     if (bluetooth) bluetooth.hidden = tab !== "bluetooth";
+    if (wifi) wifi.hidden = tab !== "wifi";
     Object.entries(extra).forEach(([name, panel]) => {
       if (panel) panel.hidden = tab !== name;
     });
@@ -490,7 +513,8 @@ export async function renderPersonalAI(app, profile = {}) {
           body: JSON.stringify({
             message: value,
             mode: modeSelect.value,
-            targetLanguage: languageInput.value.trim()
+            targetLanguage: languageInput.value.trim(),
+            replyLanguage: localStorage.getItem("gv_reply_language") || "English"
           })
         }
       );
@@ -685,6 +709,10 @@ export async function renderPersonalAI(app, profile = {}) {
   document.querySelector("#gantryStopwatchReset").addEventListener("click", () => timerController.resetStopwatch());
 
   bindBluetoothPanel();
+  await bindWifiPanel();
+  bindNotesPanel();
+  bindTranslatePanel();
+  bindBugReport();
   await bindMakerPanels();
   prepareTimerAlerts().then(result => {
     const note = document.querySelector("#gantryTimerAlertNote");
@@ -710,6 +738,54 @@ export async function renderPersonalAI(app, profile = {}) {
     } catch (error) {
       status.textContent = error.message;
     }
+  });
+
+  const handsFree = createHandsFreeController({
+    onStatus: text => { status.textContent = text; },
+    onListening: value => {
+      const indicator = document.querySelector("#gantryListening");
+      if (indicator) indicator.hidden = !value;
+    },
+    onUtterance: async text => {
+      input.value = text;
+      await sendMessage(text);
+      const last = messages.querySelector(".gantry-message.assistant:last-child p");
+      return last ? last.textContent : "";
+    }
+  });
+  document.querySelector("#gantryHandsFree").addEventListener("click", async () => {
+    const button = document.querySelector("#gantryHandsFree");
+    if (handsFree.isActive()) {
+      await handsFree.stop();
+      button.textContent = "Hands-free talk";
+      return;
+    }
+    button.textContent = "Stop hands-free";
+    await handsFree.start();
+  });
+  document.querySelector("#gantryVoiceRate").value = String(voiceRate());
+  document.querySelector("#gantryVoiceRate").addEventListener("input", event => {
+    setVoiceRate(Number(event.target.value));
+  });
+  listVoices().then(voices => {
+    const select = document.querySelector("#gantryVoiceName");
+    if (!select) return;
+    select.replaceChildren();
+    const fallback = document.createElement("option");
+    fallback.value = "";
+    fallback.textContent = "Default voice";
+    select.appendChild(fallback);
+    for (const voice of voices) {
+      const option = document.createElement("option");
+      option.value = voice.name;
+      option.textContent = voice.name;
+      select.appendChild(option);
+    }
+    select.addEventListener("change", () => setVoiceName(select.value));
+  }).catch(() => {});
+  document.querySelector("#gantryReportBug").addEventListener("click", () => {
+    showTab("tools");
+    document.querySelector("#gantryBugPanel")?.scrollIntoView({ behavior: "smooth" });
   });
 
   document.querySelector("#gantrySpeak").addEventListener("click", async () => {

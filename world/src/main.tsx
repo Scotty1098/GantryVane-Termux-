@@ -3,8 +3,10 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { migrateLegacyBranding } from './lib/storage'
+import { installBugCapture } from '../../shared/bug-capture.mjs'
 
 migrateLegacyBranding()
+installBugCapture()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

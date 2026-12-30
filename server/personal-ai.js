@@ -1,6 +1,7 @@
 const { queryAll } = require("./query");
 const { isAIConfigured, completeChat } = require("./ai-provider");
 const { sendAIError, logAIError } = require("./ai-errors");
+const { replyLanguageInstruction, languageByNameOrId } = require("./languages");
 
 const REMEMBER_PATTERN =
   /^\s*(?:please\s+)?(?:remember this|save this to my personal memory|remember that)\s*[:,-]?\s*([\s\S]+?)\s*$/i;
@@ -22,12 +23,14 @@ function parseRememberRequest(message) {
 }
 
 function registerPersonalAIRoutes(app, options) {
-  const { db, save, queryOne, authenticate, rateLimit } = options;
+  const { db, save, queryOne, authenticate, rateLimit, aiGuards } = options;
 
-  const aiLimiter = rateLimit({
-    windowMs: 60 * 1000,
-    limit: 10
-  });
+  const aiLimiter = aiGuards
+    ? [aiGuards.minuteLimiter, aiGuards.dailyCapGuard]
+    : rateLimit({
+      windowMs: 60 * 1000,
+      limit: 10
+    });
 
   function getProfile(userId) {
     return queryOne(`
@@ -152,6 +155,9 @@ function registerPersonalAIRoutes(app, options) {
       const targetLanguage = typeof req.body.targetLanguage === "string"
         ? req.body.targetLanguage.trim()
         : "";
+      const sourceLanguage = typeof req.body.sourceLanguage === "string"
+        ? req.body.sourceLanguage.trim()
+        : "";
 
       if (!text || text.length > 4000 ||
           !targetLanguage || targetLanguage.length > 80) {
@@ -164,7 +170,7 @@ function registerPersonalAIRoutes(app, options) {
       const translatedText = await completeChat({
         instructions:
           "You are a professional translation engine. Your task is translation only. " +
-          "Translate the user's text into " + targetLanguage + ". " +
+          "Translate the user's text" + (sourceLanguage ? " from " + sourceLanguage : "") + " into " + targetLanguage + ". " +
           "The entire output MUST be written in " + targetLanguage +
           ", using that language's normal writing system. " +
           "Do not answer the message. Do not summarize it. " +
@@ -363,6 +369,9 @@ function registerPersonalAIRoutes(app, options) {
         const targetLanguage = typeof req.body.targetLanguage === "string"
           ? req.body.targetLanguage.trim()
           : "";
+        const replyLanguage = typeof req.body.replyLanguage === "string"
+          ? req.body.replyLanguage.trim()
+          : targetLanguage;
 
         if (!Number.isSafeInteger(id) || id < 1 ||
             !message || message.length > 4000) {
@@ -465,6 +474,7 @@ function registerPersonalAIRoutes(app, options) {
             `Respect these user preferences: ${JSON.stringify(preferences)}. ` +
             `Relevant saved memories: ${memoryContext}. ` +
             `Keep this user's conversations private. ` +
+            replyLanguageInstruction(replyLanguage) + " " +
             (memorySaved
               ? "The user's explicit memory request was successfully saved. Confirm that it was saved."
               : ""),

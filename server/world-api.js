@@ -11,7 +11,9 @@ function now() {
   return Date.now();
 }
 
-function registerWorldApi(app, { db, save, queryOne, authenticate }) {
+function registerWorldApi(app, { db, save, queryOne, authenticate, aiGuards }) {
+  const { replyLanguageInstruction } = require("./languages");
+  const chatGuards = aiGuards ? [aiGuards.minuteLimiter, authenticate, aiGuards.dailyCapGuard] : [authenticate];
   app.get("/api/ai/status", (req, res) => {
     const config = resolveAIConfig();
     const live = Boolean(config);
@@ -30,7 +32,7 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
     });
   });
 
-  app.post("/api/ai/chat", authenticate, async (req, res) => {
+  app.post("/api/ai/chat", ...chatGuards, async (req, res) => {
     const message = typeof req.body.message === "string" ? req.body.message.trim() : "";
     if (!message || message.length > 4000) {
       return res.status(400).json({ error: "A message of up to 4000 characters is required." });
@@ -47,7 +49,8 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
         instructions:
           "You are the GantryVane studio assistant inside GANTRY Personal AI. " +
           "Keep defensive-security, sample-finance, educational-health, and science-versus-fiction labels intact. " +
-          "Do not impersonate real people, companies, or agencies. Do not claim real banking, brokerage, or emergency dispatch.",
+          "Do not impersonate real people, companies, or agencies. Do not claim real banking, brokerage, or emergency dispatch." +
+          replyLanguageInstruction(req.body.replyLanguage || req.body.language),
         input: [{ role: "user", content: message }]
       });
       if (!reply) throw new Error("The AI returned an empty response");

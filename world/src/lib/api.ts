@@ -96,6 +96,9 @@ export async function api<T>(path: string, options: { method?: string; body?: un
 
     if ((isAuthLogin || isAuthSignup) && data.token) {
       localStorage.setItem(TOKEN_KEY, data.token)
+      if ((data as { refreshToken?: string }).refreshToken) {
+        localStorage.setItem('gv_refresh_token', (data as { refreshToken?: string }).refreshToken || '')
+      }
       const mapped = mapGantryUser(data.user as { id?: number | string; email?: string; role?: string })
       remember(mapped)
       return { ok: true, status: response.status, data: { ...(data as object), user: mapped } as T }

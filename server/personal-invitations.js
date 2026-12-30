@@ -265,7 +265,9 @@ function registerPersonalInvitationRoutes(app, options) {
         ...(session ? {
           session: {
             token: session.token,
-            expires: session.expires
+            expires: session.expires,
+            refreshToken: session.refreshToken,
+            refreshExpires: session.refreshExpires
           }
         } : {})
       });

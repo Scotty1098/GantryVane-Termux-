@@ -15,8 +15,19 @@ const {
   hashPassword,
   verifyPassword,
   createSessionToken,
-  hashSessionToken
+  hashSessionToken,
+  legacyHashSessionToken
 } = require("./security");
+const { loadOrCreateSessionSecret } = require("./session-secret");
+const { ensureSessionSchema } = require("./schema-migrate");
+const { createAiGuards } = require("./ai-limits");
+const { registerBugRoutes, bugErrorMiddleware } = require("./bugs");
+const {
+  APP_VERSION,
+  VERSION_CODE,
+  MIN_VERSION_CODE,
+  CRITICAL_UPDATE
+} = require("./app-version");
 const { ensurePersonalAISchema } = require("./personal-ai-schema");
 const { ensureInvitationSchema } = require("./invitation-schema");
 const { ensureMessagingSchema } = require("./messaging-schema");
@@ -66,6 +77,8 @@ function getAIWorldUrl() {
 async function startServer(options = {}) {
   const app = express();
   const { db, save, storage } = await openDatabase();
+  loadOrCreateSessionSecret(db, save);
+  ensureSessionSchema(db, save);
   ensureEmployeeSchema(db, save);
   ensureAccessCardSchema(db, save);
   ensurePersonalAISchema(db, save);
@@ -80,6 +93,15 @@ async function startServer(options = {}) {
   ensureOrganizationApprovalSchema(db, save);
   ensureAgencyAccessSchema(db, save);
   ensureFounderSchema(db, save);
+  const aiGuards = createAiGuards({ db, save, queryOne: (sql, params = []) => {
+    const statement = db.prepare(sql);
+    try {
+      statement.bind(params);
+      return statement.step() ? statement.getAsObject() : null;
+    } finally {
+      statement.free();
+    }
+  }, rateLimit });
 
   if (process.env.RENDER || process.env.NODE_ENV === "production" || process.env.TRUST_PROXY === "1") {
     app.set("trust proxy", 1);
@@ -113,7 +135,7 @@ async function startServer(options = {}) {
       res.setHeader("Access-Control-Allow-Origin", origin);
       res.setHeader("Vary", "Origin");
       res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
-      res.setHeader("Access-Control-Allow-Methods", "GET,POST,DELETE,OPTIONS");
+      res.setHeader("Access-Control-Allow-Methods", "GET,POST,PATCH,DELETE,OPTIONS");
     }
 
     if (req.method === "OPTIONS") {
@@ -159,19 +181,41 @@ async function startServer(options = {}) {
 
   function createLoginSession(userId) {
     const token = createSessionToken();
+    const refreshToken = createSessionToken();
     const tokenHash = hashSessionToken(token);
+    const refreshTokenHash = hashSessionToken(refreshToken);
     const expires = new Date(
-      Date.now() + 12 * 60 * 60 * 1000
+      Date.now() + 30 * 24 * 60 * 60 * 1000
+    ).toISOString();
+    const refreshExpires = new Date(
+      Date.now() + 400 * 24 * 60 * 60 * 1000
     ).toISOString();
 
     db.run(
-      "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
-      [tokenHash, userId, expires]
+      "INSERT INTO sessions (token_hash, user_id, expires_at, refresh_token_hash, refresh_expires_at) VALUES (?, ?, ?, ?, ?)",
+      [tokenHash, userId, expires, refreshTokenHash, refreshExpires]
     );
 
     save();
 
-    return { token, expires };
+    return { token, expires, refreshToken, refreshExpires };
+  }
+
+  function findSessionByToken(token) {
+    const hashes = [hashSessionToken(token), legacyHashSessionToken(token)];
+    for (const tokenHash of hashes) {
+      const session = queryOne(`
+        SELECT users.id, users.email, users.role,
+               users.workspace, users.department, users.status,
+               sessions.token_hash
+        FROM sessions
+        JOIN users ON users.id = sessions.user_id
+        WHERE sessions.token_hash = ?
+          AND sessions.expires_at > ?
+      `, [tokenHash, new Date().toISOString()]);
+      if (session) return session;
+    }
+    return null;
   }
 
   function authenticate(req, res, next) {
@@ -185,16 +229,7 @@ async function startServer(options = {}) {
       });
     }
 
-    const tokenHash = hashSessionToken(match[1]);
-
-    const session = queryOne(`
-      SELECT users.id, users.email, users.role,
-             users.workspace, users.department, users.status
-      FROM sessions
-      JOIN users ON users.id = sessions.user_id
-      WHERE sessions.token_hash = ?
-        AND sessions.expires_at > ?
-    `, [tokenHash, new Date().toISOString()]);
+    const session = findSessionByToken(match[1]);
 
     if (!session || session.status !== "active") {
       return res.status(401).json({
@@ -204,7 +239,7 @@ async function startServer(options = {}) {
     }
 
     req.user = session;
-    req.tokenHash = tokenHash;
+    req.tokenHash = session.token_hash;
     next();
   }
 
@@ -213,7 +248,8 @@ async function startServer(options = {}) {
     save,
     queryOne,
     authenticate,
-    rateLimit
+    rateLimit,
+    aiGuards
   });
 
   registerMessagingRoutes(app, {
@@ -266,8 +302,9 @@ async function startServer(options = {}) {
     authLimiter
   });
 
-  registerWorldApi(app, { db, save, queryOne, authenticate });
-  registerWorldKnowledge(app, { db, save, queryOne, authenticate });
+  registerWorldApi(app, { db, save, queryOne, authenticate, aiGuards });
+  registerWorldKnowledge(app, { db, save, queryOne, authenticate, aiGuards });
+  registerBugRoutes(app, { db, save, rateLimit });
 
   const reviewerEmail = typeof process.env.REVIEWER_EMAIL === "string"
     ? process.env.REVIEWER_EMAIL.trim().toLowerCase()
@@ -315,6 +352,7 @@ async function startServer(options = {}) {
       status: "operational",
       database: "connected",
       storage: storage || "ephemeral-sqlite",
+      persistentDb: storage === "postgres",
       storageWarning: (storage || "ephemeral-sqlite") === "ephemeral-sqlite"
         ? "Storage is ephemeral sql.js. Set DATABASE_URL to hosted Postgres so accounts survive a Render restart."
         : null,
@@ -327,6 +365,18 @@ async function startServer(options = {}) {
         aiModel: services.aiModel,
         contactsEncryption: services.contactsEncryption
       }
+    });
+  });
+
+  app.get("/api/app/version", (req, res) => {
+    const { readBuildHash } = require("./app-version");
+    res.json({
+      success: true,
+      version: APP_VERSION,
+      versionCode: VERSION_CODE,
+      minVersionCode: MIN_VERSION_CODE,
+      critical: CRITICAL_UPDATE,
+      buildHash: readBuildHash()
     });
   });
 
@@ -682,7 +732,9 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
         accessCard: issuedCard ? { cardNumber: issuedCard.cardNumber, credential: issuedCard.credential } : null,
         user: publicUser(user, verificationCode),
         token: session.token,
-        expires: session.expires
+        expires: session.expires,
+        refreshToken: session.refreshToken,
+        refreshExpires: session.refreshExpires
       });
     } catch (error) {
       if (error.message.includes("Password must")) {
@@ -740,7 +792,9 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
         success: true,
         user: publicUser(promoted, verificationCode),
         token: session.token,
-        expires: session.expires
+        expires: session.expires,
+        refreshToken: session.refreshToken,
+        refreshExpires: session.refreshExpires
       });
     } catch (error) {
       console.error("Login error:", error.message);
@@ -783,6 +837,34 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
       return res.status(400).json({ success: false, error: approved.error });
     }
     res.json({ success: true, user: publicUser(approved.user) });
+  });
+
+  app.post("/api/auth/refresh", authLimiter, (req, res) => {
+    const refreshToken = typeof req.body.refreshToken === "string" ? req.body.refreshToken.trim() : "";
+    if (!/^[a-f0-9]{64}$/i.test(refreshToken)) {
+      return res.status(401).json({ success: false, error: "A valid refresh token is required" });
+    }
+    const hashes = [hashSessionToken(refreshToken), legacyHashSessionToken(refreshToken)];
+    let row = null;
+    for (const refreshHash of hashes) {
+      row = queryOne(
+        "SELECT id, user_id FROM sessions WHERE refresh_token_hash = ? AND refresh_expires_at > ?",
+        [refreshHash, new Date().toISOString()]
+      );
+      if (row) break;
+    }
+    if (!row) {
+      return res.status(401).json({ success: false, error: "Refresh token invalid or expired" });
+    }
+    db.run("DELETE FROM sessions WHERE id = ?", [row.id]);
+    const session = createLoginSession(row.user_id);
+    res.json({
+      success: true,
+      token: session.token,
+      expires: session.expires,
+      refreshToken: session.refreshToken,
+      refreshExpires: session.refreshExpires
+    });
   });
 
   // Verify current session.
@@ -1042,7 +1124,9 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
         accessCard: issuedCard ? { cardNumber: issuedCard.cardNumber, credential: issuedCard.credential } : null,
         user,
         token: session.token,
-        expires: session.expires
+        expires: session.expires,
+        refreshToken: session.refreshToken,
+        refreshExpires: session.refreshExpires
       });
 
     } catch (error) {
@@ -1078,6 +1162,7 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
   });
 
   app.use(express.static(path.join(__dirname, "../app/src/dist")));
+  app.use(bugErrorMiddleware(db, save));
 
   const requestedPort = options.port ?? process.env.PORT;
   const PORT = requestedPort === 0 || requestedPort === "0"
