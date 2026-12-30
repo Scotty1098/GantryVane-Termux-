@@ -14,4 +14,8 @@ Code runs only in a browser sandbox. The terminal is virtual and does not contro
 
 Bluetooth tools help you find and connect devices you own. The app does not upload device scans.
 
+WiFi tools show the current network and nearby networks. Joining a network uses Android's own approval dialog. GANTRY does not store WiFi passwords. Local device discovery stays on the phone unless you choose to share a result.
+
+Hands-free talking and the live translator use the microphone only while the app is open and only after you start the feature. Speech is processed for the feature and is not stored as audio.
+
 VR headsets work best in the headset browser. The Android app includes an Open in headset browser link because in-app WebView support for immersive VR is limited.

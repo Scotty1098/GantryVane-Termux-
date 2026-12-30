@@ -212,8 +212,10 @@ export default function App() {
           onOpenPrivacy={() => go('privacy')}
           onReset={() => {
             const token = localStorage.getItem('gv_session_token')
+            const refresh = localStorage.getItem('gv_refresh_token')
             localStorage.clear()
             if (token) localStorage.setItem('gv_session_token', token)
+            if (refresh) localStorage.setItem('gv_refresh_token', refresh)
             window.location.reload()
           }}
         />

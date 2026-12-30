@@ -4,23 +4,26 @@
   "private": true,
   "scripts": {
     "start": "node server/index.js",
-    "prebuild": "npm install --include=dev --no-audit --no-fund",
-    "build": "vite build --config ./vite.config.js app/src && node scripts/copy-pyodide.mjs && vite build --config ./world/vite.config.js",
+    "build": "vite build --config ./vite.config.js app/src && node scripts/copy-pyodide.mjs && vite build --config ./world/vite.config.js && node scripts/write-build-hash.mjs",
     "dev": "vite --config ./vite.config.js app/src --host 0.0.0.0",
     "test": "node --test --test-concurrency=1 tests/*.test.js",
-    "postinstall": "node scripts/patch-zeroconf.mjs"
+    "test:buttons": "node tests/buttons.playwright.mjs",
+    "postinstall": "node scripts/patch-zeroconf.mjs && node scripts/patch-bluetooth-le.mjs"
   },
   "dependencies": {
     "@capacitor-community/bluetooth-le": "^9.0.0",
     "@capacitor-community/speech-recognition": "^9.0.0",
+    "@capacitor-community/text-to-speech": "^9.0.1",
     "@capacitor/android": "^9.2.1",
     "@capacitor/browser": "^9.0.3",
     "@capacitor/core": "^9.2.1",
     "@capacitor/haptics": "^9.0.0",
     "@capacitor/local-notifications": "^9.0.1",
+    "@capawesome/capacitor-app-update": "^9.0.0",
     "@codemirror/lang-javascript": "^6.2.5",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
+    "@vitejs/plugin-react": "^6.4.0",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
     "capacitor-zeroconf": "^4.0.0",
@@ -37,13 +40,12 @@
     "peggy": "^5.1.1",
     "pg": "^8.23.1",
     "pyodide": "^314.0.8",
-    "vite": "latest",
-    "@vitejs/plugin-react": "^6.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sql.js": "^1.17.0",
     "three": "^0.188.0",
     "topojson-client": "^3.1.0",
+    "vite": "8.4.6",
     "world-atlas": "^2.0.2",
     "ws": "^8.23.4"
   },
@@ -52,6 +54,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/topojson-client": "^3.1.5",
+    "playwright": "^1.66.1",
     "typescript": "^7.1.2"
   }
 }

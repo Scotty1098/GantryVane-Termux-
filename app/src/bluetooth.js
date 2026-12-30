@@ -1,35 +1,59 @@
 import { bluetoothSupport } from "../../shared/device-support.mjs";
+import {
+  decodeAdvertisement,
+  deviceType,
+  displayName,
+  resolvedName
+} from "../../shared/bluetooth-names.mjs";
 
 const devices = new Map();
-
-function deviceType(name) {
-  const text = String(name || "").toLowerCase();
-  if (/head|bud|airpod|audio|speaker|car/.test(text)) return "audio · can play audio";
-  if (/watch|band/.test(text)) return "watch";
-  if (/pad|controller|game/.test(text)) return "controller";
-  if (/print|octo|bambu|prusa/.test(text)) return "printer · can print";
-  if (/sensor|thermo|heart/.test(text)) return "sensor";
-  return "Bluetooth device";
-}
+let showUnnamed = false;
 
 function setStatus(text) {
   const node = document.getElementById("gantryBluetoothStatus");
   if (node) node.textContent = text;
 }
 
+function visibleDevices() {
+  return [...devices.values()]
+    .filter(device => showUnnamed || device.name || device.bonded)
+    .sort((a, b) => Number(b.bonded) - Number(a.bonded) || String(displayName(a)).localeCompare(displayName(b)));
+}
+
 function renderDevices() {
   const list = document.getElementById("gantryBluetoothList");
   if (!list) return;
   list.replaceChildren();
-  if (!devices.size) {
-    list.textContent = "No Bluetooth devices listed yet.";
+  const rows = visibleDevices();
+  if (!rows.length) {
+    list.textContent = devices.size
+      ? "No named devices yet. Turn on Show unnamed devices to see nearby advertisements."
+      : "No Bluetooth devices listed yet.";
     return;
   }
-  for (const device of devices.values()) {
+  for (const device of rows) {
     const row = document.createElement("p");
-    row.textContent = `${device.name || "Unnamed device"} · ${deviceType(device.name)} · ${device.connected ? "connected" : "found"} · ${device.note}`;
+    const signal = typeof device.rssi === "number" ? `${device.rssi} dBm` : "signal unknown";
+    row.textContent = `${displayName(device)} · ${device.type} · ${signal} · ${device.bonded ? "paired" : device.connected ? "connected" : "found"} · ${device.note}`;
     list.appendChild(row);
   }
+}
+
+function upsertDevice(partial) {
+  const current = devices.get(partial.id) || {};
+  const name = partial.name || current.name || "";
+  const next = {
+    ...current,
+    ...partial,
+    name,
+    type: deviceType(name, {
+      appearance: partial.appearance ?? current.appearance,
+      uuids: partial.uuids || current.uuids,
+      manufacturerData: partial.manufacturerData || current.manufacturerData
+    })
+  };
+  devices.set(partial.id, next);
+  renderDevices();
 }
 
 async function refreshAudioRoute() {
@@ -53,24 +77,46 @@ async function refreshAudioRoute() {
   }
 }
 
+async function loadBondedDevices() {
+  const { BleClient } = await import("@capacitor-community/bluetooth-le");
+  const bonded = await BleClient.getBondedDevices();
+  for (const device of bonded || []) {
+    upsertDevice({
+      id: device.deviceId,
+      name: device.name || "",
+      uuids: device.uuids || [],
+      bonded: true,
+      connected: false,
+      rssi: null,
+      note: "Paired in Android Bluetooth settings."
+    });
+  }
+}
+
 async function scanNative() {
   const { BleClient } = await import("@capacitor-community/bluetooth-le");
+  setStatus("Requesting Bluetooth permission…");
   await BleClient.initialize({ androidNeverForLocation: true });
+  await loadBondedDevices();
   setStatus("Scanning for nearby Bluetooth Low Energy devices…");
-  await BleClient.requestLEScan({}, result => {
+  await BleClient.requestLEScan({ allowDuplicates: true }, result => {
     const id = result.device.deviceId;
-    const uuids = (result.uuids || []).join(" ");
-    devices.set(id, {
+    const advertised = decodeAdvertisement(result.rawAdvertisement);
+    upsertDevice({
       id,
-      name: result.device.name || result.localName || "Unnamed BLE device",
-      connected: false,
-      note: "Nearby advertisement only. " + deviceType((result.device.name || "") + " " + uuids) + ". This app does not control the device."
+      name: resolvedName(result),
+      uuids: result.uuids || result.device.uuids || [],
+      manufacturerData: result.manufacturerData || {},
+      appearance: advertised.appearance,
+      rssi: result.rssi,
+      bonded: Boolean(devices.get(id) && devices.get(id).bonded),
+      connected: Boolean(devices.get(id) && devices.get(id).connected),
+      note: "Nearby advertisement. This app does not control the device."
     });
-    renderDevices();
   });
   setTimeout(() => {
     BleClient.stopLEScan().catch(() => {});
-    setStatus(devices.size ? "Scan finished. Select Connect on a listed device you own." : "Scan finished. No BLE advertisements were received.");
+    setStatus(devices.size ? "Scan finished. Paired devices are listed first." : "Scan finished. No BLE advertisements were received.");
   }, 6000);
 }
 
@@ -91,7 +137,7 @@ async function connectNative(id) {
     device.note = "GATT connected. No device-specific controls are claimed.";
     renderDevices();
   }
-  setStatus("Connected to " + (device ? device.name : id) + ". This confirms a BLE link only.");
+  setStatus("Connected to " + (device ? displayName(device) : id) + ". This confirms a BLE link only.");
 }
 
 async function scanWeb() {
@@ -105,14 +151,14 @@ async function scanWeb() {
     optionalServices: ["battery_service", "device_information"]
   });
   const id = device.id || device.name || "web-device";
-  devices.set(id, {
+  upsertDevice({
     id,
-    name: device.name || "Unnamed device",
+    name: device.name || "",
     connected: false,
+    bonded: false,
     note: "Selected in the browser picker.",
     device
   });
-  renderDevices();
   if (!device.gatt) {
     setStatus("The browser did not provide a GATT connection for this device.");
     return;
@@ -139,10 +185,11 @@ export function bluetoothPanelHtml() {
     <section class="workspace-card" id="gantryBluetoothPanel">
       <h2>Bluetooth devices</h2>
       <p class="gantry-small">${support.message}</p>
-      <p class="gantry-small">Headsets, earbuds, and car audio are paired in system Bluetooth settings. This screen scans BLE devices and can open a GATT connection. It does not pretend to control unknown hardware.</p>
+      <p class="gantry-small">On Android 12 and newer the app asks for Nearby devices permission. Older Android versions ask for location because Bluetooth scans require it. Headsets, earbuds, and car audio are paired in system Bluetooth settings.</p>
       <p id="gantryAudioRoute" class="gantry-small">Checking audio route…</p>
       <button id="gantryBluetoothScan" type="button">Scan for Bluetooth devices</button>
       <button id="gantryBluetoothConnect" type="button">Connect first listed device</button>
+      <label class="gantry-small"><input id="gantryShowUnnamed" type="checkbox"> Show unnamed devices</label>
       <p id="gantryBluetoothStatus" class="gantry-small">No scan started.</p>
       <div id="gantryBluetoothList" class="gantry-small">No Bluetooth devices listed yet.</div>
       <p class="gantry-small">Local-network discovery runs only when you press Scan network. Nothing is uploaded.</p>
@@ -199,7 +246,10 @@ async function probeAddress() {
   const input = document.getElementById("gantryDeviceIp");
   const list = document.getElementById("gantryLanList");
   const host = input && input.value.trim();
-  if (!host || !list) return;
+  if (!host || !list) {
+    if (list) list.textContent = "Type a local device address first.";
+    return;
+  }
   list.textContent = "Checking " + host + "…";
   try {
     const response = await fetch("http://" + host + "/", { method: "GET" });
@@ -216,8 +266,15 @@ export function bindBluetoothPanel() {
   }
   const scan = document.getElementById("gantryBluetoothScan");
   const connect = document.getElementById("gantryBluetoothConnect");
+  const unnamed = document.getElementById("gantryShowUnnamed");
   const lanScan = document.getElementById("gantryLanScan");
   const lanProbe = document.getElementById("gantryLanProbe");
+  if (unnamed) {
+    unnamed.addEventListener("change", () => {
+      showUnnamed = unnamed.checked;
+      renderDevices();
+    });
+  }
   if (lanScan) lanScan.addEventListener("click", () => { void scanLan(); });
   if (lanProbe) lanProbe.addEventListener("click", () => { void probeAddress(); });
   if (!scan || !connect) return;
@@ -233,7 +290,7 @@ export function bindBluetoothPanel() {
     }
   });
   connect.addEventListener("click", async () => {
-    const first = [...devices.values()][0];
+    const first = visibleDevices()[0] || [...devices.values()].sort((a, b) => Number(b.bonded) - Number(a.bonded))[0];
     if (!first) {
       setStatus("Scan first, then connect a device you own.");
       return;
@@ -245,7 +302,7 @@ export function bindBluetoothPanel() {
         await first.device.gatt.connect();
         first.connected = true;
         renderDevices();
-        setStatus("Connected to " + first.name + ".");
+        setStatus("Connected to " + displayName(first) + ".");
       } else {
         setStatus("That browser device cannot open a GATT connection.");
       }
@@ -254,3 +311,5 @@ export function bindBluetoothPanel() {
     }
   });
 }
+
+export { decodeAdvertisement, resolvedName, deviceType };

@@ -89,8 +89,8 @@ async function openSqlite() {
 
 async function openDatabase() {
   if (!process.env.DATABASE_URL) {
-    if (process.env.RENDER || process.env.NODE_ENV === "production") {
-      console.warn("DATABASE_URL is not set. Using ephemeral sql.js storage. Render free tier wipes local files on restart, so accounts and AI World data will not survive a redeploy.");
+    if (process.env.NODE_ENV === "production" || process.env.RENDER) {
+      throw new Error("DATABASE_URL is required in production. Refusing to start with ephemeral sql.js storage because accounts would be lost on restart.");
     }
     return openSqlite();
   }

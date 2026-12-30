@@ -410,7 +410,7 @@ export async function enterWorldVr(host: HTMLElement, comfort: Comfort) {
       return mesh && mesh.position.distanceTo(rig.position) < 6
     })
     try {
-      const result = await api(`/api/world/residents/${near?.id || 'librarian'}/talk`, { message: text, era })
+      const result = await api(`/api/world/residents/${near?.id || 'librarian'}/talk`, { message: text, era, replyLanguage: localStorage.getItem('gv_reply_language') || 'English' })
       log(`${result.resident}: ${result.reply}`)
       if (result.added) log(`Timeline: ${result.added.title} · AI-generated, may contain errors`)
       void refreshFeed()

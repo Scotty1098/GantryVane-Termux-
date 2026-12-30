@@ -1,4 +1,5 @@
 function ensurePersonalDataSchema(db, save) {
+  const { addColumnIfMissing } = require("./schema-migrate");
   db.run(`
     CREATE TABLE IF NOT EXISTS personal_notes (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -55,6 +56,8 @@ function ensurePersonalDataSchema(db, save) {
       ON personal_goal_checkins(goal_id);
   `);
 
+  addColumnIfMissing(db, "personal_notes", "pinned", "INTEGER NOT NULL DEFAULT 0");
+  addColumnIfMissing(db, "personal_notes", "kind", "TEXT NOT NULL DEFAULT 'markdown'");
   save();
 }
 

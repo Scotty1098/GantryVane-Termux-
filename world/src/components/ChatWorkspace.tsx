@@ -189,7 +189,7 @@ export function ChatWorkspace({ compact = false, onOpenPolicy }: Props) {
         ? [{ speaker: 'gantryvane', text: localPrimary }, { speaker: 'reviewer', text: localReview }]
         : [{ speaker: 'gantryvane', text: localPrimary }]
     if (session) {
-      const remote = await api<{ reply: string; turns?: { speaker: 'gantryvane' | 'reviewer'; reply: string }[] }>('/api/ai/chat', { method: 'POST', body: { message: safeText, agentMode, provider: llmProvider || undefined } })
+      const remote = await api<{ reply: string; turns?: { speaker: 'gantryvane' | 'reviewer'; reply: string }[] }>('/api/ai/chat', { method: 'POST', body: { message: safeText, agentMode, provider: llmProvider || undefined, replyLanguage: localStorage.getItem('gv_reply_language') || 'English' } })
       if (remote.ok && remote.data.turns?.length) {
         turns = remote.data.turns.map((turn) => ({ speaker: turn.speaker, text: turn.reply }))
       } else if (remote.ok) {

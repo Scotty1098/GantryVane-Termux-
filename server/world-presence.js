@@ -16,13 +16,18 @@ function attachWorldPresence(server, { queryOne, hashSessionToken }) {
 
   function sessionUser(token) {
     if (!/^[a-f0-9]{64}$/i.test(token || "")) return null;
-    const tokenHash = hashSessionToken(token);
-    const session = queryOne(`
-      SELECT users.id, users.email, users.status
-      FROM sessions
-      JOIN users ON users.id = sessions.user_id
-      WHERE sessions.token_hash = ? AND sessions.expires_at > ?
-    `, [tokenHash, new Date().toISOString()]);
+    const { legacyHashSessionToken } = require("./security");
+    const hashes = [hashSessionToken(token), legacyHashSessionToken(token)];
+    let session = null;
+    for (const tokenHash of hashes) {
+      session = queryOne(`
+        SELECT users.id, users.email, users.status
+        FROM sessions
+        JOIN users ON users.id = sessions.user_id
+        WHERE sessions.token_hash = ? AND sessions.expires_at > ?
+      `, [tokenHash, new Date().toISOString()]);
+      if (session) break;
+    }
     if (!session || session.status !== "active") return null;
     return session;
   }

@@ -51,7 +51,9 @@ function privacyPage() {
       <li><strong>Technical logs:</strong> server logs may include timestamps, error causes, and IP addresses processed by the hosting provider for security and rate limiting.</li>
     </ul>
     <h2>Voice</h2>
-    <p>Press-to-talk and the optional “Hey Gantry” wake phrase work only while the app is open and only after you turn them on. Speech recognition is handled by your browser or Android speech service. GANTRY does not store raw microphone audio. If spoken replies are enabled, text is spoken on your device.</p>
+    <p>Press-to-talk, hands-free talking, the live translator, and the optional “Hey Gantry” wake phrase work only while the app is open and only after you turn them on. Speech recognition is handled by your browser or Android speech service. GANTRY does not store raw microphone audio. If spoken replies are enabled, text is spoken on your device.</p>
+    <h2>WiFi and local network</h2>
+    <p>The WiFi screen can show the current network name, signal, and IP address, and can scan nearby networks after you grant permission. Joining a network uses Android’s own approval dialog. GANTRY does not store WiFi passwords. Local device discovery stays on your device unless you choose to share a result.</p>
     <h2>AI processing</h2>
     <p>When you chat, translate, or use writing, coding, or research modes, the text of that request and relevant saved memories or recent conversation history are sent to OpenAI to generate a reply. OpenAI processes that content under its own terms. Do not submit secrets you do not want processed by the AI provider.</p>
     <h2>How we use data</h2>

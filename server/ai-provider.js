@@ -63,7 +63,7 @@ function createAIClient() {
   if (config.baseURL) options.baseURL = config.baseURL;
   return {
     ...config,
-    client: new OpenAI(options)
+    client: new OpenAI({ ...options, timeout: 30000 })
   };
 }
 
@@ -104,7 +104,7 @@ async function completeChat({ instructions, input }) {
   const response = await active.client.chat.completions.create({
     model: active.model,
     messages
-  });
+  }, { timeout: 30000 });
 
   return messageText(response && response.choices && response.choices[0]
     ? response.choices[0].message

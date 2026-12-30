@@ -19,13 +19,8 @@ function isFounderEmail(email) {
 }
 
 function ensureFounderSchema(db, save) {
-  const userColumns = db.exec("PRAGMA table_info(users)");
-  const columnNames = userColumns.length
-    ? userColumns[0].values.map(row => row[1])
-    : [];
-  if (!columnNames.includes("email_verified")) {
-    db.run("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0");
-  }
+  const { addColumnIfMissing } = require("./schema-migrate");
+  addColumnIfMissing(db, "users", "email_verified", "INTEGER NOT NULL DEFAULT 0");
 
   db.run(`
     CREATE TABLE IF NOT EXISTS email_verifications (
@@ -36,6 +31,8 @@ function ensureFounderSchema(db, save) {
       FOREIGN KEY (user_id) REFERENCES users(id)
     )
   `);
+  addColumnIfMissing(db, "email_verifications", "failed_attempts", "INTEGER NOT NULL DEFAULT 0");
+  addColumnIfMissing(db, "email_verifications", "locked_until", "TEXT");
   save();
 }
 
@@ -53,7 +50,7 @@ function issueEmailVerification(db, save, user) {
     [user.id, hashCode(code), expires]
   );
   save();
-  console.log("Issued founder email verification for user id " + user.id + ". Code: " + code);
+  console.log("Issued founder email verification for user id " + user.id + ".");
   return code;
 }
 
@@ -125,10 +122,25 @@ function verifyEmailCode(db, save, user, code) {
   }
   const row = queryAll(
     db,
-    "SELECT code_hash, expires_at FROM email_verifications WHERE user_id = ?",
+    "SELECT code_hash, expires_at, failed_attempts, locked_until FROM email_verifications WHERE user_id = ?",
     [user.id]
   )[0];
-  if (!row || row.code_hash !== hashCode(code.trim()) || new Date(row.expires_at).getTime() <= Date.now()) {
+  if (row && row.locked_until && new Date(row.locked_until).getTime() > Date.now()) {
+    return { ok: false, error: "Too many verification attempts. Try again later." };
+  }
+  const incoming = Buffer.from(hashCode(code.trim()));
+  const stored = Buffer.from(String(row && row.code_hash || ""));
+  const matches = Boolean(row) && incoming.length === stored.length && crypto.timingSafeEqual(incoming, stored);
+  if (!row || !matches || new Date(row.expires_at).getTime() <= Date.now()) {
+    if (row) {
+      const attempts = Number(row.failed_attempts || 0) + 1;
+      const lockedUntil = attempts >= 5 ? new Date(Date.now() + 15 * 60 * 1000).toISOString() : null;
+      db.run(
+        "UPDATE email_verifications SET failed_attempts = ?, locked_until = ? WHERE user_id = ?",
+        [attempts, lockedUntil, user.id]
+      );
+      save();
+    }
     return { ok: false, error: "The verification code is invalid or expired." };
   }
   db.run("UPDATE users SET email_verified = 1 WHERE id = ?", [user.id]);
