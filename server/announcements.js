@@ -1,3 +1,9 @@
+const fs = require("fs");
+const path = require("path");
+const { founderAnnouncementProblem } = require("./announcement-safety");
+
+const SEED_FILE = path.join(__dirname, "seed", "founder-announcements.json");
+
 function registerAnnouncementRoutes(app, { db, save, queryOne, authenticate }) {
   db.run(`
     CREATE TABLE IF NOT EXISTS founder_announcements (
@@ -69,6 +75,11 @@ function registerAnnouncementRoutes(app, { db, save, queryOne, authenticate }) {
       });
     }
 
+    const problem = founderAnnouncementProblem(title, body);
+    if (problem) {
+      return res.status(400).json({ success: false, error: problem });
+    }
+
     const now = new Date().toISOString();
     db.run(`
       INSERT INTO founder_announcements
@@ -93,6 +104,11 @@ function registerAnnouncementRoutes(app, { db, save, queryOne, authenticate }) {
 
     if (!Number.isSafeInteger(id) || id < 1 || !title || title.length > 160 || !body || body.length > 12000) {
       return res.status(400).json({ success: false, error: "Invalid announcement details." });
+    }
+
+    const problem = founderAnnouncementProblem(title, body);
+    if (problem) {
+      return res.status(400).json({ success: false, error: problem });
     }
 
     const existing = queryOne(
@@ -137,4 +153,40 @@ function registerAnnouncementRoutes(app, { db, save, queryOne, authenticate }) {
   });
 }
 
-module.exports = { registerAnnouncementRoutes };
+function seedFounderAnnouncements(db, save, queryOne) {
+  if (!fs.existsSync(SEED_FILE)) return 0;
+
+  const items = JSON.parse(fs.readFileSync(SEED_FILE, "utf8"));
+  if (!Array.isArray(items)) return 0;
+
+  const founder = queryOne(
+    "SELECT id FROM users WHERE role = 'founder' AND status = 'active' ORDER BY id ASC"
+  );
+  const createdBy = founder && founder.id ? founder.id : 0;
+  let inserted = 0;
+
+  for (const item of items) {
+    const title = typeof item.title === "string" ? item.title.trim() : "";
+    const body = typeof item.body === "string" ? item.body : "";
+    const publishedAt = typeof item.published_at === "string" ? item.published_at : new Date().toISOString();
+    if (!title || !body.trim()) continue;
+
+    const existing = queryOne(
+      "SELECT id FROM founder_announcements WHERE title = ?",
+      [title]
+    );
+    if (existing) continue;
+
+    db.run(`
+      INSERT INTO founder_announcements
+        (title, body, status, created_by, published_at)
+      VALUES (?, ?, 'published', ?, ?)
+    `, [title, body, createdBy, publishedAt]);
+    inserted += 1;
+  }
+
+  if (inserted) save();
+  return inserted;
+}
+
+module.exports = { registerAnnouncementRoutes, seedFounderAnnouncements };

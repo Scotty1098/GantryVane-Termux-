@@ -238,7 +238,6 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
   app.post("/api/lessons/install-pack", authenticate, (req, res) => res.json({ installed: true }));
   app.get("/api/messages", authenticate, (req, res) => res.json({ messages: [] }));
   app.post("/api/messages", authenticate, (req, res) => res.status(201).json({ id: newId("msg") }));
-  app.get("/api/announcements", (req, res) => res.json({ announcements: [] }));
   app.get("/api/search", authenticate, (req, res) => res.json({ results: [] }));
   app.get("/api/orgs", authenticate, (req, res) => res.json({ orgs: [], orgCount: 0, memberCount: 0 }));
   app.get("/api/ai/usage", authenticate, (req, res) => res.json({ rows: [], dailyLimit: null }));

@@ -39,6 +39,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Patch Capacitor plugins for AGP 9
+        run: node scripts/patch-zeroconf.mjs
+
       - name: Build frontend
         run: npm run build
 

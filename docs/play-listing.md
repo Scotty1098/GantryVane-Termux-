@@ -1,7 +1,7 @@
 # GANTRY Personal AI store listing
 
 ## Short description
-Free personal AI, timers, and a shared 3D AI World for learning and building practical technology.
+AI assistant and shared 3D AI World for learning, building, math and code.
 
 ## Full description
 GANTRY Personal AI is a free app. There are no subscriptions and no in-app purchases.

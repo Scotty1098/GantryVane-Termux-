@@ -49,6 +49,7 @@ Copy `.env.example` to `.env` if you want local values. Never commit `.env` or A
 | `DATABASE_URL` | Required on Render free tier | Hosted Postgres URL, for example from Neon or Supabase. When set, accounts, memories, timeline, and projects survive restarts. When unset, the server falls back to sql.js. |
 | `REVIEWER_EMAIL` | Optional | If set with `REVIEWER_PASSWORD`, the server creates this sign-in account on boot if it is missing. |
 | `REVIEWER_PASSWORD` | Optional | Reviewer password, 12 to 128 characters. Never commit the real value. |
+| `FOUNDER_EMAILS` | Optional | Comma-separated founder emails. Matching active accounts are promoted to role `founder` on boot, register, and login. Other roles are never demoted. |
 | `PORT` | Optional | HTTP port. Defaults to `3000`. Render sets this automatically. |
 | `HOST` | Optional | Bind address. Defaults to `0.0.0.0`. |
 | `NODE_ENV` | Optional | Set to `production` on Render. |
@@ -68,7 +69,7 @@ Set `OPENAI_API_KEY` on Render. Add OpenAI credits if chat says the AI account n
 
 Set `DATABASE_URL` to a hosted Postgres database. Render free tier wipes local files on every restart, redeploy, and spin-down, so sql.js alone will lose accounts. Check `/api/health`: `storage` is `postgres` or `ephemeral-sqlite`.
 
-Set `REVIEWER_EMAIL` and `REVIEWER_PASSWORD` so a Play reviewer account is recreated after a reset. Set `GANTRY_CONTACTS_ENCRYPTION_KEY` if phone-contact import should stay enabled.
+Set `REVIEWER_EMAIL` and `REVIEWER_PASSWORD` so a Play reviewer account is recreated after a reset. Set `FOUNDER_EMAILS` to the founder sign-in emails so Founder Public Announcements and other founder-only tools unlock. Set `GANTRY_CONTACTS_ENCRYPTION_KEY` if phone-contact import should stay enabled.
 
 ## Public pages
 

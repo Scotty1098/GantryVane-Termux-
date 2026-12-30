@@ -25,6 +25,12 @@ export function founderTextProblem(value: unknown, label: string, max: number): 
   return ''
 }
 
+export function founderAnnouncementProblem(value: unknown, label: string, max: number): string {
+  if (typeof value !== 'string' || !value.trim() || value.trim().length > max) return `${label} is not valid.`
+  if (findPii(value).length || ADDRESS.test(value)) return `${label} cannot include personal data or a street address.`
+  return ''
+}
+
 export function founderResident(name = DEFAULT_FOUNDER_NAME, bio = DEFAULT_FOUNDER_BIO): Resident {
   return {
     id: FOUNDER_ID,

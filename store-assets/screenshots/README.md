@@ -1,5 +1,9 @@
 # Play listing screenshots
 
+Listing copy lives in `store-assets/listing.md`. The short description is:
+
+AI assistant and shared 3D AI World for learning, building, math and code.
+
 These 1080×1920 phone screenshots are from GANTRY Personal AI v1.2.
 
 1. `01-personal-ai-chat.png` — Personal AI chat and Report this reply

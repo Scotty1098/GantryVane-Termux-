@@ -31,7 +31,7 @@ const { registerPhoneContactsRoutes } = require("./phone-contacts");
 const { registerPersonalAIRoutes } = require("./personal-ai");
 const { registerPersonalDataRoutes } = require("./personal-data");
 const { registerPaymentRoutes } = require("./payments");
-const { registerAnnouncementRoutes } = require("./announcements");
+const { registerAnnouncementRoutes, seedFounderAnnouncements } = require("./announcements");
 const { registerMessagingRoutes } = require("./messaging");
 const { registerPersonalInvitationRoutes } = require("./personal-invitations");
 const { registerAgencyAccessRoutes } = require("./agency-access");
@@ -39,6 +39,7 @@ const { registerAgencyInvitationRoutes } = require("./agency-invitations");
 const { registerAccountRoutes } = require("./account");
 const { registerLegalPages } = require("./legal-pages");
 const { optionalEnvStatus, logOptionalEnv } = require("./env");
+const { promoteFoundersOnBoot, promoteUserIfFounder } = require("./founder");
 const { ensureWorldSchema } = require("./world-schema");
 const { ensureWorldKnowledgeSchema } = require("./world-knowledge-schema");
 const { registerWorldApi } = require("./world-api");
@@ -281,6 +282,18 @@ async function startServer(options = {}) {
     } catch (error) {
       console.warn("Reviewer account could not be prepared:", error.message);
     }
+  }
+
+  try {
+    promoteFoundersOnBoot(db, save);
+  } catch (error) {
+    console.warn("Founder account promotion could not be completed:", error.message);
+  }
+
+  try {
+    seedFounderAnnouncements(db, save, queryOne);
+  } catch (error) {
+    console.warn("Founder announcement seed could not be completed:", error.message);
   }
 
   registerLegalPages(app);
@@ -642,10 +655,10 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
         VALUES (?, ?, 'citizen', 'citizen', 'active')
       `, [email, passwordHash]);
 
-      const user = queryOne(
+      const user = promoteUserIfFounder(db, save, queryOne(
         "SELECT id, email, role, workspace, status FROM users WHERE email = ?",
         [email]
-      );
+      ));
 
       const issuedCard = createAccessCard(db, save, user.id);
       const session = createLoginSession(user.id);
@@ -705,15 +718,16 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
         });
       }
 
-      const session = createLoginSession(user.id);
+      const promoted = promoteUserIfFounder(db, save, user);
+      const session = createLoginSession(promoted.id);
 
       res.json({
         success: true,
         user: {
-          id: user.id,
-          email: user.email,
-          role: user.role,
-          workspace: user.workspace
+          id: promoted.id,
+          email: promoted.email,
+          role: promoted.role,
+          workspace: promoted.workspace
         },
         token: session.token,
         expires: session.expires

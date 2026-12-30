@@ -15,6 +15,7 @@ async function withServer(run, env = {}) {
     OPENAI_API_KEY: "",
     OPENAI_MODEL: "",
     GANTRY_CONTACTS_ENCRYPTION_KEY: "",
+    FOUNDER_EMAILS: "",
     ...env
   };
 
