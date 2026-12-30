@@ -1,6 +1,7 @@
 import { createTimerController, prepareTimerAlerts } from "./timer.js";
 import { bindBluetoothPanel, bluetoothPanelHtml } from "./bluetooth.js";
 import { bindMakerPanels, makerPanelsHtml } from "./maker-tools.js";
+import { isAuthFailure, redirectToSignIn } from "./session-redirect.js";
 
 const TOKEN_KEY = "gv_session_token";
 
@@ -17,10 +18,20 @@ async function api(path, options = {}) {
     headers["Content-Type"] = "application/json";
   }
 
-  const response = await fetch(path, { ...options, headers });
+  let response;
+  try {
+    response = await fetch(path, { ...options, headers });
+  } catch {
+    throw new Error("Could not reach GANTRY. Check the connection and try again.");
+  }
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(result.error || "Personal AI request failed.");
+    const message = result.error || "Personal AI request failed.";
+    if (isAuthFailure(response.status, message)) {
+      redirectToSignIn();
+      throw new Error("Please sign in again");
+    }
+    throw new Error(message);
   }
   return result;
 }
@@ -230,9 +241,10 @@ export async function renderPersonalAI(app, profile = {}) {
           <form id="gantryChatForm" class="gantry-input-area">
             <input id="gantryMessageInput" type="text"
               placeholder="Tell ${aiName} what you need..."
-              autocomplete="off" required>
-            <button type="submit">Send</button>
+              autocomplete="off">
+            <button id="gantrySendButton" type="submit">Send</button>
           </form>
+          <p id="gantryChatError" class="gantry-chat-error" role="alert" hidden></p>
           <p id="gantryVoiceStatus" class="gantry-small">
             Voice input starts only when you press Speak. Hey Gantry listens only while this app is open and you have turned it on.
           </p>
@@ -419,18 +431,31 @@ export async function renderPersonalAI(app, profile = {}) {
     for (const saved of result.messages) addMessage(saved.role, saved.content);
   }
 
+  function showChatError(message) {
+    const errorBox = document.querySelector("#gantryChatError");
+    status.textContent = message;
+    if (errorBox) {
+      errorBox.hidden = !message;
+      errorBox.textContent = message || "";
+    }
+  }
+
   async function sendMessage(value) {
     if (sending) return;
+    sending = true;
     if (!value) {
-      status.textContent = "Type a message, then press Send.";
+      sending = false;
+      showChatError("Type a message, then press Send.");
       return;
     }
+    showChatError("");
     if (!conversationId) {
       try {
         await createConversation();
       } catch (error) {
-        status.textContent = error.message || "Could not start a conversation.";
-        addMessage("assistant", status.textContent);
+        sending = false;
+        showChatError(error.message || "Could not start a conversation.");
+        addMessage("assistant", error.message || "Could not start a conversation.");
         return;
       }
     }
@@ -477,8 +502,9 @@ export async function renderPersonalAI(app, profile = {}) {
         : "Connected. Your conversation is saved.";
       if (result.memorySaved) await refreshMemories();
     } catch (error) {
-      addMessage("assistant", error.message);
-      status.textContent = error.message;
+      const message = error.message || "The assistant could not answer. Try again.";
+      showChatError(message);
+      addMessage("assistant", message);
     } finally {
       sending = false;
       sendButton.disabled = false;
@@ -621,14 +647,15 @@ export async function renderPersonalAI(app, profile = {}) {
     }
   }
 
-  form.addEventListener("submit", event => {
-    event.preventDefault();
+  function submitChat(event) {
+    if (event) event.preventDefault();
     sendMessage(input.value.trim());
-  });
+  }
+  form.addEventListener("submit", submitChat);
+  document.querySelector("#gantrySendButton").addEventListener("click", submitChat);
   input.addEventListener("keydown", event => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      sendMessage(input.value.trim());
+    if (event.key === "Enter" || event.keyCode === 13) {
+      submitChat(event);
     }
   });
 
@@ -886,7 +913,7 @@ export async function renderPersonalAI(app, profile = {}) {
     await Promise.all([refreshMemories(), refreshNotes(), refreshFiles(), refreshGoals()]);
   } catch (error) {
     connectionStatus.textContent = "Personal AI connection issue";
+    showChatError(error.message);
     addMessage("assistant", error.message);
-    status.textContent = error.message;
   }
 }

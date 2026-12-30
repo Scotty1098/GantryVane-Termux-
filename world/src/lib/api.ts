@@ -86,6 +86,12 @@ export async function api<T>(path: string, options: { method?: string; body?: un
       user?: { id?: number | string; email?: string; role?: string } | AccountUser | null
       success?: boolean
     }
+    if (response.status === 401) {
+      localStorage.removeItem(TOKEN_KEY)
+      sessionStorage.setItem('gv_signin_notice', 'Please sign in again')
+      window.location.href = '/#login-gantry'
+      return { ok: false, status: 401, error: 'Please sign in again' }
+    }
     if (!response.ok) return { ok: false, status: response.status, error: data.error || 'Request failed.' }
 
     if ((isAuthLogin || isAuthSignup) && data.token) {
