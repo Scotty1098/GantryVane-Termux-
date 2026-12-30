@@ -1,4 +1,3 @@
-
 name: GANTRY Personal AI Android Build
 
 on:
@@ -37,28 +36,16 @@ jobs:
             "platforms;android-36" \
             "build-tools;36.0.0"
 
-      - name: Install project dependencies
+      - name: Install dependencies
         run: npm ci
 
-      - name: Build production frontend
+      - name: Build frontend
         run: npm run build
 
-      - name:      - name: Decode and verify Android signing keystore
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-        run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-key.jks
-          chmod 600 android/app/upload-key.jks
-          keytool -list -storetype JKS \
-            -keystore android/app/upload-key.jks \
-            -alias "$ANDROID_KEY_ALIAS" \
-            -storepass "$ANDROID_KEYSTORE_PASSWORD" > /dev/null
-          echo "Keystore verification successful."
+      - name: Synchronize Capacitor
         run: npx cap sync android
 
-      - name:      - name: Decode and verify Android signing keystore
+      - name: Decode and verify signing keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -69,16 +56,9 @@ jobs:
           keytool -list -storetype JKS \
             -keystore android/app/upload-key.jks \
             -alias "$ANDROID_KEY_ALIAS" \
-            -storepass "$ANDROID_KEYSTORE_PASSWORD" > /dev/null
-          echo "Keystore verification successful."
+            -storepass "$ANDROID_KEYSTORE_PASSWORD"
 
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-key.jks
-          chmod 600 android/app/upload-key.jks
-
-      - name: Build signed Android App Bundle and APK
+      - name: Build signed Android release
         working-directory: android
         env:
           ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/app/upload-key.jks
@@ -94,13 +74,9 @@ jobs:
         with:
           name: GANTRY-Personal-AI-Android-AAB
           path: android/app/build/outputs/bundle/release/app-release.aab
-          if-no-files-found: error
-          retention-days: 14
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: GANTRY-Personal-AI-Android-APK
           path: android/app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
-          retention-days: 14
