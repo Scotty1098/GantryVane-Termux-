@@ -54,7 +54,7 @@ Copy `.env.example` to `.env` if you want local values. Never commit `.env` or A
 | `DATABASE_URL` | Required on Render free tier | Hosted Postgres URL, for example from Neon or Supabase. When set, accounts, memories, timeline, and projects survive restarts. When unset, the server falls back to sql.js. |
 | `REVIEWER_EMAIL` | Optional | If set with `REVIEWER_PASSWORD`, the server creates this sign-in account on boot if it is missing. |
 | `REVIEWER_PASSWORD` | Optional | Reviewer password, 12 to 128 characters. Never commit the real value. |
-| `FOUNDER_EMAILS` | Optional | Comma-separated founder emails. Matching active accounts are promoted to role `founder` on boot, register, and login. Other roles are never demoted. |
+| `FOUNDER_EMAILS` | Optional | Comma-separated founder emails. Matching accounts become founder only after email verification or approval from an existing founder. Other roles are never demoted. |
 | `PORT` | Optional | HTTP port. Defaults to `3000`. Render sets this automatically. |
 | `HOST` | Optional | Bind address. Defaults to `0.0.0.0`. |
 | `NODE_ENV` | Optional | Set to `production` on Render. |
@@ -66,7 +66,7 @@ Copy `.env.example` to `.env` if you want local values. Never commit `.env` or A
 
 Keep deploying from `main`.
 
-- Build command: `npm install && npm run build`
+- Build command: `npm ci --include=dev && npm run build`
 - Start command: `npm start`
 - Health check: `/api/health`
 

@@ -15,6 +15,24 @@ async function register(baseUrl, email, password = "correct-horse-battery") {
   });
 }
 
+async function verifyFounder(baseUrl, registered, password = "correct-horse-battery") {
+  assert.equal(registered.body.user.role, "citizen");
+  assert.equal(registered.body.user.founderVerificationRequired, true);
+  assert.equal(typeof registered.body.user.verificationCode, "string");
+  const verified = await json(baseUrl, "/api/auth/verify-email", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email: registered.body.user.email,
+      password,
+      code: registered.body.user.verificationCode
+    })
+  });
+  assert.equal(verified.response.status, 200);
+  assert.equal(verified.body.user.role, "founder");
+  return verified;
+}
+
 describe("founder email promotion", () => {
   it("promotes matching active accounts on register and login without demoting others", async () => {
     const logs = [];
@@ -28,7 +46,7 @@ describe("founder email promotion", () => {
       await withServer(async ({ baseUrl }) => {
         const founder = await register(baseUrl, "Founder.Owner@Example.COM");
         assert.equal(founder.response.status, 201);
-        assert.equal(founder.body.user.role, "founder");
+        await verifyFounder(baseUrl, founder);
 
         const announcements = await json(baseUrl, "/api/founder/announcements", {
           headers: { Authorization: "Bearer " + founder.body.token }
@@ -107,7 +125,20 @@ describe("founder email promotion", () => {
           })
         });
         assert.equal(founderLogin.response.status, 200);
-        assert.equal(founderLogin.body.user.role, "founder");
+        assert.equal(founderLogin.body.user.role, "citizen");
+        assert.equal(founderLogin.body.user.founderVerificationRequired, true);
+        const verified = await json(secondUrl, "/api/auth/verify-email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: "later-founder@example.com",
+            password: "correct-horse-battery",
+            code: founderLogin.body.user.verificationCode
+          })
+        });
+        assert.equal(verified.body.user.role, "founder");
+        founderLogin.body.token = founderLogin.body.token;
+        founderLogin.body.user.role = "founder";
 
         const allowed = await json(secondUrl, "/api/founder/announcements", {
           headers: { Authorization: "Bearer " + founderLogin.body.token }
@@ -172,7 +203,7 @@ describe("founder public announcements", () => {
   it("lets a founder publish an open letter with real names and still blocks private data", async () => {
     await withServer(async ({ baseUrl }) => {
       const founder = await register(baseUrl, "letter-founder@example.com");
-      assert.equal(founder.body.user.role, "founder");
+      await verifyFounder(baseUrl, founder);
 
       const published = await json(baseUrl, "/api/founder/announcements", {
         method: "POST",

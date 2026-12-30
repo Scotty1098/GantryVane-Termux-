@@ -159,6 +159,21 @@ function registerPersonalInvitationRoutes(app, options) {
       });
     }
 
+    if (invitation.contact_type === "phone") {
+      const phone = typeof req.body.phone === "string" ? req.body.phone.trim() : "";
+      if (phone !== invitation.contact_value.trim()) {
+        return res.status(400).json({
+          success: false,
+          error: "The phone number does not match the invitation recipient."
+        });
+      }
+    } else if (invitation.contact_type !== "email") {
+      return res.status(400).json({
+        success: false,
+        error: "This invitation cannot be used to create an account."
+      });
+    }
+
     const existing = queryOne(
       "SELECT id FROM users WHERE email = ?",
       [email]

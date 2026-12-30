@@ -53,6 +53,7 @@ jobs:
         run: npx cap sync android
 
       - name: Decode and verify signing keystore
+        if: github.event_name != 'pull_request'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -66,6 +67,7 @@ jobs:
             -storepass "$ANDROID_KEYSTORE_PASSWORD"
 
       - name: Build signed Android release
+        if: github.event_name != 'pull_request'
         working-directory: android
         env:
           ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/app/upload-key.jks
@@ -76,14 +78,30 @@ jobs:
           chmod +x gradlew
           ./gradlew bundleRelease assembleRelease
 
+      - name: Build unsigned debug Android APK
+        if: github.event_name == 'pull_request'
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
       - name: Upload Android App Bundle
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: GANTRY-Personal-AI-Android-AAB
           path: android/app/build/outputs/bundle/release/app-release.aab
 
       - name: Upload Android APK
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: GANTRY-Personal-AI-Android-APK
           path: android/app/build/outputs/apk/release/*.apk
+
+      - name: Upload debug Android APK
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: GANTRY-Personal-AI-Android-debug-APK
+          path: android/app/build/outputs/apk/debug/*.apk

@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const { queryAll } = require("./query");
 
 function founderEmails() {
@@ -17,13 +18,71 @@ function isFounderEmail(email) {
   return founderEmails().has(email.trim().toLowerCase());
 }
 
+function ensureFounderSchema(db, save) {
+  const userColumns = db.exec("PRAGMA table_info(users)");
+  const columnNames = userColumns.length
+    ? userColumns[0].values.map(row => row[1])
+    : [];
+  if (!columnNames.includes("email_verified")) {
+    db.run("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0");
+  }
+
+  db.run(`
+    CREATE TABLE IF NOT EXISTS email_verifications (
+      user_id INTEGER PRIMARY KEY,
+      code_hash TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    )
+  `);
+  save();
+}
+
+function hashCode(code) {
+  return crypto.createHash("sha256").update(String(code)).digest("hex");
+}
+
+function issueEmailVerification(db, save, user) {
+  if (!user || !isFounderEmail(user.email) || user.email_verified) return null;
+  const code = String(crypto.randomInt(100000, 1000000));
+  const expires = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+  db.run("DELETE FROM email_verifications WHERE user_id = ?", [user.id]);
+  db.run(
+    "INSERT INTO email_verifications (user_id, code_hash, expires_at) VALUES (?, ?, ?)",
+    [user.id, hashCode(code), expires]
+  );
+  save();
+  console.log("Issued founder email verification for user id " + user.id + ". Code: " + code);
+  return code;
+}
+
+function publicUser(user, verificationCode) {
+  const payload = {
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    workspace: user.workspace,
+    status: user.status,
+    emailVerified: Boolean(user.email_verified)
+  };
+  if (isFounderEmail(user.email) && !user.email_verified) {
+    payload.founderVerificationRequired = true;
+    if (process.env.NODE_ENV === "test" && verificationCode) {
+      payload.verificationCode = verificationCode;
+    }
+  }
+  return payload;
+}
+
 function promoteUserIfFounder(db, save, user) {
   if (!user || user.status !== "active") return user;
   if (user.role === "founder") return user;
   if (!isFounderEmail(user.email)) return user;
+  if (!user.email_verified) return user;
 
   db.run(
-    "UPDATE users SET role = 'founder' WHERE id = ? AND status = 'active' AND role <> 'founder'",
+    "UPDATE users SET role = 'founder' WHERE id = ? AND status = 'active' AND role <> 'founder' AND email_verified = 1",
     [user.id]
   );
   save();
@@ -37,15 +96,19 @@ function promoteFoundersOnBoot(db, save) {
 
   const users = queryAll(
     db,
-    "SELECT id, email, role, status FROM users WHERE status = 'active'"
+    "SELECT id, email, role, status, email_verified FROM users WHERE status = 'active'"
   );
 
   let promoted = 0;
   for (const user of users) {
-    if (user.role === "founder") continue;
     if (!isFounderEmail(user.email)) continue;
+    if (!user.email_verified) {
+      issueEmailVerification(db, save, user);
+      continue;
+    }
+    if (user.role === "founder") continue;
     db.run(
-      "UPDATE users SET role = 'founder' WHERE id = ? AND status = 'active' AND role <> 'founder'",
+      "UPDATE users SET role = 'founder' WHERE id = ? AND status = 'active' AND role <> 'founder' AND email_verified = 1",
       [user.id]
     );
     console.log("Promoted user id " + user.id + " to founder.");
@@ -56,9 +119,52 @@ function promoteFoundersOnBoot(db, save) {
   return promoted;
 }
 
+function verifyEmailCode(db, save, user, code) {
+  if (!user || typeof code !== "string" || !/^\d{6}$/.test(code.trim())) {
+    return { ok: false, error: "A valid 6-digit verification code is required." };
+  }
+  const row = queryAll(
+    db,
+    "SELECT code_hash, expires_at FROM email_verifications WHERE user_id = ?",
+    [user.id]
+  )[0];
+  if (!row || row.code_hash !== hashCode(code.trim()) || new Date(row.expires_at).getTime() <= Date.now()) {
+    return { ok: false, error: "The verification code is invalid or expired." };
+  }
+  db.run("UPDATE users SET email_verified = 1 WHERE id = ?", [user.id]);
+  db.run("DELETE FROM email_verifications WHERE user_id = ?", [user.id]);
+  save();
+  const verified = { ...user, email_verified: 1 };
+  return { ok: true, user: promoteUserIfFounder(db, save, verified) };
+}
+
+function approveFounderEmail(db, save, email) {
+  const normalized = String(email || "").trim().toLowerCase();
+  if (!isFounderEmail(normalized)) {
+    return { ok: false, error: "That email is not listed in FOUNDER_EMAILS." };
+  }
+  const user = queryAll(
+    db,
+    "SELECT id, email, role, workspace, status, email_verified FROM users WHERE email = ?",
+    [normalized]
+  )[0];
+  if (!user || user.status !== "active") {
+    return { ok: false, error: "No active account exists for that founder email." };
+  }
+  db.run("UPDATE users SET email_verified = 1 WHERE id = ?", [user.id]);
+  db.run("DELETE FROM email_verifications WHERE user_id = ?", [user.id]);
+  save();
+  return { ok: true, user: promoteUserIfFounder(db, save, { ...user, email_verified: 1 }) };
+}
+
 module.exports = {
   founderEmails,
   isFounderEmail,
+  ensureFounderSchema,
+  issueEmailVerification,
+  publicUser,
   promoteUserIfFounder,
-  promoteFoundersOnBoot
+  promoteFoundersOnBoot,
+  verifyEmailCode,
+  approveFounderEmail
 };

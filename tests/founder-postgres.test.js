@@ -50,6 +50,20 @@ describe("founder postgres promotion and announcement seed", { skip: !databaseUr
       } else {
         assert.equal(registered.response.status, 201);
       }
+      if (registered.body.user.role !== "founder") {
+        assert.equal(registered.body.user.founderVerificationRequired, true);
+        const verified = await json(baseUrl, "/api/auth/verify-email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: "pg-founder@example.com",
+            password: "correct-horse-battery",
+            code: registered.body.user.verificationCode
+          })
+        });
+        assert.equal(verified.body.user.role, "founder");
+        registered.body.user.role = "founder";
+      }
       assert.equal(registered.body.user.role, "founder");
 
       const publicList = await json(baseUrl, "/api/announcements");

@@ -129,7 +129,7 @@ function registerAccountRoutes(app, {
         ? req.body.email.trim().toLowerCase()
         : "";
       const user = queryOne(
-        "SELECT id, email, password_hash, status FROM users WHERE email = ?",
+        "SELECT id, email, password_hash, status, role FROM users WHERE email = ?",
         [email]
       );
 
@@ -137,6 +137,13 @@ function registerAccountRoutes(app, {
         return res.status(401).json({
           success: false,
           error: "Invalid email or password"
+        });
+      }
+
+      if (user.role === "founder") {
+        return res.status(403).json({
+          success: false,
+          error: "Founder accounts cannot be deleted from the public deletion page."
         });
       }
 
