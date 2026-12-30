@@ -3,10 +3,10 @@
   "appName": "GANTRY Personal AI",
   "webDir": "app/src/dist",
   "server": {
-    "url": "https://gantryvane-termux.onrender.com",
+    "url": "https://gantry-api-production.up.railway.app",
     "cleartext": false,
     "allowNavigation": [
-      "gantryvane-termux.onrender.com"
+      "gantry-api-production.up.railway.app"
     ]
   },
   "android": {

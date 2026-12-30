@@ -1,6 +1,9 @@
 
 import { renderPersonalAI } from "./personal-ai-ui.js";
 import { redirectToSignIn, takeSignInNotice } from "./session-redirect.js";
+import { Contacts } from "@capacitor/contacts";
+import { LocalNotifications } from "@capacitor/local-notifications";
+import { Capacitor } from "@capacitor/core";
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
@@ -2693,34 +2696,68 @@ async function refreshPhoneDevices() {
       device.contacts_permission;
     document.getElementById("gantrySmsPermission").textContent =
       device.sms_permission;
-    document.getElementById("gantryNotificationPermission").textContent =
-      (
-      !("Notification" in window) ? "unsupported" :
-      Notification.permission === "default" ? "not requested" :
-      Notification.permission
-    );
+    const notificationDisplay =
+      document.getElementById("gantryNotificationPermission");
 
+    if (notificationDisplay) {
+      try {
+        let permission;
+
+        if (Capacitor.getPlatform() === "android") {
+          permission =
+            (await LocalNotifications.checkPermissions()).display;
+        } else {
+          permission = !("Notification" in window)
+            ? "unsupported"
+            : Notification.permission === "default"
+              ? "not requested"
+              : Notification.permission;
+        }
+
+        notificationDisplay.textContent = permission;
+      } catch {
+        notificationDisplay.textContent = "unavailable";
+      }
+    }
   } catch (error) {
     status.textContent = error.message;
   }
 }
 
 async function requestPhoneNotifications() {
-  const display = document.getElementById("gantryNotificationPermission");
+  const display =
+    document.getElementById("gantryNotificationPermission");
   const status = document.getElementById("gantryPhoneStatus");
 
-  if (!("Notification" in window)) {
-    if (display) display.textContent = "unsupported";
-    return;
-  }
-
   try {
-    const permission = await Notification.requestPermission();
+    let permission;
+
+    if (Capacitor.getPlatform() === "android") {
+      const current = await LocalNotifications.checkPermissions();
+
+      const result = current.display === "granted"
+        ? current
+        : await LocalNotifications.requestPermissions();
+
+      permission = result.display;
+    } else if ("Notification" in window) {
+      permission = await Notification.requestPermission();
+    } else {
+      permission = "unsupported";
+    }
 
     if (display) display.textContent = permission;
 
-    if (permission !== "granted" && permission !== "denied") {
-      if (status) status.textContent = "Notification permission was not decided.";
+    if (permission === "prompt" ||
+        permission === "prompt-with-rationale") {
+      if (status) {
+        status.textContent = "Notification permission was not decided.";
+      }
+      return;
+    }
+
+    if (permission === "unsupported") {
+      if (status) status.textContent = "Notifications are unsupported.";
       return;
     }
 
@@ -2728,19 +2765,33 @@ async function requestPhoneNotifications() {
     const device = result.devices.find(d => d.status === "active");
 
     if (!device) {
-      if (status) status.textContent = "Connect this phone before saving permissions.";
+      if (status) {
+        status.textContent = "Connect this phone before saving permissions.";
+      }
       return;
     }
 
-    await phoneApi("/api/phone/devices/" + encodeURIComponent(device.id) + "/permissions", {
-      method: "PATCH",
-      body: JSON.stringify({ notifications: permission })
-    });
+    const savedPermission =
+      permission === "granted" ? "granted" : "denied";
 
-    if (status) status.textContent = "Notification permission updated.";
+    await phoneApi(
+      "/api/phone/devices/" + encodeURIComponent(device.id) + "/permissions",
+      {
+        method: "PATCH",
+        body: JSON.stringify({ notifications: savedPermission })
+      }
+    );
+
+    if (status) {
+      status.textContent = "Notification permission updated.";
+    }
+
     await refreshPhoneDevices();
   } catch (error) {
-    if (status) status.textContent = "Notification permission update failed: " + error.message;
+    if (status) {
+      status.textContent =
+        "Notification permission update failed: " + error.message;
+    }
   }
 }
 
@@ -2824,31 +2875,8 @@ async function importPhoneContacts() {
     return;
   }
 
-  if (!window.isSecureContext) {
-    message.textContent = "Contact selection requires a secure connection.";
-    return;
-  }
-
-  if (!navigator.contacts ||
-      typeof navigator.contacts.select !== "function") {
-    message.textContent = "This Chrome version does not support contact selection. Native Android integration is needed.";
-    return;
-  }
-
   try {
-    message.textContent = "Choose the contacts you want to share...";
-
-    const selected = await navigator.contacts.select(
-      ["name", "email", "tel"],
-      { multiple: true }
-    );
-
-    if (!selected || !selected.length) {
-      message.textContent = "No contacts selected.";
-      return;
-    }
-
-    message.textContent = "Securely saving selected contacts...";
+    message.textContent = "Checking GANTRY phone connection...";
 
     const existing = await phoneApi("/api/phone/devices");
     const device = existing.devices.find(d => d.status === "active");
@@ -2857,6 +2885,37 @@ async function importPhoneContacts() {
       message.textContent = "Connect this phone before importing.";
       return;
     }
+
+    message.textContent = "Choose a contact from your phone...";
+
+    const picked = await Contacts.pickContact();
+
+    const displayName =
+      picked.displayName ||
+      picked.name?.formatted ||
+      [
+        picked.name?.givenName,
+        picked.name?.familyName
+      ].filter(Boolean).join(" ");
+
+    const selected = [{
+      name: displayName ? [displayName] : [],
+      email: (picked.emails || [])
+        .map(item => item.value)
+        .filter(Boolean),
+      tel: (picked.phoneNumbers || [])
+        .map(item => item.value)
+        .filter(Boolean)
+    }];
+
+    if (!selected[0].name.length &&
+        !selected[0].email.length &&
+        !selected[0].tel.length) {
+      message.textContent = "The selected contact has no usable details.";
+      return;
+    }
+
+    message.textContent = "Securely saving selected contact...";
 
     const result = await phoneApi("/api/phone/contacts", {
       method: "POST",
@@ -2867,13 +2926,12 @@ async function importPhoneContacts() {
     });
 
     message.textContent =
-      result.imported + " selected contacts securely imported.";
+      result.imported + " contact securely imported.";
 
     await refreshPhoneDevices();
   } catch (error) {
-    message.textContent = error.name === "AbortError"
-      ? "Contact selection cancelled."
-      : "Contact import failed: " + error.message;
+    message.textContent =
+      "Contact import failed: " + (error.message || "Unknown error");
   }
 }
 
