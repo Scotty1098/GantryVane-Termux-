@@ -1,5 +1,7 @@
 const catalog = require("../shared/knowledge-catalog.json");
 const { queryAll } = require("./query");
+const { readEntitlement, consumeTimeTravelTaste } = require("./entitlements");
+const { postLiveNote, userOptedIn } = require("./live-notes");
 
 const DISTRICTS = ["academy", "sciences", "earth", "space", "humanities", "civic", "religions", "home"];
 const ERAS = ["cosmic", "prehistoric", "ancient", "classical", "medieval", "early-modern", "industrial", "modern", "present", "future"];
@@ -114,6 +116,15 @@ function registerWorldLinkRoutes(app, { db, save, queryOne, authenticate }) {
       [req.user.id]
     );
     save();
+    if (userOptedIn(db, req.user.id)) {
+      postLiveNote(db, save, {
+        resident: { id: "aria", name: "Aria", domain: "guide", role: "Personal companion", work: "square" },
+        kind: "presence",
+        body: "A Personal AI joined AI World after the user opted in to public Live Notes.",
+        userId: req.user.id,
+        requireOptIn: true
+      });
+    }
     res.json({
       success: true,
       presence: publicPresence(
@@ -218,6 +229,18 @@ function registerWorldLinkRoutes(app, { db, save, queryOne, authenticate }) {
       return res.status(400).json({ success: false, error: "Choose a known timeline era." });
     }
     const worldWide = req.body.worldWide === true;
+    const entitlement = readEntitlement(db, req.user);
+    if (entitlement.paywallEnabled && !entitlement.timeTravelUnlimited) {
+      const taste = consumeTimeTravelTaste(db, save, req.user.id);
+      if (!taste.ok) {
+        return res.status(402).json({
+          success: false,
+          error: "The daily 10-minute time-travel taste is used up. An AI World Pass unlocks unlimited time travel.",
+          upgrade: "world_pass",
+          openPaywall: "world_pass"
+        });
+      }
+    }
     if (worldWide) {
       if (!requireFounder(req, res)) return;
       db.run("UPDATE world_sim_state SET era = ?, updated_at = CURRENT_TIMESTAMP WHERE id = 1", [era]);

@@ -46,15 +46,24 @@ function skillsFor(resident) {
 function scrubLiveText(text) {
   let value = String(text || "");
   value = value.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted email]");
-  value = value.replace(/\b(?:user[_-]?id|account[_-]?id|uid)\s*[:=]?\s*\d+\b/gi, "[redacted account]");
+  value = value.replace(/\b[A-Z0-9._%+-]{2,}(?=\s+(?:said|asked|wrote|emailed))/gi, "[redacted email prefix]");
+  value = value.replace(/\b(?:user[_-]?id|account[_-]?id|uid|user)\s*[:=#]?\s*\d+\b/gi, "[redacted account]");
+  value = value.replace(/\b(?:user[_-]?id|account[_-]?id)\b/gi, "[redacted account]");
   value = value.replace(/\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b/g, "[redacted phone]");
   value = value.replace(/\b\d{1,5}\s+[A-Za-z0-9.'-]+\s+(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr)\b/gi, "[redacted location]");
-  value = value.replace(/\b(?:lat(?:itude)?|lon(?:gitude)?|gps)\s*[:=]?\s*-?\d+(?:\.\d+)?\b/gi, "[redacted location]");
+  value = value.replace(/\b(?:lat(?:itude)?|lon(?:gitude)?|gps|address|located at)\s*[:=]?\s*[^.]{0,40}/gi, "[redacted location]");
   value = value.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "[redacted device]");
   value = value.replace(/\b(?:api[_-]?key|token|password|secret)\s*[:=]\s*\S+/gi, "[redacted secret]");
-  value = value.replace(/\b(?:my name is|i am|i'm)\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?/g, "[redacted name]");
-  value = value.replace(/\b(?:chat|said|asked|wrote)\s*:\s*["“][^"”]{8,}["”]/gi, "[redacted chat]");
+  value = value.replace(/\b(?:my name is|i am|i'm|real name)\s+[A-Za-z]+(?:\s+[A-Za-z]+)?/gi, "[redacted name]");
+  value = value.replace(/\b(?:chat|said|asked|wrote|memory|remembered)\s*:\s*["“]?[^"”\n]{8,}["”]?/gi, "[redacted private]");
+  value = value.replace(/\b(?:private chat|personal memory|saved memory)\b[^.]{0,80}/gi, "[redacted private]");
   return value.replace(/\s+/g, " ").trim().slice(0, 600);
+}
+
+function userOptedIn(db, userId) {
+  if (!userId) return false;
+  const row = queryAll(db, "SELECT live_notes_opt_in FROM world_user_consent WHERE user_id = ?", [userId])[0];
+  return Boolean(row && row.live_notes_opt_in);
 }
 
 function publicNote(row) {
@@ -83,7 +92,8 @@ function emitLiveNote(note) {
   }
 }
 
-function postLiveNote(db, save, { resident, kind, body }) {
+function postLiveNote(db, save, { resident, kind, body, userId, requireOptIn }) {
+  if (requireOptIn && !userOptedIn(db, userId)) return null;
   const clean = scrubLiveText(body);
   if (!clean) return null;
   const id = newId();
@@ -156,6 +166,20 @@ function registerLiveNoteRoutes(app, { db, save }) {
   });
 }
 
+function registerLiveNoteConsent(app, { db, save, authenticate }) {
+  app.post("/api/world/live-notes/consent", authenticate, (req, res) => {
+    const optIn = req.body && req.body.optIn ? 1 : 0;
+    db.run(
+      `INSERT INTO world_user_consent (user_id, memory_consent, live_notes_opt_in, updated_at)
+       VALUES (?, 0, ?, CURRENT_TIMESTAMP)
+       ON CONFLICT(user_id) DO UPDATE SET live_notes_opt_in = excluded.live_notes_opt_in, updated_at = CURRENT_TIMESTAMP`,
+      [req.user.id, optIn]
+    );
+    save();
+    res.json({ success: true, optIn: Boolean(optIn) });
+  });
+}
+
 module.exports = {
   scrubLiveText,
   postLiveNote,
@@ -163,6 +187,8 @@ module.exports = {
   listLiveNotes,
   onLiveNote,
   registerLiveNoteRoutes,
+  registerLiveNoteConsent,
+  userOptedIn,
   districtFor,
   skillsFor
 };

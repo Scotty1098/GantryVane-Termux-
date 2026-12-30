@@ -51,11 +51,13 @@ const {
 const { ensureWorldSchema } = require("./world-schema");
 const { ensureWorldKnowledgeSchema } = require("./world-knowledge-schema");
 const { ensureAcademySchema } = require("./academy-schema");
+const { ensureEntitlementSchema } = require("./entitlement-schema");
 const { registerWorldApi } = require("./world-api");
 const { registerWorldKnowledge } = require("./world-knowledge");
 const { registerWorldLinkRoutes, listCompanions } = require("./world-link");
 const { registerAcademyRoutes } = require("./academy");
-const { registerLiveNoteRoutes, listLiveNotes, onLiveNote } = require("./live-notes");
+const { registerLiveNoteRoutes, registerLiveNoteConsent, listLiveNotes, onLiveNote } = require("./live-notes");
+const { registerEntitlementRoutes, readEntitlement } = require("./entitlements");
 const { registerWorldJobRoutes } = require("./world-jobs");
 const { attachWorldPresence } = require("./world-presence");
 
@@ -78,6 +80,7 @@ async function startServer(options = {}) {
   ensureWorldSchema(db, save);
   ensureWorldKnowledgeSchema(db, save);
   ensureAcademySchema(db, save);
+  ensureEntitlementSchema(db, save);
   ensureInvitationSchema(db, save);
   ensureMessagingSchema(db, save);
   ensurePhoneSchema(db, save);
@@ -277,7 +280,9 @@ async function startServer(options = {}) {
   registerWorldLinkRoutes(app, { db, save, queryOne, authenticate });
   registerAcademyRoutes(app, { db, save, queryOne, authenticate });
   registerLiveNoteRoutes(app, { db, save });
+  registerLiveNoteConsent(app, { db, save, authenticate });
   registerWorldJobRoutes(app, { db, save, queryOne, authenticate });
+  registerEntitlementRoutes(app, { db, save, authenticate });
 
   const reviewerEmail = typeof process.env.REVIEWER_EMAIL === "string"
     ? process.env.REVIEWER_EMAIL.trim().toLowerCase()
@@ -1107,7 +1112,8 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
     hashSessionToken,
     listCompanions: () => listCompanions(db),
     listLiveNotes: () => listLiveNotes(db, { limit: 12 }).notes,
-    onLiveNote
+    onLiveNote,
+    readEntitlement: (user) => readEntitlement(db, user)
   });
 
   logOptionalEnv();
