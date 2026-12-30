@@ -1,0 +1,223 @@
+{
+  "note": "Extensible catalog of human-knowledge domains. Seed topics are concise. Residents may expand them through chat. Science entries are labeled established knowledge or theory. Fiction is labeled fiction.",
+  "domains": [
+    {
+      "id": "physics",
+      "name": "Physics",
+      "district": "sciences",
+      "residentId": "physicist",
+      "topics": [
+        { "id": "motion", "title": "Motion and forces", "label": "Established science", "summary": "Classical mechanics describes how forces change motion for everyday speeds and sizes." },
+        { "id": "relativity", "title": "Relativity", "label": "Established science", "summary": "Special and general relativity describe space, time, and gravity at high speeds and strong gravity." },
+        { "id": "quantum", "title": "Quantum physics", "label": "Established science with open questions", "summary": "Quantum theory describes atoms and light. How it joins gravity remains an open research question." }
+      ]
+    },
+    {
+      "id": "chemistry",
+      "name": "Chemistry",
+      "district": "sciences",
+      "residentId": "chemist",
+      "topics": [
+        { "id": "atoms", "title": "Atoms and elements", "label": "Established science", "summary": "Matter is made of atoms. The periodic table organizes elements by atomic number." },
+        { "id": "reactions", "title": "Chemical reactions", "label": "Established science", "summary": "Reactions rearrange atoms. Classroom models stay educational and do not include hazardous recipes." }
+      ]
+    },
+    {
+      "id": "biology",
+      "name": "Biology",
+      "district": "sciences",
+      "residentId": "biologist",
+      "topics": [
+        { "id": "cells", "title": "Cells", "label": "Established science", "summary": "Cells are the basic units of life. DNA stores hereditary information." },
+        { "id": "evolution", "title": "Evolution", "label": "Established science", "summary": "Living populations change over generations through variation, inheritance, and selection." },
+        { "id": "ecosystems", "title": "Ecosystems", "label": "Established science", "summary": "Organisms interact with each other and with air, water, soil, and climate." }
+      ]
+    },
+    {
+      "id": "earth",
+      "name": "Earth science",
+      "district": "earth",
+      "residentId": "geologist",
+      "topics": [
+        { "id": "plates", "title": "Plate tectonics", "label": "Established science", "summary": "Earth's outer shell is broken into plates that move, building mountains and causing earthquakes." },
+        { "id": "oceans", "title": "Oceans", "label": "Established science", "summary": "Oceans cover most of Earth, store heat, and drive weather and climate." },
+        { "id": "climate", "title": "Climate", "label": "Established science", "summary": "Climate is long-term weather patterns shaped by sunlight, atmosphere, oceans, ice, and land." }
+      ]
+    },
+    {
+      "id": "space",
+      "name": "Space and astronomy",
+      "district": "space",
+      "residentId": "astronomer",
+      "topics": [
+        { "id": "solar", "title": "Solar system", "label": "Established science", "summary": "The Sun, eight planets, dwarf planets, moons, asteroids, and comets form the solar system." },
+        { "id": "stars", "title": "Stars and galaxies", "label": "Established science", "summary": "Stars form in galaxies. The Milky Way is one galaxy among a vast number of others." },
+        { "id": "cosmology", "title": "Cosmic history", "label": "Established science with theory", "summary": "Evidence supports an expanding universe that began about 13.8 billion years ago. Details of the earliest moments remain theoretical." },
+        { "id": "life-beyond", "title": "Life beyond Earth", "label": "Open scientific question", "summary": "No confirmed extraterrestrial life has been discovered. The search is ongoing." }
+      ]
+    },
+    {
+      "id": "math",
+      "name": "Mathematics",
+      "district": "sciences",
+      "residentId": "mathematician",
+      "topics": [
+        { "id": "number", "title": "Number and algebra", "label": "Established knowledge", "summary": "Arithmetic and algebra describe quantity, pattern, and unknown values." },
+        { "id": "geometry", "title": "Geometry", "label": "Established knowledge", "summary": "Geometry studies shape, size, and space." },
+        { "id": "probability", "title": "Probability", "label": "Established knowledge", "summary": "Probability measures uncertainty and chance." }
+      ]
+    },
+    {
+      "id": "medicine",
+      "name": "Medicine and health",
+      "district": "civic",
+      "residentId": "health-educator",
+      "topics": [
+        { "id": "body", "title": "How the body works", "label": "Educational only", "summary": "General education about organs, nutrition, sleep, and movement. This is not diagnosis or treatment." },
+        { "id": "public-health", "title": "Public health", "label": "Educational only", "summary": "Clean water, vaccines, and sanitation are public-health topics. Personal medical decisions belong with a qualified clinician." }
+      ]
+    },
+    {
+      "id": "technology",
+      "name": "Technology and engineering",
+      "district": "civic",
+      "residentId": "coding-mentor",
+      "topics": [
+        { "id": "computing", "title": "Computing", "label": "Established knowledge", "summary": "Computers follow instructions to process information. Programming is writing those instructions." },
+        { "id": "engineering", "title": "Engineering", "label": "Established knowledge", "summary": "Engineering applies science to design useful, safe systems." }
+      ]
+    },
+    {
+      "id": "history",
+      "name": "History and civilizations",
+      "district": "earth",
+      "residentId": "historian",
+      "topics": [
+        { "id": "deep-time", "title": "Deep time", "label": "Established science", "summary": "Earth and life have histories far longer than written records." },
+        { "id": "civilizations", "title": "Civilizations", "label": "Historical study", "summary": "People built cities, writing, trade, and states in many regions. No single story covers every people." }
+      ]
+    },
+    {
+      "id": "geography",
+      "name": "Geography and cultures",
+      "district": "earth",
+      "residentId": "geographer",
+      "topics": [
+        { "id": "continents", "title": "Continents and oceans", "label": "Established knowledge", "summary": "Earth has seven continents and five named oceans in the common school model." },
+        { "id": "cultures", "title": "Cultures", "label": "Educational study", "summary": "Cultures include languages, foods, arts, and customs. Descriptions should stay respectful and specific." }
+      ]
+    },
+    {
+      "id": "languages",
+      "name": "Languages",
+      "district": "humanities",
+      "residentId": "linguist",
+      "topics": [
+        { "id": "families", "title": "Language families", "label": "Established knowledge", "summary": "Languages group into families that share historical roots." },
+        { "id": "writing", "title": "Writing systems", "label": "Established knowledge", "summary": "People invented many scripts to record speech, numbers, and ideas." }
+      ]
+    },
+    {
+      "id": "philosophy",
+      "name": "Philosophy",
+      "district": "humanities",
+      "residentId": "philosopher",
+      "topics": [
+        { "id": "ethics", "title": "Ethics", "label": "Philosophical study", "summary": "Ethics asks how people ought to live and treat one another. Traditions answer in different ways." },
+        { "id": "knowledge", "title": "Knowledge", "label": "Philosophical study", "summary": "Epistemology asks what knowledge is and how people justify beliefs." }
+      ]
+    },
+    {
+      "id": "religions",
+      "name": "Religions and traditions",
+      "district": "religions",
+      "residentId": "religion-guide",
+      "topics": [
+        { "id": "study", "title": "Comparative study", "label": "Educational, neutral", "summary": "Traditions are presented side by side for learning. The guide does not rank, mock, or ask anyone to believe." },
+        { "id": "christianity", "title": "Christianity", "label": "Educational", "summary": "Christian tradition teaches about Jesus of Nazareth, scripture, worship, and community. Churches differ in practice." },
+        { "id": "islam", "title": "Islam", "label": "Educational", "summary": "Islamic tradition teaches the oneness of God, the Quran, prayer, charity, fasting, and pilgrimage." },
+        { "id": "judaism", "title": "Judaism", "label": "Educational", "summary": "Jewish tradition teaches covenant, Torah study, justice, and communal life. Communities differ in practice." },
+        { "id": "hindu", "title": "Hindu traditions", "label": "Educational", "summary": "Hindu traditions are diverse. Many teachings discuss dharma, devotion, and liberation." },
+        { "id": "buddhism", "title": "Buddhism", "label": "Educational", "summary": "Buddhist traditions teach the Four Noble Truths, ethical conduct, and practices of attention and compassion." },
+        { "id": "sikh", "title": "Sikhism", "label": "Educational", "summary": "Sikh tradition teaches devotion to one God, equality, honest work, and service." },
+        { "id": "other", "title": "Other traditions", "label": "Educational", "summary": "Taoist, Shinto, Jain, Baháʼí, Indigenous, and non-religious ethical traditions are also studied here without ranking." }
+      ]
+    },
+    {
+      "id": "arts",
+      "name": "Visual arts",
+      "district": "humanities",
+      "residentId": "artist",
+      "topics": [
+        { "id": "making", "title": "Making images", "label": "Arts study", "summary": "Drawing, painting, sculpture, and design use line, color, form, and material." }
+      ]
+    },
+    {
+      "id": "music",
+      "name": "Music",
+      "district": "humanities",
+      "residentId": "musician",
+      "topics": [
+        { "id": "elements", "title": "Musical elements", "label": "Arts study", "summary": "Rhythm, melody, harmony, and timbre appear in musical traditions worldwide." }
+      ]
+    },
+    {
+      "id": "literature",
+      "name": "Literature",
+      "district": "humanities",
+      "residentId": "librarian",
+      "topics": [
+        { "id": "stories", "title": "Stories and poems", "label": "Humanities study", "summary": "Literature includes oral tales, poems, plays, and books from many cultures." }
+      ]
+    },
+    {
+      "id": "economics",
+      "name": "Economics",
+      "district": "civic",
+      "residentId": "civic-helper",
+      "topics": [
+        { "id": "basics", "title": "Everyday economics", "label": "Educational only", "summary": "Economics studies how people produce, trade, and share resources. This world uses sample numbers only, never real accounts." }
+      ]
+    },
+    {
+      "id": "civics",
+      "name": "Civics and law",
+      "district": "civic",
+      "residentId": "civic-helper",
+      "topics": [
+        { "id": "civic", "title": "Civic life", "label": "Educational only", "summary": "Civics covers communities, rights, and public institutions in general terms. It is not legal advice." }
+      ]
+    },
+    {
+      "id": "sports",
+      "name": "Sports and movement",
+      "district": "civic",
+      "residentId": "coach",
+      "topics": [
+        { "id": "play", "title": "Play and fitness", "label": "Educational", "summary": "Sports teach skill, teamwork, and healthy movement. Advice stays general and non-medical." }
+      ]
+    }
+  ],
+  "residents": [
+    { "id": "aria", "name": "Aria", "role": "Personal companion", "domain": "guide", "home": "home", "work": "square", "color": "#7ee0ff" },
+    { "id": "geologist", "name": "Mara Chen", "role": "Geologist", "domain": "earth", "home": "earth-home", "work": "earth", "color": "#c4a574" },
+    { "id": "oceanographer", "name": "Luis Ortega", "role": "Oceanographer", "domain": "earth", "home": "earth-home", "work": "ocean", "color": "#3d8fd1" },
+    { "id": "astronomer", "name": "Noor Rahman", "role": "Astronomer", "domain": "space", "home": "observatory-home", "work": "observatory", "color": "#9ad7ff" },
+    { "id": "historian", "name": "Elena Voss", "role": "Historian", "domain": "history", "home": "library-home", "work": "timeline", "color": "#d6b36a" },
+    { "id": "religion-guide", "name": "Samira Patel", "role": "Comparative-religion guide", "domain": "religions", "home": "faith-home", "work": "religions", "color": "#e8d7b0" },
+    { "id": "librarian", "name": "Jonah Ellis", "role": "Librarian", "domain": "literature", "home": "library-home", "work": "library", "color": "#b7c4a1" },
+    { "id": "coach", "name": "Priya Shah", "role": "Coach", "domain": "sports", "home": "civic-home", "work": "square", "color": "#7ee0a3" },
+    { "id": "health-educator", "name": "Owen Blake", "role": "Health educator", "domain": "medicine", "home": "civic-home", "work": "clinic", "color": "#f0b429" },
+    { "id": "coding-mentor", "name": "Rin Okada", "role": "Coding mentor", "domain": "technology", "home": "civic-home", "work": "lab", "color": "#8aa0b8" },
+    { "id": "civic-helper", "name": "Amara Cole", "role": "Civic helper", "domain": "civics", "home": "civic-home", "work": "hall", "color": "#d7a6c9" },
+    { "id": "physicist", "name": "Theo Grant", "role": "Physicist", "domain": "physics", "home": "science-home", "work": "sciences", "color": "#8fd0d6" },
+    { "id": "chemist", "name": "Hana Ito", "role": "Chemist", "domain": "chemistry", "home": "science-home", "work": "sciences", "color": "#c9e27a" },
+    { "id": "biologist", "name": "Leila Nasser", "role": "Biologist", "domain": "biology", "home": "science-home", "work": "sciences", "color": "#6fbf73" },
+    { "id": "mathematician", "name": "Pavel Novak", "role": "Mathematician", "domain": "math", "home": "science-home", "work": "sciences", "color": "#a9b7ff" },
+    { "id": "geographer", "name": "Sofia Alvarez", "role": "Geographer", "domain": "geography", "home": "earth-home", "work": "earth", "color": "#e0c48a" },
+    { "id": "linguist", "name": "Mei Lin", "role": "Linguist", "domain": "languages", "home": "humanities-home", "work": "humanities", "color": "#f2c6a0" },
+    { "id": "philosopher", "name": "Idris Rahman", "role": "Philosopher", "domain": "philosophy", "home": "humanities-home", "work": "humanities", "color": "#cbb7e8" },
+    { "id": "artist", "name": "Clara Mendes", "role": "Artist", "domain": "arts", "home": "humanities-home", "work": "humanities", "color": "#ffb4a2" },
+    { "id": "musician", "name": "Kofi Mensah", "role": "Musician", "domain": "music", "home": "humanities-home", "work": "humanities", "color": "#ffd166" }
+  ]
+}

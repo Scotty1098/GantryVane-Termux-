@@ -11,7 +11,7 @@ export function WelcomePage({ onExplore, onPlans, onTeam }: Props) {
         <strong>Free for Everyone — Open Independent Prototype.</strong> Every module stays $0. No paywall, no fee, no subscription, and no credit card. Local guest mode stays open. Synced accounts are for companies and employees only.
       </div>
       <section className="panel stack welcome-hero">
-        <p className="mission">Designed to help others</p>
+        <p className="mission">Built so people can learn and make practical technology</p>
         <h2 style={{ margin: 0 }}>Free for Everyone — Open Independent Prototype</h2>
         <p>
           This studio stays free. Local guest mode can use every module with sample data. Synced accounts are limited to companies and employees. Email verification and MFA are not connected yet. GantryVane is an independent prototype and does not claim official endorsement or affiliation.

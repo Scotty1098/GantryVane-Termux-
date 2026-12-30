@@ -45,7 +45,10 @@ Copy `.env.example` to `.env` if you want local values. Never commit `.env` or A
 | `OPENAI_API_KEY` | Required for AI replies | OpenAI API key. If missing, the server still starts and chat shows a clear unavailable message. |
 | `OPENAI_MODEL` | Optional | Model name. Defaults to `gpt-4o-mini`. |
 | `GANTRY_CONTACTS_ENCRYPTION_KEY` | Optional | 64-character hex key for encrypted phone-contact import. If missing or invalid, the server still starts and contact import stays disabled. |
-| `DATA_DIR` | Optional | Directory for `gantryvane.sqlite`. Defaults to `./data`. |
+| `DATA_DIR` | Optional | Directory for `gantryvane.sqlite` when `DATABASE_URL` is unset. Defaults to `./data`. This file storage is ephemeral on Render free tier. |
+| `DATABASE_URL` | Required on Render free tier | Hosted Postgres URL, for example from Neon or Supabase. When set, accounts, memories, timeline, and projects survive restarts. When unset, the server falls back to sql.js. |
+| `REVIEWER_EMAIL` | Optional | If set with `REVIEWER_PASSWORD`, the server creates this sign-in account on boot if it is missing. |
+| `REVIEWER_PASSWORD` | Optional | Reviewer password, 12 to 128 characters. Never commit the real value. |
 | `PORT` | Optional | HTTP port. Defaults to `3000`. Render sets this automatically. |
 | `HOST` | Optional | Bind address. Defaults to `0.0.0.0`. |
 | `NODE_ENV` | Optional | Set to `production` on Render. |
@@ -61,7 +64,11 @@ Keep deploying from `main`.
 - Start command: `npm start`
 - Health check: `/api/health`
 
-Set `OPENAI_API_KEY` on Render. Add OpenAI credits if chat returns that the AI account needs credits. Set `GANTRY_CONTACTS_ENCRYPTION_KEY` if phone-contact import should stay enabled. Set `DATA_DIR` to the persistent disk path if one is attached.
+Set `OPENAI_API_KEY` on Render. Add OpenAI credits if chat says the AI account needs credits. If the key or credits are missing, chat and residents still answer with a clear in-app message and the rest of the app stays usable.
+
+Set `DATABASE_URL` to a hosted Postgres database. Render free tier wipes local files on every restart, redeploy, and spin-down, so sql.js alone will lose accounts. Check `/api/health`: `storage` is `postgres` or `ephemeral-sqlite`.
+
+Set `REVIEWER_EMAIL` and `REVIEWER_PASSWORD` so a Play reviewer account is recreated after a reset. Set `GANTRY_CONTACTS_ENCRYPTION_KEY` if phone-contact import should stay enabled.
 
 ## Public pages
 

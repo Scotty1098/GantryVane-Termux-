@@ -1,7 +1,7 @@
 const OpenAI = require("openai");
 const { queryAll } = require("./query");
 const { getOpenAIModel } = require("./env");
-const { sendAIError } = require("./ai-errors");
+const { sendAIError, logAIError } = require("./ai-errors");
 
 const REMEMBER_PATTERN =
   /^\s*(?:please\s+)?(?:remember this|save this to my personal memory|remember that)\s*[:,-]?\s*([\s\S]+?)\s*$/i;
@@ -149,9 +149,9 @@ function registerPersonalAIRoutes(app, options) {
   async function translateText(req, res) {
     try {
       if (!client) {
-        return res.status(503).json({
-          success: false,
-          error: "AI is temporarily unavailable — the AI service is not configured."
+        return res.json({
+          success: true,
+          translatedText: "Translation is temporarily unavailable because the AI service is not configured. You can still use the rest of the app."
         });
       }
 
@@ -419,10 +419,26 @@ function registerPersonalAIRoutes(app, options) {
         }
 
         if (!client) {
-          return res.status(503).json({
-            success: false,
-            error: "AI is temporarily unavailable — the AI service is not configured.",
-            memorySaved
+          const answer = memorySaved
+            ? "I saved that to your personal memory. Live AI replies are temporarily unavailable because the AI service is not configured or needs credits. You can still use notes, timers, math, code, and AI World."
+            : "Live AI replies are temporarily unavailable because the AI service is not configured or needs credits. You can still use notes, timers, math, code, and AI World.";
+          db.run(`
+            INSERT INTO personal_ai_messages
+              (conversation_id, user_id, role, content)
+            VALUES (?, ?, 'user', ?)
+          `, [id, req.user.id, message]);
+          db.run(`
+            INSERT INTO personal_ai_messages
+              (conversation_id, user_id, role, content)
+            VALUES (?, ?, 'assistant', ?)
+          `, [id, req.user.id, answer]);
+          save();
+          return res.json({
+            success: true,
+            aiName: profile.ai_name,
+            message: answer,
+            memorySaved,
+            aiUnavailable: true
           });
         }
 
@@ -502,6 +518,16 @@ function registerPersonalAIRoutes(app, options) {
           memorySaved
         });
       } catch (error) {
+        const classified = logAIError("Personal AI diagnostic:", error);
+        if (classified.httpStatus === 503) {
+          return res.json({
+            success: true,
+            aiName: profile.ai_name,
+            message: classified.userMessage + " You can still use notes, timers, math, code, and AI World.",
+            memorySaved,
+            aiUnavailable: true
+          });
+        }
         sendAIError(res, error, "Personal AI diagnostic:");
       }
     }

@@ -63,7 +63,7 @@ export function SettingsPage({ theme, onTheme, onOpenPolicy, onOpenPrivacy, onRe
 
       <section className="panel stack">
         <h2 style={{ margin: 0 }}>About</h2>
-        <p>GantryVane is designed to help others learn, plan, and check their work with honest local tools.</p>
+        <p>AI World is for tech advancements people can build. Residents are simulated AI, not conscious beings. They help with research, math, blueprints, and safe maker projects.</p>
         <button className="ghost" onClick={onOpenPrivacy}>Open privacy, encryption, and data protection</button>
       </section>
 

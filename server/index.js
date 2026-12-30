@@ -40,7 +40,10 @@ const { registerAccountRoutes } = require("./account");
 const { registerLegalPages } = require("./legal-pages");
 const { optionalEnvStatus, logOptionalEnv } = require("./env");
 const { ensureWorldSchema } = require("./world-schema");
+const { ensureWorldKnowledgeSchema } = require("./world-knowledge-schema");
 const { registerWorldApi } = require("./world-api");
+const { registerWorldKnowledge } = require("./world-knowledge");
+const { attachWorldPresence } = require("./world-presence");
 
 const DEFAULT_AI_WORLD_URL = "https://golden-tundra-5c24.apps.grok.bot";
 
@@ -53,12 +56,13 @@ function getAIWorldUrl() {
 
 async function startServer(options = {}) {
   const app = express();
-  const { db, save } = await openDatabase();
+  const { db, save, storage } = await openDatabase();
   ensureEmployeeSchema(db, save);
   ensureAccessCardSchema(db, save);
   ensurePersonalAISchema(db, save);
   ensurePersonalDataSchema(db, save);
   ensureWorldSchema(db, save);
+  ensureWorldKnowledgeSchema(db, save);
   ensureInvitationSchema(db, save);
   ensureMessagingSchema(db, save);
   ensurePhoneSchema(db, save);
@@ -73,7 +77,14 @@ async function startServer(options = {}) {
 
   app.disable("x-powered-by");
   app.use(helmet({
-    crossOriginResourcePolicy: { policy: "cross-origin" }
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    contentSecurityPolicy: {
+      directives: {
+        ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+        "worker-src": ["'self'", "blob:"],
+        "connect-src": ["'self'", "ws:", "wss:"]
+      }
+    }
   }));
   app.use((req, res, next) => {
     const origin = req.headers.origin;
@@ -244,6 +255,31 @@ async function startServer(options = {}) {
   });
 
   registerWorldApi(app, { db, save, queryOne, authenticate });
+  registerWorldKnowledge(app, { db, save, queryOne, authenticate });
+
+  const reviewerEmail = typeof process.env.REVIEWER_EMAIL === "string"
+    ? process.env.REVIEWER_EMAIL.trim().toLowerCase()
+    : "";
+  const reviewerPassword = typeof process.env.REVIEWER_PASSWORD === "string"
+    ? process.env.REVIEWER_PASSWORD
+    : "";
+  if (reviewerEmail && reviewerPassword) {
+    try {
+      let reviewer = queryOne("SELECT id FROM users WHERE email = ?", [reviewerEmail]);
+      if (!reviewer) {
+        const passwordHash = await hashPassword(reviewerPassword);
+        db.run(
+          "INSERT INTO users (email, password_hash, role, workspace, status) VALUES (?, ?, 'citizen', 'citizen', 'active')",
+          [reviewerEmail, passwordHash]
+        );
+        reviewer = queryOne("SELECT id FROM users WHERE email = ?", [reviewerEmail]);
+      }
+      if (reviewer) createAccessCard(db, save, reviewer.id);
+      save();
+    } catch (error) {
+      console.warn("Reviewer account could not be prepared:", error.message);
+    }
+  }
 
   registerLegalPages(app);
 
@@ -254,6 +290,10 @@ async function startServer(options = {}) {
       application: "GANTRY Personal AI",
       status: "operational",
       database: "connected",
+      storage: storage || "ephemeral-sqlite",
+      storageWarning: (storage || "ephemeral-sqlite") === "ephemeral-sqlite"
+        ? "Storage is ephemeral sql.js. Set DATABASE_URL to hosted Postgres so accounts survive a Render restart."
+        : null,
       free: true,
       services: {
         openai: services.openai,
@@ -970,6 +1010,13 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
     res.sendFile(path.join(worldDist, "index.html"));
   });
 
+  app.get("/favicon.ico", (req, res) => {
+    res.sendFile(path.join(__dirname, "../app/src/dist/icons/icon-192.png"));
+  });
+  app.get("/icon-192.png", (req, res) => {
+    res.sendFile(path.join(__dirname, "../world/dist/icon-192.png"));
+  });
+
   app.use(express.static(path.join(__dirname, "../app/src/dist")));
 
   const requestedPort = options.port ?? process.env.PORT;
@@ -985,6 +1032,7 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
 
   const address = server.address();
   const actualPort = address && typeof address === "object" ? address.port : PORT;
+  const presence = attachWorldPresence(server, { queryOne, hashSessionToken });
 
   logOptionalEnv();
   console.log("GANTRY Personal AI API running on port " + actualPort);
@@ -993,9 +1041,10 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
   console.log("App is free: no subscriptions or in-app purchases");
 
   async function close() {
+    await new Promise(resolve => presence.close(resolve));
+    await new Promise(resolve => server.close(resolve));
     save();
     db.close();
-    await new Promise(resolve => server.close(resolve));
   }
 
   if (require.main === module) {

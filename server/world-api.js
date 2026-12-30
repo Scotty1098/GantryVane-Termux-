@@ -37,8 +37,8 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
     }
 
     if (!process.env.OPENAI_API_KEY) {
-      return res.status(503).json({
-        error: "AI is temporarily unavailable — the AI service is not configured."
+      return res.json({
+        reply: "Live AI replies are temporarily unavailable because the AI service is not configured or needs credits. You can still explore AI World, use the math engine, and open saved notes."
       });
     }
 
@@ -57,7 +57,9 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
       res.json({ reply });
     } catch (error) {
       const classified = logAIError("World studio AI diagnostic:", error);
-      res.status(classified.httpStatus).json({ error: classified.userMessage });
+      res.json({
+        reply: classified.userMessage + " You can still explore AI World and use the math engine."
+      });
     }
   });
 

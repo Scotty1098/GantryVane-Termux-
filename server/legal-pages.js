@@ -42,6 +42,8 @@ function privacyPage() {
       <li><strong>Session data:</strong> a signed-in session token hash and expiry time so you can stay logged in.</li>
       <li><strong>Personal AI profile:</strong> an automatically assigned assistant name and preference settings.</li>
       <li><strong>Conversations:</strong> messages you send to the assistant and the assistant replies, saved to your account.</li>
+      <li><strong>AI reply reports:</strong> if you report a reply, the app stores the reply excerpt, your reason, and your account id so the report can be reviewed.</li>
+      <li><strong>AI World:</strong> display name, room presence, optional resident memory if you consent, project notes, and timeline visits you choose to save.</li>
       <li><strong>Personal memory:</strong> facts you explicitly ask GANTRY to remember, such as “Remember this: …”.</li>
       <li><strong>Notes, files, and goals:</strong> notes, small uploaded files, goals, and check-in progress that you save in the app.</li>
       <li><strong>Timers:</strong> countdown timers and stopwatch laps are stored on your device. Timer alerts may use sound, vibration, and Android notifications if you grant permission.</li>

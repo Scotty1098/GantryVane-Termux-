@@ -1,5 +1,6 @@
 import { createTimerController, prepareTimerAlerts } from "./timer.js";
 import { bindBluetoothPanel, bluetoothPanelHtml } from "./bluetooth.js";
+import { bindMakerPanels, makerPanelsHtml } from "./maker-tools.js";
 
 const TOKEN_KEY = "gv_session_token";
 
@@ -129,6 +130,10 @@ export async function renderPersonalAI(app, profile = {}) {
         <button type="button" data-gantry-tab="chat" class="active">Chat</button>
         <button type="button" data-gantry-tab="timer">Timer</button>
         <button type="button" data-gantry-tab="bluetooth">Bluetooth</button>
+        <button type="button" data-gantry-tab="math">Math</button>
+        <button type="button" data-gantry-tab="code">Code</button>
+        <button type="button" data-gantry-tab="terminal">Terminal</button>
+        <button type="button" data-gantry-tab="print">Print</button>
         <button type="button" data-gantry-tab="tools">Tools</button>
       </nav>
       <p id="gantryTimerAlert" class="gantry-timer-alert" hidden></p>
@@ -262,6 +267,7 @@ export async function renderPersonalAI(app, profile = {}) {
           </section>
         </main>
         <div id="gantryBluetoothHost" hidden></div>
+        ${makerPanelsHtml()}
       </div>
     </section>
   `;
@@ -292,13 +298,23 @@ export async function renderPersonalAI(app, profile = {}) {
     const timer = document.querySelector("#gantryTimerPanel");
     const bluetooth = document.querySelector("#gantryBluetoothHost");
     const tools = document.querySelector(".gantry-sidebar");
+    const extra = {
+      math: document.querySelector("#gantryMathPanel"),
+      code: document.querySelector("#gantryCodePanel"),
+      terminal: document.querySelector("#gantryTermPanel"),
+      print: document.querySelector("#gantryPrintPanel")
+    };
     document.querySelectorAll("[data-gantry-tab]").forEach(button => {
       button.classList.toggle("active", button.dataset.gantryTab === tab);
     });
     chat.hidden = tab !== "chat";
     timer.hidden = tab !== "timer";
     if (bluetooth) bluetooth.hidden = tab !== "bluetooth";
-    tools.hidden = tab === "timer" || tab === "bluetooth" ? window.matchMedia("(max-width: 650px)").matches : false;
+    Object.entries(extra).forEach(([name, panel]) => {
+      if (panel) panel.hidden = tab !== name;
+    });
+    const hideTools = tab !== "chat" && tab !== "tools";
+    tools.hidden = hideTools && window.matchMedia("(max-width: 650px)").matches;
     if (tab === "tools") tools.hidden = false;
     if (tab === "chat" && window.matchMedia("(max-width: 650px)").matches) tools.hidden = true;
   }
@@ -358,6 +374,26 @@ export async function renderPersonalAI(app, profile = {}) {
     const paragraph = document.createElement("p");
     paragraph.textContent = content;
     item.append(heading, paragraph);
+    if (role !== "user") {
+      const report = document.createElement("button");
+      report.type = "button";
+      report.textContent = "Report this reply";
+      report.addEventListener("click", async () => {
+        const reason = prompt("Why are you reporting this reply?");
+        if (!reason) return;
+        try {
+          await api("/api/ai/reports", {
+            method: "POST",
+            body: JSON.stringify({ source: "personal-ai", reply: content, reason })
+          });
+          report.textContent = "Reported";
+          report.disabled = true;
+        } catch (error) {
+          status.textContent = error.message;
+        }
+      });
+      item.appendChild(report);
+    }
     messages.appendChild(item);
     messages.scrollTop = messages.scrollHeight;
   }
@@ -393,6 +429,13 @@ export async function renderPersonalAI(app, profile = {}) {
     status.textContent = aiName + " is thinking...";
 
     try {
+      if (/time travel|take me to|enter ai world/i.test(value)) {
+        sessionStorage.setItem("gv_world_intent", value);
+        addMessage("assistant", "Opening AI World. Aria will take you there.", aiName);
+        window.location.href = "/world/#/world?section=home3d";
+        return;
+      }
+
       const timerReply = await timerController.handleVoiceOrChat(value);
       if (timerReply) {
         addMessage("assistant", timerReply, aiName);
@@ -596,6 +639,7 @@ export async function renderPersonalAI(app, profile = {}) {
   document.querySelector("#gantryStopwatchReset").addEventListener("click", () => timerController.resetStopwatch());
 
   bindBluetoothPanel();
+  await bindMakerPanels();
   prepareTimerAlerts().then(result => {
     const note = document.querySelector("#gantryTimerAlertNote");
     if (note) note.textContent = result.message;
@@ -767,7 +811,7 @@ export async function renderPersonalAI(app, profile = {}) {
   });
 
   async function enterAIWorld() {
-    window.location.href = "/world/#/world";
+    window.location.href = "/world/#/world?section=home3d";
   }
   document.querySelector("#enterAIWorld").addEventListener("click", enterAIWorld);
   document.querySelector("#enterAIWorldSide").addEventListener("click", enterAIWorld);

@@ -106,7 +106,11 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
     saveWorldSave(saved)
     return saved
   })
-  const [vrOpen, setVrOpen] = useState(false)
+  const [vrOpen, setVrOpen] = useState(() => {
+    const section = readSectionParam()
+    return section === 'home3d' || section === 'world3d' || section === 'innovation'
+  })
+  const [vrImmersive, setVrImmersive] = useState(false)
   const [vrSnap, setVrSnap] = useState(true)
   const [vrVignette, setVrVignette] = useState(true)
   const vrHost = useRef<HTMLDivElement | null>(null)
@@ -1352,11 +1356,11 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
     let stop: (() => void) | undefined
     void import('../vr/worldVr').then(async (mod) => {
       if (!vrHost.current) return
-      const session = await mod.enterWorldVr(vrHost.current, { snapTurn: vrSnap, vignette: vrVignette })
+      const session = await mod.enterWorldVr(vrHost.current, { snapTurn: vrSnap, vignette: vrVignette, immersive: vrImmersive })
       stop = session.stop
     })
     return () => { stop?.() }
-  }, [vrOpen, vrSnap, vrVignette])
+  }, [vrOpen, vrSnap, vrVignette, vrImmersive])
 
   return (
     <div className="stack world-hub">
@@ -1409,7 +1413,8 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
       </div>
       {world.mood.enabled && <p className="muted">{world.mood.why}</p>}
       <div className="row">
-        <button className="tab" onClick={() => setVrOpen(true)}>Enter VR</button>
+        <button className="tab" onClick={() => { setVrImmersive(false); setVrOpen(true) }}>Enter 3D World</button>
+        <button className="tab" onClick={() => { setVrImmersive(true); setVrOpen(true) }}>Enter VR</button>
         <button className={`tab ${view === 'village' ? 'active' : ''}`} onClick={() => setView('village')}>Village Map</button>
         <button className={`tab ${view === 'region' ? 'active' : ''}`} onClick={() => setView('region')}>Regional Map</button>
         <button className={`tab ${view === 'globe' ? 'active' : ''}`} onClick={() => setView('globe')}>Globe View</button>

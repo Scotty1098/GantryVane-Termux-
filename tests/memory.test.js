@@ -69,8 +69,8 @@ describe("personal memory", () => {
           body: JSON.stringify({ message: "Remember this: I live in Nevada" })
         }
       );
-      assert.equal(chat.response.status, 503);
-      assert.match(chat.body.error, /AI is temporarily unavailable/);
+      assert.equal(chat.response.status, 200);
+      assert.match(chat.body.message, /temporarily unavailable/);
       assert.equal(chat.body.memorySaved, true);
 
       const afterChat = await json(baseUrl, "/api/personal-ai/memories", {

@@ -35,7 +35,7 @@ export function PlansPage() {
       <section className="panel stack">
         <h2 style={{ margin: 0 }}>Independent prototype</h2>
         <p>
-          GantryVane is an independent prototype. It is not affiliated with Tesla or any other company, and it is not a government or military product. It uses no official logos or seals, includes no street address, and does not claim affiliation or endorsement.
+          GantryVane is an independent prototype. It is not affiliated with any other company, and it is not a government or military product. It uses no official logos or seals, includes no street address, and does not claim affiliation or endorsement.
         </p>
       </section>
       <section className="panel stack">

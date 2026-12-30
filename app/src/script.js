@@ -28,9 +28,9 @@ const workspaces = [
 ];
 
 const companies = [
-  "SpaceX",
-  "Tesla",
-  "Panasonic Corporation of North America"
+  "Example Manufacturing Cooperative",
+  "Example Energy Workshop",
+  "Example Materials Studio"
 ];
 
 let selectedCompany = "";
@@ -124,7 +124,7 @@ async function loadFounderAnnouncements() {
     title.maxLength = 160;
     title.required = true;
     title.placeholder = "Announcement title";
-    title.value = "A Message to Elon Musk";
+    title.value = "A note from the founder";
 
     const message = document.createElement("textarea");
     message.name = "body";
@@ -132,21 +132,11 @@ async function loadFounderAnnouncements() {
     message.maxLength = 12000;
     message.rows = 12;
     message.style.width = "100%";
-    message.value = `Elon,
+    message.value = `Hello,
 
-If I can build GantryVane and everything I have planned for it using nothing more than an Android phone, imagine what I could accomplish with the resources, engineering teams, and opportunities at SpaceX.
+GANTRY Personal AI is a free assistant, and AI World is a shared place for people to learn and build practical technology.
 
-I'm building something much bigger than an app. I'm working toward a vision involving AI, advanced technology, simulation, automation, and innovation.
-
-I believe in thinking beyond limitations and proving what's possible through hard work and determination.
-
-So I have a question for you:
-
-How about giving me an opportunity to work at SpaceX?
-
-I'd welcome the chance to show you what I can build, what I can contribute, and what I could accomplish as part of your team.
-
-Sometimes you just have to ask.
+This announcement board is for public updates from the founder. Please do not include private personal data.
 
 — Founder and Creator of GantryVane`;
 
