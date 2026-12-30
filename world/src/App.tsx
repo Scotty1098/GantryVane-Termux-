@@ -49,6 +49,8 @@ import { NotesHub } from './modules/NotesHub'
 import { StudyHub } from './modules/StudyHub'
 import { VillageGov } from './modules/VillageGov'
 import { WorldHub } from './modules/WorldHub'
+import { WorldControlHub } from './modules/WorldControlHub'
+import { AcademyHub } from './modules/AcademyHub'
 import { AgentRelayPage } from './modules/AgentRelayPage'
 import { PlansPage } from './modules/PlansPage'
 import { PrivacyPage } from './modules/PrivacyPage'
@@ -197,6 +199,8 @@ export default function App() {
     if (route === 'connections') return <ConnectionsHub />
     if (route === 'learn') return <LearnHub />
     if (route === 'world') return <WorldHub />
+    if (route === 'world-control') return <WorldControlHub />
+    if (route === 'academy') return <AcademyHub />
     if (route === 'study') return <StudyHub />
     if (route === 'notes') return <NotesHub />
     if (route === 'village-gov') return <VillageGov />

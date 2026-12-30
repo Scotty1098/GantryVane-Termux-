@@ -39,6 +39,8 @@ export type RouteId =
   | 'connections'
   | 'learn'
   | 'world'
+  | 'world-control'
+  | 'academy'
   | 'study'
   | 'notes'
   | 'village-gov'

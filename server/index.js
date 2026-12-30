@@ -50,8 +50,11 @@ const {
 } = require("./founder");
 const { ensureWorldSchema } = require("./world-schema");
 const { ensureWorldKnowledgeSchema } = require("./world-knowledge-schema");
+const { ensureAcademySchema } = require("./academy-schema");
 const { registerWorldApi } = require("./world-api");
 const { registerWorldKnowledge } = require("./world-knowledge");
+const { registerWorldLinkRoutes, listCompanions } = require("./world-link");
+const { registerAcademyRoutes } = require("./academy");
 const { attachWorldPresence } = require("./world-presence");
 
 const DEFAULT_AI_WORLD_URL = "https://golden-tundra-5c24.apps.grok.bot";
@@ -72,6 +75,7 @@ async function startServer(options = {}) {
   ensurePersonalDataSchema(db, save);
   ensureWorldSchema(db, save);
   ensureWorldKnowledgeSchema(db, save);
+  ensureAcademySchema(db, save);
   ensureInvitationSchema(db, save);
   ensureMessagingSchema(db, save);
   ensurePhoneSchema(db, save);
@@ -113,7 +117,7 @@ async function startServer(options = {}) {
       res.setHeader("Access-Control-Allow-Origin", origin);
       res.setHeader("Vary", "Origin");
       res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
-      res.setHeader("Access-Control-Allow-Methods", "GET,POST,DELETE,OPTIONS");
+      res.setHeader("Access-Control-Allow-Methods", "GET,POST,PATCH,DELETE,OPTIONS");
     }
 
     if (req.method === "OPTIONS") {
@@ -268,6 +272,8 @@ async function startServer(options = {}) {
 
   registerWorldApi(app, { db, save, queryOne, authenticate });
   registerWorldKnowledge(app, { db, save, queryOne, authenticate });
+  registerWorldLinkRoutes(app, { db, save, queryOne, authenticate });
+  registerAcademyRoutes(app, { db, save, queryOne, authenticate });
 
   const reviewerEmail = typeof process.env.REVIEWER_EMAIL === "string"
     ? process.env.REVIEWER_EMAIL.trim().toLowerCase()
@@ -1092,7 +1098,11 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
 
   const address = server.address();
   const actualPort = address && typeof address === "object" ? address.port : PORT;
-  const presence = attachWorldPresence(server, { queryOne, hashSessionToken });
+  const presence = attachWorldPresence(server, {
+    queryOne,
+    hashSessionToken,
+    listCompanions: () => listCompanions(db)
+  });
 
   logOptionalEnv();
   console.log("GANTRY Personal AI API running on port " + actualPort);

@@ -10,7 +10,7 @@ function displayNameFromEmail(email) {
   return local.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24) || "guest";
 }
 
-function attachWorldPresence(server, { queryOne, hashSessionToken }) {
+function attachWorldPresence(server, { queryOne, hashSessionToken, listCompanions }) {
   const wss = new WebSocketServer({ server, path: "/world-presence" });
   const clients = new Map();
 
@@ -85,8 +85,12 @@ function attachWorldPresence(server, { queryOne, hashSessionToken }) {
       self: publicPeer(client),
       room: client.room,
       era: client.era,
-      peers: [...clients.values()].filter(peer => peer.id !== client.id && peer.room === client.room).map(publicPeer)
+      peers: [...clients.values()].filter(peer => peer.id !== client.id && peer.room === client.room).map(publicPeer),
+      companions: typeof listCompanions === "function" ? listCompanions() : []
     });
+    if (typeof listCompanions === "function") {
+      send(socket, { type: "companions", companions: listCompanions() });
+    }
     broadcast({ type: "join", peer: publicPeer(client) }, client.id, client.room);
 
     socket.on("message", raw => {

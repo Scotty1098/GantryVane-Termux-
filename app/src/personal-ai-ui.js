@@ -162,6 +162,8 @@ export async function renderPersonalAI(app, profile = {}) {
           <button id="gantryWakeToggle" type="button">🗣 Enable Hey Gantry</button>
           <button id="gantryClear" type="button">Clear Conversation View</button>
           <button id="enterAIWorldSide" type="button">Enter AI World</button>
+          <button id="openAIWorldControl" type="button">AI World Control</button>
+          <button id="openAIWorldAcademy" type="button">AI World Academy</button>
           <p class="gantry-small">${config.aiWorldNote || "AI World and every studio tab are part of this free GANTRY Personal AI app."}</p>
 
           <h3>Assistant mode</h3>
@@ -849,6 +851,12 @@ export async function renderPersonalAI(app, profile = {}) {
   }
   document.querySelector("#enterAIWorld").addEventListener("click", enterAIWorld);
   document.querySelector("#enterAIWorldSide").addEventListener("click", enterAIWorld);
+  document.querySelector("#openAIWorldControl")?.addEventListener("click", () => {
+    window.location.href = "/world/#/world-control";
+  });
+  document.querySelector("#openAIWorldAcademy")?.addEventListener("click", () => {
+    window.location.href = "/world/#/academy";
+  });
 
   document.querySelector("#gantrySignOut").addEventListener("click", async () => {
     try { await api("/api/auth/logout", { method: "POST" }); } catch {}
