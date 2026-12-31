@@ -34,9 +34,17 @@ npm run build
 npm start
 ```
 
-`npm start` runs `node server/index.js`. Do not add native Node modules that cannot compile in Termux. The database uses `sql.js`, which does not need a native compile step.
+`npm start` loads the root `.env` file with Node's built-in `--env-file-if-exists` support, then runs `server/index.js`. Do not install the Python `openai` package to run this Node backend. The Python `jiter` dependency may try to compile Rust extensions that are not supported by Termux's Android Python target. GANTRY uses the existing Node `openai` package for its OpenAI-compatible Gemini connection; no Python SDK is required.
 
-Copy `.env.example` to `.env` if you want local values. Never commit `.env` or API keys.
+Copy `.env.example` to `.env`, put your Gemini API key in `GEMINI_API_KEY`, and never commit `.env` or share the key. Test the connection without starting the server:
+
+```bash
+npm run test:gemini
+```
+
+A successful test prints `Gemini API connection: SUCCESS` and a short model reply. The script never prints your API key. If the test fails, share the HTTP status and reason only—not the key.
+
+To run Gemini as GANTRY's primary AI provider, set `GEMINI_API_KEY`. The existing provider selector uses Gemini first and OpenAI as fallback when Gemini is not configured. To use both models in parallel as a review council, that requires a separate orchestration feature and a separately configured OpenAI API key; it is not created merely by installing Python packages.
 
 ## Environment variables
 
