@@ -339,6 +339,7 @@ export function SolarSystem3D() {
         <p style={{ margin: 0 }}>{selected.note}</p>
       </div>
       <p className="muted">Celestial positions are requested from JPL Horizons and rendered in a compressed 3D scale. NASA probes appear at published Horizons positions when available. Falcon 9, Starship and Dragon are illustrative vehicle models near Earth, not live spacecraft telemetry. Planet sizes are enlarged for visibility. This is an educational visualization, not a navigation or mission-control system.</p>
+      <NevadaPublicCameraPanel />
       <UniverseCatalogPanel />
     </section>
   )
@@ -452,5 +453,118 @@ function UniverseCatalogPanel() {
         <a href="https://ned.ipac.caltech.edu/" target="_blank" rel="noreferrer">NASA/IPAC galaxy database</a>
       </div>
     </div>
+  )
+}
+
+
+type NevadaCamera = {
+  id: number
+  roadway: string
+  direction: string
+  latitude: number | null
+  longitude: number | null
+  viewerUrl: string
+  viewDescription?: string
+}
+
+function NevadaPublicCameraPanel() {
+  const [cameras, setCameras] = useState<NevadaCamera[]>([])
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState('Checking the Nevada 511 public camera directory…')
+  const [loading, setLoading] = useState(false)
+  const [configured, setConfigured] = useState(false)
+
+  const loadCameras = async () => {
+    setLoading(true)
+    setStatus('Loading Nevada 511 camera locations…')
+    try {
+      const response = await fetch('/api/public-cameras/nevada', {
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+      })
+      const payload = await response.json() as {
+        success?: boolean
+        configured?: boolean
+        cameras?: NevadaCamera[]
+        message?: string
+      }
+      setConfigured(Boolean(payload.configured))
+      if (!response.ok || !payload.success) {
+        setCameras([])
+        setStatus(payload.message || 'Nevada 511 camera directory is not available right now.')
+        return
+      }
+      const valid = Array.isArray(payload.cameras) ? payload.cameras.filter((camera) =>
+        Number.isSafeInteger(camera.id) &&
+        typeof camera.roadway === 'string' &&
+        typeof camera.viewerUrl === 'string' &&
+        /^https:\/\/(www\\.)?nvroads\\.com\//i.test(camera.viewerUrl)
+      ) : []
+      setCameras(valid)
+      setStatus(valid.length
+        ? `Nevada 511 · ${valid.length.toLocaleString()} camera views available`
+        : 'The directory responded, but no enabled public viewer links were returned.')
+    } catch {
+      setCameras([])
+      setStatus('Could not reach the GANTRY camera directory. Check the connection and try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { void loadCameras() }, [])
+
+  const filtered = cameras.filter((camera) =>
+    `${camera.roadway} ${camera.direction}`.toLowerCase().includes(query.trim().toLowerCase())
+  ).slice(0, 60)
+
+  return (
+    <section className="card stack" aria-labelledby="nevada-camera-heading">
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <h3 id="nevada-camera-heading" style={{ margin: 0 }}>Nevada Public Camera Network</h3>
+          <p className="muted" style={{ margin: '4px 0 0' }}>Official Nevada 511 camera directory · live viewer opens on the NDOT website</p>
+        </div>
+        <span className="pill">PUBLIC SOURCE</span>
+      </div>
+      <p className="muted" role="status">{status}</p>
+      {!configured && (
+        <p className="muted">Server setup required: add an approved Nevada 511 developer key as the private environment variable <code>NEVADA_511_API_KEY</code>. Never put the key in browser code or GitHub source.</p>
+      )}
+      <div className="row" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search roadway or direction (e.g. Fernley, I-80)"
+          aria-label="Search Nevada public cameras"
+          style={{ flex: '1 1 220px', minWidth: 0 }}
+        />
+        <button className="tab" type="button" onClick={() => void loadCameras()} disabled={loading}>
+          {loading ? 'Refreshing…' : 'Refresh cameras'}
+        </button>
+        <a href="https://www.nvroads.com/" target="_blank" rel="noreferrer">Open official Nevada 511 map</a>
+      </div>
+      {filtered.length > 0 ? (
+        <div className="catalog-results" style={{ maxHeight: 360, overflowY: 'auto' }}>
+          {filtered.map((camera) => (
+            <article key={camera.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '10px 2px', borderBottom: '1px solid rgba(150,170,200,.16)' }}>
+              <div style={{ minWidth: 0 }}>
+                <strong>{camera.roadway}</strong>
+                <p className="muted" style={{ margin: '3px 0 0' }}>
+                  {camera.direction}
+                  {camera.latitude !== null && camera.longitude !== null
+                    ? ` · ${camera.latitude.toFixed(4)}, ${camera.longitude.toFixed(4)}`
+                    : ''}
+                </p>
+              </div>
+              <a href={camera.viewerUrl} target="_blank" rel="noreferrer">Open live view ↗</a>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <p className="muted">{cameras.length ? 'No cameras match that search.' : 'Camera locations will appear here when the authorized API key is configured.'}</p>
+      )}
+      <p className="muted">Feeds remain hosted by Nevada 511. GANTRY links to the agency’s public viewer; it does not record, identify people, or track individual vehicles. Availability and viewing terms are controlled by the source agency.</p>
+    </section>
   )
 }
