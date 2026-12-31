@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChatWorkspace } from './components/ChatWorkspace'
 import { Icon } from './components/Icons'
 import { InstallApp } from './components/InstallApp'
 import { NotificationBell } from './components/NotificationBell'
@@ -67,7 +66,7 @@ import { currentUser, refreshSession, SESSION_EVENT, type AccountUser } from './
 import type { RouteId, ThemeMode } from './types'
 
 const NAV = NAV_TABS
-const BOTTOM_NAV: RouteId[] = ['welcome', 'chat', 'tab-library', 'lab']
+const BOTTOM_NAV: RouteId[] = ['welcome', 'world', 'tab-library', 'lab']
 
 const TITLES = Object.fromEntries(TAB_REGISTRY.map((item) => [item.id, { title: item.title, blurb: item.blurb }])) as Record<RouteId, { title: string; blurb: string }>
 
@@ -89,7 +88,6 @@ export default function App() {
   const [section, setSection] = useState(() => readHash().section)
   const [theme, setTheme] = useState<ThemeMode>(() => loadJson<ThemeMode>('fl-theme', 'dark'))
   const [moreOpen, setMoreOpen] = useState(false)
-  const [drawerOpen, setDrawerOpen] = useState(false)
   const [jumpOpen, setJumpOpen] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
   const [unreadAnnouncements, setUnreadAnnouncements] = useState(() => unreadAnnouncementCount())
@@ -102,7 +100,7 @@ export default function App() {
 
   useEffect(() => {
     stopSpeech()
-  }, [route, drawerOpen])
+  }, [route])
 
   useEffect(() => {
     const onHash = () => {
@@ -110,7 +108,6 @@ export default function App() {
       setRoute(next.route)
       setSection(next.section)
       setMoreOpen(false)
-      setDrawerOpen(false)
       setJumpOpen(false)
       rememberVisit(next.route)
       window.scrollTo(0, 0)
@@ -144,21 +141,19 @@ export default function App() {
     setRoute(next)
     setSection(nextSection ?? '')
     setMoreOpen(false)
-    setDrawerOpen(false)
     setJumpOpen(false)
     rememberVisit(next)
     window.scrollTo(0, 0)
   }
 
   const page = useMemo(() => {
-    if (route === 'welcome') return <WelcomePage onExplore={() => go('chat')} onPlans={() => go('plans')} onTeam={() => go('team')} />
+    if (route === 'welcome') return <WelcomePage onExplore={() => go('world')} onPlans={() => go('plans')} onTeam={() => go('team')} />
     if (route === 'home') return <HomeHub onOpen={go} />
     if (route === 'projects') return <ProjectsHub />
     if (route === 'reports') return <ReportsHub />
     if (route === 'account') return <AccountHub />
     if (route === 'files') return <FilesHub />
     if (route === 'legal') return <LegalPage />
-    if (route === 'chat') return <ChatWorkspace onOpenPolicy={() => go('compliance')} />
     if (route === 'lab') return <CodingLab />
     if (route === 'grok-chat') return <GrokBridgeHub />
     if (route === 'language-lab') return <LanguageForgeHub />
@@ -275,7 +270,7 @@ export default function App() {
             ? `Signed in with GANTRY Personal AI · ${account.displayName} · free for every account`
             : 'Sign in with your free GANTRY Personal AI account to use AI World and every studio tab.'}
         </div>
-        <main className={`content ${route === 'chat' ? 'chat-content' : ''}`} key={`${route}:${section}`}>{page}</main>
+        <main className="content" key={`${route}:${section}`}>{page}</main>
         <footer className="footer">
           <span>GantryVane is free for everyone. Independent prototype designed to help others.</span>
           <button onClick={() => go('compliance')}>Compliance, Access & Governance</button>
@@ -319,23 +314,6 @@ export default function App() {
         </div>
       )}
 
-      {route !== 'chat' && route !== 'welcome' && (
-        <button className="chat-fab" onClick={() => setDrawerOpen(true)} aria-label="Open chat">
-          <Icon name="chat" />
-        </button>
-      )}
-
-      {drawerOpen && (
-        <div className="drawer" onClick={() => setDrawerOpen(false)}>
-          <div className="panel" onClick={(event) => event.stopPropagation()}>
-            <div className="row" style={{ justifyContent: 'space-between' }}>
-              <strong>Chat</strong>
-              <button className="ghost" onClick={() => setDrawerOpen(false)}>Close</button>
-            </div>
-            <ChatWorkspace compact onOpenPolicy={() => go('compliance')} />
-          </div>
-        </div>
-      )}
     </div>
   )
 }
