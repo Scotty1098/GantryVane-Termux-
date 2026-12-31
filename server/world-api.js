@@ -91,7 +91,7 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
       const cameras = payload.slice(0, 2500).map((camera) => {
         const views = Array.isArray(camera.Views) ? camera.Views : [];
         const view = views.find((item) => item && item.Status === "Enabled" &&
-          typeof item.Url === "string" && /^https:\/\/(www\\.)?nvroads\\.com\//i.test(item.Url));
+          typeof item.Url === "string" && /^https:\/\/(www\.)?nvroads\.com\//i.test(item.Url));
         return {
           id: Number.isSafeInteger(Number(camera.Id)) ? Number(camera.Id) : null,
           roadway: String(camera.Roadway || camera.Location || "Nevada roadway camera").slice(0, 180),
