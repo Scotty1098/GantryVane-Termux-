@@ -185,9 +185,11 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
     if (!file) return res.status(404).json({ error: "File not found." });
     const name = typeof req.body.name === "string" ? req.body.name.trim().slice(0, 80) : file.name;
     const content = typeof req.body.contentText === "string" ? req.body.contentText : file.content_text;
+    if (!name) return res.status(400).json({ error: "A file name is required." });
+    const sha256 = crypto.createHash("sha256").update(content || "").digest("hex");
     db.run(
-      "UPDATE world_files SET name = ?, content_text = ?, size_bytes = ?, updated_at = ? WHERE id = ? AND user_id = ?",
-      [name, content, Buffer.byteLength(content || ""), now(), req.params.id, req.user.id]
+      "UPDATE world_files SET name = ?, content_text = ?, size_bytes = ?, sha256 = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+      [name, content, Buffer.byteLength(content || ""), sha256, now(), req.params.id, req.user.id]
     );
     save();
     res.json({ success: true });
