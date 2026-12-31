@@ -105,6 +105,61 @@ describe("world safety and timeline", () => {
   });
 });
 
+describe("world file integrity", () => {
+  it("recomputes the SHA-256 checksum after a file is edited", async () => {
+    const crypto = require("node:crypto");
+    await withServer(async ({ baseUrl }) => {
+      const token = await register(baseUrl, "file-owner@example.com");
+      const headers = {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token
+      };
+      const created = await json(baseUrl, "/api/files", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ name: "notes.txt", contentText: "first version" })
+      });
+      assert.equal(created.response.status, 201);
+      const id = created.body.file.id;
+
+      const updated = await json(baseUrl, "/api/files/" + id, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ contentText: "second version" })
+      });
+      assert.equal(updated.response.status, 200);
+
+      const fetched = await json(baseUrl, "/api/files/" + id, { headers });
+      assert.equal(fetched.response.status, 200);
+      assert.equal(fetched.body.file.sha256,
+        crypto.createHash("sha256").update("second version").digest("hex"));
+      assert.equal(fetched.body.file.sizeBytes, Buffer.byteLength("second version"));
+    });
+  });
+
+  it("rejects an empty replacement file name", async () => {
+    await withServer(async ({ baseUrl }) => {
+      const token = await register(baseUrl, "file-name-owner@example.com");
+      const headers = {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token
+      };
+      const created = await json(baseUrl, "/api/files", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ name: "notes.txt", contentText: "content" })
+      });
+      const updated = await json(baseUrl, "/api/files/" + created.body.file.id, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ name: "   " })
+      });
+      assert.equal(updated.response.status, 400);
+      assert.match(updated.body.error, /file name/i);
+    });
+  });
+});
+
 describe("world presence", () => {
   it("lets two signed-in clients see each other", async () => {
     await withServer(async ({ baseUrl }) => {
