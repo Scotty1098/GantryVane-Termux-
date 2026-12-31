@@ -19,6 +19,13 @@ const BODIES: Body[] = [
   { name: 'Eris', kind: 'Dwarf planet', radius: 0.4, distance: 122, color: 0xd8d8d3, period: 558, note: 'Massive distant dwarf planet in the scattered disc; has one known moon.' },
 ]
 
+const JPL_TARGETS: Record<string, string> = {
+  'Voyager 1': '-31', 'Voyager 2': '-32', 'Cassini': '-82', 'Juno': '-61', 'New Horizons': '-98',
+  Mercury: '199', Venus: '299', Earth: '399', Mars: '499',
+  Jupiter: '599', Saturn: '699', Uranus: '799', Neptune: '899',
+  Ceres: '1;', Pluto: '999', Haumea: '136108;', Makemake: '136472;', Eris: '136199;',
+}
+
 export function SolarSystem3D() {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const [selected, setSelected] = useState<Body>(BODIES[2])
@@ -81,12 +88,6 @@ export function SolarSystem3D() {
 
     const planetMeshes: Array<{ body: Body; pivot: THREE.Group; mesh: THREE.Mesh }> = []
     const liveVectors = new Map<string, THREE.Vector3>()
-    const jplTargets: Record<string, string> = {
-      'Voyager 1': '-31', 'Voyager 2': '-32', 'Cassini': '-82', 'Juno': '-61', 'New Horizons': '-98',
-      Mercury: '199', Venus: '299', Earth: '399', Mars: '499',
-      Jupiter: '599', Saturn: '699', Uranus: '799', Neptune: '899',
-      Ceres: '1;', Pluto: '999', Haumea: '136108;', Makemake: '136472;', Eris: '136199;',
-    }
     const orbitMaterial = new THREE.MeshBasicMaterial({ color: 0x6c839d, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
     BODIES.forEach((body, index) => {
       const orbit = new THREE.Mesh(new THREE.RingGeometry(body.distance - 0.025, body.distance + 0.025, 160), orbitMaterial)
@@ -329,7 +330,7 @@ export function SolarSystem3D() {
         <span className="pill">LIVE 3D MODEL</span>
       </div>
       <div ref={hostRef} className="solar-system-canvas" aria-label="Interactive 3D model of the Solar System with JPL ephemeris positions, asteroid belt and Kuiper Belt. Drag to rotate and scroll to zoom; select a planet for information." />
-      <JplEphemerisBridge hostRef={hostRef} targets={jplTargets} />
+      <JplEphemerisBridge hostRef={hostRef} targets={JPL_TARGETS} />
       <div className="row" style={{ flexWrap: 'wrap' }}>
         <button className="tab" onClick={() => setRunning((value) => !value)}>{running ? 'Pause orbits' : 'Resume orbits'}</button>
         <label className="field">Orbit speed<input type="range" min="0.25" max="4" step="0.25" defaultValue="1" onChange={(event) => setSpeedScale(Number(event.target.value))} /></label>
