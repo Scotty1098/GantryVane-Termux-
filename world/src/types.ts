@@ -1,6 +1,5 @@
 export type RouteId =
   | 'welcome'
-  | 'chat'
   | 'lab'
   | 'relay'
   | 'sim'
