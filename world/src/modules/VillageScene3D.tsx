@@ -600,7 +600,7 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
   return (
     <div className="village-3d-shell">
       <div ref={hostRef} className="village-3d-canvas" aria-label="Interactive town and city environment with a dense urban center and surrounding neighborhoods. Drag to orbit and scroll to zoom. In VR, point a controller and press its select trigger to highlight an object; use thumbsticks to move and look." />
-      <div className="village-3d-hint">3D Towns & Cities · drag to orbit · pinch or scroll to zoom · gamepad: left stick move, right stick look, triggers zoom, A reset · VR: thumbsticks move/look, point and press trigger to select</div>
+      <div className="village-3d-hint">GANTRY NEW EARTH · living city preview · animated traffic and pedestrian agents · drag to orbit · pinch or scroll to zoom · gamepad and VR controls supported</div>
     </div>
   )
 }
