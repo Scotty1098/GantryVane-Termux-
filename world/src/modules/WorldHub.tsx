@@ -73,7 +73,7 @@ import { drawWeather } from './weatherDraw'
 import { ChurchPanel } from './ChurchPanel'
 import { EconomyPanel } from './EconomyPanel'
 import { VillageScene3D } from './VillageScene3D'
-import { WorldDeviceSupport } from './WorldDeviceSupport'
+import { WorldDeviceSupport, type WorldXRSession } from './WorldDeviceSupport'
 import { WorldPrinterSupport } from './WorldPrinterSupport'
 
 type ViewId = 'village' | 'region' | 'globe' | 'space'
@@ -114,6 +114,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
     return section === 'home3d' || section === 'world3d' || section === 'innovation'
   })
   const [vrImmersive, setVrImmersive] = useState(false)
+  const [xrSession, setXrSession] = useState<WorldXRSession | null>(null)
   const [vrSnap, setVrSnap] = useState(true)
   const [vrVignette, setVrVignette] = useState(true)
   const vrHost = useRef<HTMLDivElement | null>(null)
@@ -1476,11 +1477,11 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
         }}>Log Mood Check-In to AI Notes</button>
       </div>
 
-      <WorldDeviceSupport />
+      <WorldDeviceSupport onSessionStart={(session) => { setView('village'); setXrSession(session) }} onSessionEnd={() => setXrSession(null)} />
       <WorldPrinterSupport />
 
       <div className="world-map-wrap">
-      {view === 'village' && <VillageScene3D tiles={world.tiles} />}
+      {view === 'village' && <VillageScene3D tiles={world.tiles} xrSession={xrSession} />}
       <canvas
         ref={canvasRef}
         style={view === 'village' ? { display: 'none' } : undefined}
