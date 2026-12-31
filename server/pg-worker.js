@@ -1,9 +1,27 @@
 const { parentPort, workerData } = require("worker_threads");
-const { Client } = require("pg");
+const { Pool } = require("pg");
+const { shouldRetryQuery } = require("./pg-retry");
 
-const client = new Client({
+const pool = new Pool({
   connectionString: workerData.connectionString,
-  ssl: workerData.ssl
+  ssl: workerData.ssl,
+  max: 4,
+  idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 10_000,
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10_000,
+  statement_timeout: 15_000,
+  query_timeout: 15_000
+});
+
+pool.on("error", error => {
+  console.error("Postgres pool discarded a broken connection:", error.message);
+});
+
+pool.on("connect", client => {
+  client.on("error", error => {
+    console.error("Postgres client connection error:", error.message);
+  });
 });
 
 function writeResponse(lock, bytes, payload) {
@@ -20,26 +38,56 @@ function writeResponse(lock, bytes, payload) {
   Atomics.notify(lock, 0);
 }
 
+function signalReady(payload) {
+  if (!workerData.readySab) {
+    parentPort.postMessage(payload.ok ? { ready: true } : { ready: false, error: payload.error });
+    return;
+  }
+  const lock = new Int32Array(workerData.readySab, 0, 2);
+  const bytes = new Uint8Array(workerData.readySab, 8);
+  writeResponse(lock, bytes, payload);
+}
+
+async function queryWithRetry(sql, params, allowRetry) {
+  try {
+    return await pool.query(sql, params);
+  } catch (error) {
+    if (!allowRetry || !shouldRetryQuery(sql, error)) throw error;
+    return pool.query(sql, params);
+  }
+}
+
+let queue = Promise.resolve();
+
 async function main() {
-  await client.connect();
-  parentPort.on("message", async message => {
-    const lock = new Int32Array(message.sab, 0, 2);
-    const bytes = new Uint8Array(message.sab, 8);
-    try {
-      const result = await client.query(message.sql, message.params || []);
-      writeResponse(lock, bytes, {
-        ok: true,
-        rows: result.rows,
-        fields: result.fields.map(field => field.name),
-        rowCount: result.rowCount
-      });
-    } catch (error) {
-      writeResponse(lock, bytes, { ok: false, error: error.message });
-    }
+  const client = await pool.connect();
+  try {
+    await client.query("SELECT 1");
+  } finally {
+    client.release();
+  }
+
+  parentPort.on("message", message => {
+    queue = queue.then(async () => {
+      const lock = new Int32Array(message.sab, 0, 2);
+      const bytes = new Uint8Array(message.sab, 8);
+      try {
+        const result = await queryWithRetry(message.sql, message.params || [], message.retry !== false);
+        writeResponse(lock, bytes, {
+          ok: true,
+          rows: result.rows,
+          fields: result.fields.map(field => field.name),
+          rowCount: result.rowCount
+        });
+      } catch (error) {
+        writeResponse(lock, bytes, { ok: false, error: error.message });
+      }
+    }).catch(() => {});
   });
-  parentPort.postMessage({ ready: true });
+
+  signalReady({ ok: true });
 }
 
 main().catch(error => {
-  parentPort.postMessage({ ready: false, error: error.message });
+  signalReady({ ok: false, error: error.message });
 });
