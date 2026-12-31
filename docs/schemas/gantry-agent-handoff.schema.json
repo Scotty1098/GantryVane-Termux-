@@ -27,7 +27,8 @@
     },
     "issue_url": {
       "type": "string",
-      "format": "uri"
+      "format": "uri",
+      "pattern": "^https://[^\\s]+$"
     },
     "owner": {
       "enum": [
@@ -114,14 +115,16 @@
           },
           "evidence_url": {
             "type": "string",
-            "format": "uri"
+            "format": "uri",
+            "pattern": "^https://[^\\s]+$"
           }
         }
       }
     },
     "pull_request_url": {
       "type": "string",
-      "format": "uri"
+      "format": "uri",
+      "pattern": "^https://[^\\s]+$"
     },
     "final_commit": {
       "type": "string",
