@@ -17,6 +17,19 @@ function seeded(row: number, col: number, salt = 0) {
 
 export function VillageScene3D({ tiles, xrSession = null }: Props) {
   const hostRef = useRef<HTMLDivElement | null>(null)
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
+  const xrSessionRef = useRef(xrSession)
+
+  useEffect(() => {
+    xrSessionRef.current = xrSession
+    const activeRenderer = rendererRef.current
+    if (activeRenderer && xrSession) {
+      activeRenderer.xr.enabled = true
+      void activeRenderer.xr.setSession(xrSession as Parameters<typeof activeRenderer.xr.setSession>[0]).catch(() => {
+        // Keep the desktop scene usable if the headset session cannot bind.
+      })
+    }
+  }, [xrSession])
 
   useEffect(() => {
     const host = hostRef.current
@@ -249,6 +262,8 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
       host.innerHTML = '<div class="scene-fallback">This device could not start WebGL 3D. Try the 3D scene on a browser with hardware acceleration enabled.</div>'
       return
     }
+    rendererRef.current = renderer
+    renderer.xr.enabled = true
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25))
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
@@ -317,9 +332,9 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
     renderer.setAnimationLoop(() => {
       if (alive) renderer.render(scene, camera)
     })
-    if (xrSession) {
-      void renderer.xr.setSession(xrSession as Parameters<typeof renderer.xr.setSession>[0]).catch(() => {
-        // The device panel reports session state; keep the desktop scene usable if XR binding fails.
+    if (xrSessionRef.current) {
+      void renderer.xr.setSession(xrSessionRef.current as Parameters<typeof renderer.xr.setSession>[0]).catch(() => {
+        // Keep the desktop scene usable if the headset session cannot bind.
       })
     }
 
@@ -340,10 +355,11 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
         }
       })
       renderer.setAnimationLoop(null)
+      if (rendererRef.current === renderer) rendererRef.current = null
       renderer.dispose()
       renderer.domElement.remove()
     }
-  }, [tiles, xrSession])
+  }, [tiles]
 
   return (
     <div className="village-3d-shell">
