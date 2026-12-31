@@ -1,9 +1,13 @@
 function isWriteQuery(sql) {
-  return /^\s*(INSERT|UPDATE|DELETE)\b/i.test(String(sql || ""));
+  // PostgreSQL data-modifying CTEs begin with WITH. Until SQL is parsed
+  // structurally, treat every WITH statement as non-retryable so a write
+  // hidden inside a CTE can never be replayed after an ambiguous disconnect.
+  return /^\s*(INSERT|UPDATE|DELETE|WITH)\b/i.test(String(sql || ""));
 }
 
 function isReadQuery(sql) {
-  return /^\s*(SELECT|WITH|SHOW|EXPLAIN)\b/i.test(String(sql || ""));
+  // WITH is deliberately excluded: it may contain INSERT/UPDATE/DELETE.
+  return /^\s*(SELECT|SHOW|EXPLAIN)\b/i.test(String(sql || ""));
 }
 
 function neverReachedServer(error) {
