@@ -25,16 +25,20 @@ const secretNames = [
   "DATABASE_URL",
   "GANTRY_CONTACTS_ENCRYPTION_KEY"
 ];
-for (const name of secretNames) {
-  const configured = Boolean(process.env[name] && process.env[name].trim());
-  check(`Configuration: ${name}`, true, configured ? "configured (value hidden)" : "not configured (optional; value never printed)");
-}
+const configuration = secretNames.map((name) => ({
+  name,
+  configured: Boolean(process.env[name] && process.env[name].trim())
+}));
 
 let failed = 0;
 console.log("\nGANTRY Engineering Doctor");
 console.log("=========================");
 for (const item of checks) {
-  console.log(`${item.ok ? "PASS" : "FAIL"}  ${item.name} — ${item.detail}`);
+  console.log(`\\nResult: ${checks.length - failed}/${checks.length} structural checks passed.`);
+console.log("\\nOptional configuration (values hidden):");
+for (const item of configuration) {
+  console.log(`INFO  ${item.name} — ${item.configured ? "configured" : "not configured"}`);
+}
   if (!item.ok) failed++;
 }
 console.log(`\nResult: ${checks.length - failed}/${checks.length} checks passed.`);
