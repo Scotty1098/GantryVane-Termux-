@@ -498,7 +498,7 @@ function NevadaPublicCameraPanel() {
         Number.isSafeInteger(camera.id) &&
         typeof camera.roadway === 'string' &&
         typeof camera.viewerUrl === 'string' &&
-        /^https:\/\/(www\\.)?nvroads\\.com\//i.test(camera.viewerUrl)
+        /^https:\/\/(www\.)?nvroads\.com\//i.test(camera.viewerUrl)
       ) : []
       setCameras(valid)
       setStatus(valid.length
