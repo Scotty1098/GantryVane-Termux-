@@ -30,6 +30,7 @@ const { ensurePersonalDataSchema } = require("./personal-data-schema");
 const { registerPhoneRoutes } = require("./phone");
 const { registerPhoneContactsRoutes } = require("./phone-contacts");
 const { registerPersonalAIRoutes } = require("./personal-ai");
+const { registerLocalBotRoutes } = require("./local-bot");
 const { registerPersonalDataRoutes } = require("./personal-data");
 const { registerPaymentRoutes } = require("./payments");
 const { registerAnnouncementRoutes, seedFounderAnnouncements } = require("./announcements");
@@ -224,6 +225,8 @@ async function startServer(options = {}) {
     authenticate,
     rateLimit
   });
+
+  registerLocalBotRoutes(app, authenticate);
 
   registerMessagingRoutes(app, {
   db,
