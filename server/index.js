@@ -17,6 +17,7 @@ const {
   createSessionToken,
   hashSessionToken
 } = require("./security");
+const { registerAgencyDemoRoutes } = require("./agency-demo");
 const { ensurePersonalAISchema } = require("./personal-ai-schema");
 const { ensureInvitationSchema } = require("./invitation-schema");
 const { ensureMessagingSchema } = require("./messaging-schema");
@@ -129,6 +130,7 @@ async function startServer(options = {}) {
     }
   }));
   app.use(express.urlencoded({ extended: false }));
+  registerAgencyDemoRoutes(app);
 
   app.use("/api/", rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -1075,6 +1077,12 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
   });
 
   const path = require("path");
+  const agencyDemoDist = path.join(__dirname, "../agency-demo");
+  app.use("/agency-demo", express.static(agencyDemoDist));
+  app.get(/^\/agency-demo(?:\/.*)?$/, (req, res) => {
+    res.sendFile(path.join(agencyDemoDist, "index.html"));
+  });
+
   const worldDist = path.join(__dirname, "../world/dist");
   app.use("/world", express.static(worldDist));
   app.get(/^\/world(?:\/.*)?$/, (req, res) => {
