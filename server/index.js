@@ -81,7 +81,7 @@ async function startServer(options = {}) {
   ensureAgencyAccessSchema(db, save);
   ensureFounderSchema(db, save);
 
-  if (process.env.RENDER || process.env.NODE_ENV === "production" || process.env.TRUST_PROXY === "1") {
+  if (process.env.NODE_ENV === "production" || process.env.TRUST_PROXY === "1") {
     app.set("trust proxy", 1);
   }
 
@@ -102,7 +102,6 @@ async function startServer(options = {}) {
     const origin = req.headers.origin;
     const allowed = new Set([
       process.env.PUBLIC_BASE_URL,
-      "https://gantryvane-termux.onrender.com",
       "https://localhost",
       "capacitor://localhost",
       "http://localhost",
