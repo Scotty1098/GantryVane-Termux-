@@ -22,6 +22,8 @@ async function hashPassword(password) {
 
 async function verifyPassword(password, stored) {
   if (typeof password !== "string" ||
+      password.length < 12 ||
+      password.length > 128 ||
       typeof stored !== "string") {
     return false;
   }
