@@ -356,3 +356,42 @@ a { color: #00e5ff; }
   .gantry-workshop-card { min-height: 118px; padding: 11px; }
   .gantry-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+
+/* Dedicated bottom navigation: Workshops lives at the bottom, not in the top tabs. */
+.gantry-bottom-nav {
+  position: sticky;
+  bottom: max(0px, env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  margin: 18px -4px 0;
+  background: rgba(7, 19, 33, .96);
+  border-top: 1px solid #24516a;
+  backdrop-filter: blur(14px);
+}
+.gantry-bottom-nav button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: min(100%, 360px);
+  min-height: 50px;
+  border-radius: 14px;
+  background: linear-gradient(110deg, #10334b, #07516a);
+  border: 1px solid #00bcd4;
+  color: #eafaff;
+  font-weight: 700;
+}
+.gantry-bottom-nav button span {
+  color: #43d9ff;
+  font-size: 21px;
+}
+.gantry-bottom-nav button.active {
+  border-color: #00e5ff;
+  box-shadow: 0 0 0 1px rgba(0, 229, 255, .25);
+}
+@media (min-width: 900px) {
+  .gantry-bottom-nav { margin-top: 24px; }
+}
