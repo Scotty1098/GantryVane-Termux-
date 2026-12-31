@@ -14,15 +14,16 @@ export function WorldDeviceSupport() {
   useEffect(() => {
     const refresh = () => {
       const pads = Array.from(navigator.getGamepads?.() ?? []).filter((pad): pad is Gamepad => Boolean(pad && pad.connected))
-      setControllers(pads.map((pad) => pad.id || 'Bluetooth game controller'))
+      const nextControllers = pads.map((pad) => pad.id || 'Bluetooth game controller')
+      setControllers((current) => current.length === nextControllers.length && current.every((id, index) => id === nextControllers[index]) ? current : nextControllers)
     }
     const connected = () => refresh()
     const disconnected = () => refresh()
     window.addEventListener('gamepadconnected', connected)
     window.addEventListener('gamepaddisconnected', disconnected)
-    let frame = 0
-    const poll = () => { refresh(); frame = requestAnimationFrame(poll) }
-    frame = requestAnimationFrame(poll)
+    // Gamepad connection state does not need a render-rate poll. Check periodically
+    // for browsers that omit connection events, and only update React when IDs change.
+    const poll = window.setInterval(refresh, 1000)
 
     const xr = (navigator as NavigatorWithXR).xr
     if (!xr) {
@@ -35,7 +36,7 @@ export function WorldDeviceSupport() {
     }
 
     return () => {
-      cancelAnimationFrame(frame)
+      window.clearInterval(poll)
       window.removeEventListener('gamepadconnected', connected)
       window.removeEventListener('gamepaddisconnected', disconnected)
       void sessionRef.current?.end()
