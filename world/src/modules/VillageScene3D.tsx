@@ -32,7 +32,7 @@ export function VillageScene3D({ tiles }: Props) {
     const target = new THREE.Vector3(0, 0, 0)
     let yaw = -0.62
     let pitch = 0.82
-    let distance = 34
+    let distance = 46
     const placeCamera = () => {
       camera.position.set(
         target.x + Math.sin(yaw) * Math.cos(pitch) * distance,
@@ -56,7 +56,7 @@ export function VillageScene3D({ tiles }: Props) {
 
     const rows = Math.max(tiles.length, 8)
     const cols = Math.max(...tiles.map((row) => row.length), 8)
-    const cell = 3.2
+    const cell = 4.2
     const width = cols * cell
     const depth = rows * cell
     const terrainGeo = new THREE.PlaneGeometry(width + 18, depth + 18, Math.max(24, cols * 2), Math.max(24, rows * 2))
@@ -96,24 +96,30 @@ export function VillageScene3D({ tiles }: Props) {
 
     const addBuilding = (x: number, z: number, row: number, col: number, kind: string) => {
       const commercial = ['school', 'library', 'restaurant', 'market', 'clinic', 'bank', 'terminal', 'hangar', 'workshop', 'hall', 'chapel', 'tower', 'highbay', 'mission'].includes(kind)
-      const w = commercial ? 2.15 : 1.55 + seeded(row, col) * 0.35
-      const d = commercial ? 2.0 : 1.55
-      const h = commercial ? 1.7 + seeded(row, col, 2) * 0.7 : 1.25 + seeded(row, col, 3) * 0.65
+      const centerDistance = Math.hypot(row - (rows - 1) / 2, col - (cols - 1) / 2) / Math.max(1, Math.hypot(rows, cols) / 2)
+      const urbanCore = Math.max(0, 1 - centerDistance * 1.65)
+      const highRise = commercial && urbanCore > 0.28 && seeded(row, col, 8) > 0.24
+      const w = highRise ? 1.9 + seeded(row, col, 9) * 0.8 : commercial ? 2.5 : 2.0 + seeded(row, col) * 0.45
+      const d = highRise ? 1.9 + seeded(row, col, 10) * 0.6 : commercial ? 2.35 : 1.9
+      const h = highRise
+        ? 5.5 + urbanCore * 8 + seeded(row, col, 2) * 5
+        : commercial ? 2.8 + urbanCore * 2.5 + seeded(row, col, 2) * 1.2
+          : 1.8 + urbanCore * 2.4 + seeded(row, col, 3) * 1.1
       const building = new THREE.Group()
       const wall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: wallColors[Math.floor(seeded(row, col, 4) * wallColors.length)], roughness: 0.88 }))
       wall.position.y = h / 2
       wall.castShadow = true
       wall.receiveShadow = true
       building.add(wall)
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, commercial ? 0.42 : 0.7, 4), new THREE.MeshStandardMaterial({ color: roofColors[Math.floor(seeded(row, col, 5) * roofColors.length)], roughness: 0.9 }))
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, highRise ? 0.22 : commercial ? 0.42 : 0.7, 4), new THREE.MeshStandardMaterial({ color: roofColors[Math.floor(seeded(row, col, 5) * roofColors.length)], roughness: 0.9 }))
       roof.rotation.y = Math.PI / 4
-      roof.position.y = h + (commercial ? 0.18 : 0.3)
+      roof.position.y = h + (highRise ? 0.1 : commercial ? 0.18 : 0.3)
       roof.scale.set(1, 0.75, 1)
       roof.castShadow = true
       building.add(roof)
       const windowMat = new THREE.MeshStandardMaterial({ color: 0x9ed5df, emissive: 0x19333a, roughness: 0.35 })
       for (const side of [-1, 1]) {
-        const window = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.38, 0.035), windowMat)
+        const window = new THREE.Mesh(new THREE.BoxGeometry(highRise ? 0.24 : 0.34, highRise ? 0.28 : 0.38, 0.035), windowMat)
         window.position.set(side * w * 0.23, h * 0.58, d / 2 + 0.02)
         building.add(window)
       }
@@ -280,8 +286,8 @@ export function VillageScene3D({ tiles }: Props) {
 
   return (
     <div className="village-3d-shell">
-      <div ref={hostRef} className="village-3d-canvas" aria-label="Interactive three-dimensional village. Drag to orbit and scroll to zoom." />
-      <div className="village-3d-hint">3D Village · drag to orbit · pinch or scroll to zoom</div>
+      <div ref={hostRef} className="village-3d-canvas" aria-label="Interactive town and city environment with a dense urban center and surrounding neighborhoods. Drag to orbit and scroll to zoom." />
+      <div className="village-3d-hint">3D Towns & Cities · urban center · neighborhoods · drag to orbit · pinch or scroll to zoom</div>
     </div>
   )
 }
