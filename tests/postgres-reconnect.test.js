@@ -16,6 +16,11 @@ describe("postgres retry policy", () => {
     assert.equal(shouldRetryQuery("INSERT INTO users (email) VALUES ('a')", dropped), false);
     assert.equal(shouldRetryQuery("UPDATE users SET email = 'b'", dropped), false);
     assert.equal(shouldRetryQuery("DELETE FROM users WHERE id = 1", dropped), false);
+    // A WITH clause may contain a data-modifying CTE; conservatively do not
+    // retry any WITH statement until the SQL can be classified structurally.
+    assert.equal(shouldRetryQuery("WITH changed AS (UPDATE users SET email = 'c' RETURNING *) SELECT * FROM changed", dropped), false);
+    assert.equal(shouldRetryQuery("WITH removed AS (DELETE FROM users RETURNING *) SELECT * FROM removed", dropped), false);
+    assert.equal(shouldRetryQuery("WITH items AS (SELECT 1) SELECT * FROM items", dropped), false);
     const refused = new Error("connect ECONNREFUSED 127.0.0.1:5432");
     refused.code = "ECONNREFUSED";
     assert.equal(shouldRetryQuery("SELECT 1", refused), true);
