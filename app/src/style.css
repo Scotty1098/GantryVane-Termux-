@@ -286,3 +286,73 @@ a { color: #00e5ff; }
   .gantry-world-command-form button { width: 100%; }
   #gantryWorldPreview { height: 390px; }
 }
+
+
+/* Dedicated AI World and bottom Workshops navigation */
+.gantry-tabs {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.gantry-tabs button {
+  min-width: 0;
+  padding: 11px 8px;
+}
+.gantry-world-command[hidden],
+.gantry-workshops[hidden] { display: none !important; }
+.gantry-workshops {
+  margin: 18px 0 0;
+  padding: 18px;
+  border: 1px solid #24516a;
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(8, 29, 48, .98), rgba(8, 18, 34, .98));
+}
+.gantry-workshops-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.gantry-workshops-heading h2 { margin: 0; }
+.gantry-workshops-heading p { margin: 5px 0 0; color: #a7bacb; font-size: 13px; }
+.gantry-workshop-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.gantry-workshop-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+  min-height: 132px;
+  padding: 14px;
+  text-align: left;
+  color: #eefaff;
+  background: #102b42;
+  border: 1px solid #23617a;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.gantry-workshop-card:hover,
+.gantry-workshop-card:focus-visible {
+  border-color: #00d5ff;
+  background: #123951;
+}
+.gantry-workshop-card strong { font-size: 14px; }
+.gantry-workshop-card small { color: #a7bacb; line-height: 1.4; }
+.gantry-workshop-icon {
+  color: #43d9ff;
+  font-size: 23px;
+  line-height: 1;
+}
+@media (max-width: 900px) {
+  .gantry-workshop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gantry-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .gantry-workshop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gantry-workshop-card { min-height: 118px; padding: 11px; }
+  .gantry-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

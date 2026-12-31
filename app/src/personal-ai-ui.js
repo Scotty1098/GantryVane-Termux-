@@ -138,18 +138,32 @@ export async function renderPersonalAI(app, profile = {}) {
       </div>
 
       <nav class="gantry-tabs" aria-label="GANTRY sections">
-        <button type="button" data-gantry-tab="chat" class="active">Chat</button>
+        <button type="button" data-gantry-tab="chat" class="active">Personal AI</button>
         <button type="button" data-gantry-tab="timer">Timer</button>
         <button type="button" data-gantry-tab="bluetooth">Bluetooth</button>
-        <button type="button" data-gantry-tab="math">Math</button>
-        <button type="button" data-gantry-tab="code">Code</button>
-        <button type="button" data-gantry-tab="terminal">Terminal</button>
-        <button type="button" data-gantry-tab="print">Print</button>
+        <button type="button" data-gantry-tab="world">AI World</button>
+        <button type="button" data-gantry-tab="workshops">Workshops</button>
         <button type="button" data-gantry-tab="tools">Tools</button>
       </nav>
       <p id="gantryTimerAlert" class="gantry-timer-alert" hidden></p>
 
-      <section class="gantry-world-command" aria-label="AI World Command Center">
+
+
+      <section id="gantryOnboarding" class="workspace-card" hidden>
+        <h2>Welcome to GANTRY Personal AI</h2>
+        <p>This app is free. Every signed-in user gets chat, memory, notes, files, goals, translation, and voice.</p>
+        <ol>
+          <li>Talk in the chat box, or press Speak to dictate.</li>
+          <li>Say “Remember this: …” to save a personal memory.</li>
+          <li>Use Coding, Research, Writing, or Translation modes when you want a focused reply.</li>
+          <li>Turn on spoken replies if you want GANTRY to talk back.</li>
+          <li>Hey Gantry is optional and only listens while this app is open.</li>
+          <li>Open Timer for countdowns and a stopwatch, or say “set a timer for 10 minutes”.</li>
+        </ol>
+        <button id="gantryOnboardingDone" type="button">Got it</button>
+      </section>
+
+            <section id="gantryWorldPanel" class="gantry-world-command" hidden aria-label="AI World Command Center">
         <div class="gantry-world-command-heading">
           <div>
             <h2>AI World Command Center</h2>
@@ -168,20 +182,6 @@ export async function renderPersonalAI(app, profile = {}) {
         </div>
         <iframe id="gantryWorldPreview" title="Live GANTRY AI World simulation" src="/world/#/world?section=home3d&embedded=personal-ai" loading="lazy" allow="fullscreen; autoplay"></iframe>
         <p class="gantry-small">Simulation view · AI residents and activity are virtual and run inside AI World.</p>
-      </section>
-
-      <section id="gantryOnboarding" class="workspace-card" hidden>
-        <h2>Welcome to GANTRY Personal AI</h2>
-        <p>This app is free. Every signed-in user gets chat, memory, notes, files, goals, translation, and voice.</p>
-        <ol>
-          <li>Talk in the chat box, or press Speak to dictate.</li>
-          <li>Say “Remember this: …” to save a personal memory.</li>
-          <li>Use Coding, Research, Writing, or Translation modes when you want a focused reply.</li>
-          <li>Turn on spoken replies if you want GANTRY to talk back.</li>
-          <li>Hey Gantry is optional and only listens while this app is open.</li>
-          <li>Open Timer for countdowns and a stopwatch, or say “set a timer for 10 minutes”.</li>
-        </ol>
-        <button id="gantryOnboardingDone" type="button">Got it</button>
       </section>
 
       <div class="gantry-layout">
@@ -304,6 +304,37 @@ export async function renderPersonalAI(app, profile = {}) {
         <div id="gantryBluetoothHost" hidden></div>
         ${makerPanelsHtml()}
       </div>
+      <section id="gantryWorkshops" class="gantry-workshops" hidden aria-label="Workshops">
+        <div class="gantry-workshops-heading">
+          <div>
+            <h2>Workshops</h2>
+            <p>Open a built-in workspace. More specialist labs can be added as their tools are ready.</p>
+          </div>
+          <span class="gantry-small">Build · Learn · Create</span>
+        </div>
+        <div class="gantry-workshop-grid">
+          <button type="button" class="gantry-workshop-card" data-workshop="research">
+            <span class="gantry-workshop-icon" aria-hidden="true">⌕</span>
+            <strong>Research Lab</strong><small>Open Research mode in Personal AI</small>
+          </button>
+          <button type="button" class="gantry-workshop-card" data-workshop="code">
+            <span class="gantry-workshop-icon" aria-hidden="true">⌘</span>
+            <strong>Coding Lab</strong><small>Run JavaScript, Python and Lua</small>
+          </button>
+          <button type="button" class="gantry-workshop-card" data-workshop="math">
+            <span class="gantry-workshop-icon" aria-hidden="true">∑</span>
+            <strong>Math Lab</strong><small>Calculate and solve equations</small>
+          </button>
+          <button type="button" class="gantry-workshop-card" data-workshop="terminal">
+            <span class="gantry-workshop-icon" aria-hidden="true">›_</span>
+            <strong>Terminal</strong><small>Use the safe virtual shell</small>
+          </button>
+          <button type="button" class="gantry-workshop-card" data-workshop="print">
+            <span class="gantry-workshop-icon" aria-hidden="true">▧</span>
+            <strong>Maker &amp; 3D Print</strong><small>Create and review blueprints</small>
+          </button>
+        </div>
+      </section>
     </section>
   `;
 
@@ -333,6 +364,8 @@ export async function renderPersonalAI(app, profile = {}) {
     const timer = document.querySelector("#gantryTimerPanel");
     const bluetooth = document.querySelector("#gantryBluetoothHost");
     const tools = document.querySelector(".gantry-sidebar");
+    const world = document.querySelector("#gantryWorldPanel");
+    const workshops = document.querySelector("#gantryWorkshops");
     const extra = {
       math: document.querySelector("#gantryMathPanel"),
       code: document.querySelector("#gantryCodePanel"),
@@ -348,6 +381,8 @@ export async function renderPersonalAI(app, profile = {}) {
     Object.entries(extra).forEach(([name, panel]) => {
       if (panel) panel.hidden = tab !== name;
     });
+    if (world) world.hidden = tab !== "world";
+    if (workshops) workshops.hidden = tab !== "workshops";
     const hideTools = tab !== "chat" && tab !== "tools";
     tools.hidden = hideTools && window.matchMedia("(max-width: 650px)").matches;
     if (tab === "tools") tools.hidden = false;
@@ -674,6 +709,18 @@ export async function renderPersonalAI(app, profile = {}) {
 
   document.querySelectorAll("[data-gantry-tab]").forEach(button => {
     button.addEventListener("click", () => showTab(button.dataset.gantryTab));
+  });
+  document.querySelectorAll("[data-workshop]").forEach(button => {
+    button.addEventListener("click", () => {
+      const workshop = button.dataset.workshop;
+      if (workshop === "research") {
+        modeSelect.value = "research";
+        showTab("chat");
+        input.focus();
+        return;
+      }
+      showTab(workshop);
+    });
   });
   document.querySelector("#gantryOpenTimer").addEventListener("click", () => showTab("timer"));
 
