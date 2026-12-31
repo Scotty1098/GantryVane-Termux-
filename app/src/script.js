@@ -36,6 +36,13 @@ function home() {
     </header>
     <h2>Main Command Center</h2>
     <p class="muted">Your private AI assistant and command interface for GANTRY AI World.</p>
+    <section class="workspace-card" aria-labelledby="gvAnnouncementsHeading">
+      <h2 id="gvAnnouncementsHeading">Public announcements</h2>
+      <div id="gvAnnouncementList" aria-live="polite">
+        <p>Loading public announcements...</p>
+      </div>
+      <div id="gvAnnouncementEditor"></div>
+    </section>
     <div class="cards">
       ${workspaces.map(p => `
         <button class="workspace-card" data-route="${p[1]}">
@@ -45,7 +52,8 @@ function home() {
       `).join("")}
     </div>
     <p class="gantry-small"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/delete-account">Delete account</a></p>
-  `;
+  
+  loadFounderAnnouncements();`;
   }
 
 async function loadFounderAnnouncements() {
@@ -87,6 +95,7 @@ async function loadFounderAnnouncements() {
     });
     if (!founderResponse.ok) return;
 
+    editor.replaceChildren();
     const form = document.createElement("form");
     const title = document.createElement("input");
     title.name = "title";
