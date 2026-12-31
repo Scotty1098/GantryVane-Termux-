@@ -96,6 +96,26 @@ describe("GANTRY handoff validator CLI", () => {
     }
   });
 
+  it("rejects HTTPS URLs that do not match the schema pattern", () => {
+    for (const issue_url of ["https:example.com", " https://example.com/path", "https://example.com/path ", "https://example.com/a b"]) {
+      const result = runValidator({ ...validRecord, issue_url });
+      assert.equal(result.status, 1, issue_url + ": " + result.stderr);
+      assert.match(result.stderr, /issue_url must be a valid HTTPS URL without whitespace/);
+    }
+  });
+
+  it("rejects malformed pull request and evidence URL strings", () => {
+    const badPullRequest = runValidator({ ...validRecord, pull_request_url: "https:example.com" });
+    assert.equal(badPullRequest.status, 1);
+    assert.match(badPullRequest.stderr, /pull_request_url must be a valid HTTPS URL without whitespace/);
+
+    for (const evidence_url of ["https:example.com", "https://example.com/a b"]) {
+      const result = runValidator({ ...validRecord, tests: [{ command: "npm test", result: "passed", evidence_url }] });
+      assert.equal(result.status, 1, evidence_url + ": " + result.stderr);
+      assert.match(result.stderr, /evidence_url must be a valid HTTPS URL without whitespace/);
+    }
+  });
+
   it("rejects malformed test evidence URLs", () => {
     const result = runValidator({
       ...validRecord,
