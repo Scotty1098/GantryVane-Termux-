@@ -36,7 +36,7 @@ function validateDeploymentRequest(request, project) {
     throw new TypeError("repository must be a GitHub HTTPS repository URL");
   }
   const branch = requireString(request.branch, "branch", 120);
-  if (/^[.-]|\\.\\.|[\s~^:?*[\]\\]/.test(branch)) throw new TypeError("Invalid branch name");
+  if (branch.startsWith(".") || branch.includes("..") || /[\\s~^:?*]/.test(branch) || branch.includes("[") || branch.includes("\\")) throw new TypeError("Invalid branch name");
   const healthCheckPath = request.healthCheckPath || "/";
   if (typeof healthCheckPath !== "string" || !healthCheckPath.startsWith("/") || healthCheckPath.startsWith("//")) {
     throw new TypeError("healthCheckPath must be a local absolute path");
