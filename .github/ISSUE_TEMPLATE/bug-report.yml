@@ -1,0 +1,46 @@
+name: GANTRY Bug Report
+description: Report a reproducible GANTRY defect without exposing private data.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: application
+    attributes:
+      label: Affected application
+      options:
+        - GANTRY Personal AI
+        - GANTRY AI World
+        - Shared infrastructure
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the problem and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open...
+        2. Select...
+        3. Observe...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: App version, device/browser, operating system, and approximate time.
+    validations:
+      required: false
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Safe evidence
+      description: Add redacted logs or screenshots. Never include passwords, API keys, tokens, database URLs, or private user data.
+    validations:
+      required: false
