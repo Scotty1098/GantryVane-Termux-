@@ -236,3 +236,53 @@ a { color: #00e5ff; }
   #gantryBluetoothHost:not([hidden]) ~ .gantry-sidebar,
   .gantry-layout:has(#gantryBluetoothHost:not([hidden])) .gantry-sidebar { display: none; }
 }
+
+
+/* AI World command center and live simulation preview */
+.gantry-world-command {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--border, #334155);
+  border-radius: 16px;
+  background: var(--panel, rgba(15, 23, 42, .72));
+}
+.gantry-world-command-heading,
+.gantry-world-preview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.gantry-world-command-heading h2,
+.gantry-world-preview-heading h3 { margin: 0; }
+.gantry-world-command-heading p { margin: 6px 0 12px; }
+.gantry-world-command-form {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+.gantry-world-command-form input {
+  flex: 1;
+  min-width: 0;
+}
+.gantry-world-command-form button,
+.gantry-world-preview-heading button { width: auto; }
+.gantry-world-preview-heading { margin-top: 16px; }
+#gantryWorldPreview {
+  display: block;
+  width: 100%;
+  height: clamp(320px, 58vw, 560px);
+  margin-top: 10px;
+  border: 1px solid var(--border, #334155);
+  border-radius: 12px;
+  background: #07111f;
+}
+@media (max-width: 650px) {
+  .gantry-world-command { padding: 12px; }
+  .gantry-world-command-form { flex-direction: column; }
+  .gantry-world-command-form button { width: 100%; }
+  #gantryWorldPreview { height: 390px; }
+}
