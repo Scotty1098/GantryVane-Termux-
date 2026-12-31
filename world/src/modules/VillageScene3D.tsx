@@ -26,13 +26,13 @@ export function VillageScene3D({ tiles }: Props) {
     let renderer: THREE.WebGLRenderer
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(0x9fc5d8)
-    scene.fog = new THREE.Fog(0x9fc5d8, 38, 115)
+    scene.fog = new THREE.Fog(0x9fc5d8, 65, 190)
 
-    const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 220)
+    const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 320)
     const target = new THREE.Vector3(0, 0, 0)
     let yaw = -0.62
     let pitch = 0.82
-    let distance = 46
+    let distance = 60
     const placeCamera = () => {
       camera.position.set(
         target.x + Math.sin(yaw) * Math.cos(pitch) * distance,
@@ -59,7 +59,7 @@ export function VillageScene3D({ tiles }: Props) {
     const cell = 4.2
     const width = cols * cell
     const depth = rows * cell
-    const terrainGeo = new THREE.PlaneGeometry(width + 18, depth + 18, Math.max(24, cols * 2), Math.max(24, rows * 2))
+    const terrainGeo = new THREE.PlaneGeometry(width * 2.8 + 40, depth * 2.8 + 40, Math.max(32, cols * 3), Math.max(32, rows * 3))
     terrainGeo.rotateX(-Math.PI / 2)
     const pos = terrainGeo.attributes.position
     for (let i = 0; i < pos.count; i += 1) {
@@ -169,10 +169,10 @@ export function VillageScene3D({ tiles }: Props) {
     // Surrounding districts extend the view beyond one settlement into a connected metro region.
     // Deterministic placement keeps the city layout stable across renders.
     const districtOffsets = [
-      { x: -width * 0.82, z: -depth * 0.7, radius: 0.72, towers: 8 },
-      { x: width * 0.88, z: -depth * 0.62, radius: 0.64, towers: 6 },
-      { x: -width * 0.76, z: depth * 0.78, radius: 0.58, towers: 5 },
-      { x: width * 0.82, z: depth * 0.82, radius: 0.7, towers: 7 },
+      { x: -width * 0.65, z: -depth * 0.58, radius: 0.36, towers: 8 },
+      { x: width * 0.68, z: -depth * 0.55, radius: 0.34, towers: 6 },
+      { x: -width * 0.62, z: depth * 0.64, radius: 0.32, towers: 5 },
+      { x: width * 0.65, z: depth * 0.66, radius: 0.36, towers: 7 },
     ]
     const districtRoadMat = new THREE.MeshStandardMaterial({ color: 0x3c4650, roughness: 0.96 })
     const districtGlass = [
