@@ -1,0 +1,60 @@
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { spawnSync } = require("node:child_process");
+
+const root = path.resolve(__dirname, "..");
+const validator = path.join(root, "scripts", "validate-agent-handoff.mjs");
+
+function runValidator(record) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gantry-handoff-"));
+  const file = path.join(dir, "handoff.json");
+  try {
+    fs.writeFileSync(file, JSON.stringify(record), "utf8");
+    return spawnSync(process.execPath, [validator, file], { encoding: "utf8" });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const validRecord = {
+  protocol_version: "1.0",
+  issue_number: 42,
+  issue_url: "https://github.com/Scotty1098/GantryVane-Termux-/issues/42",
+  owner: "Grok",
+  application: "Shared infrastructure",
+  state: "proposed",
+  base_branch: "main",
+  base_commit: "8b146a978a5841733043927c9ab08d38c31fd214",
+  goal: "Review the secure agent bridge design",
+  acceptance_criteria: ["Document supported authentication", "Add tests"],
+  constraints: ["Do not expose credentials", "Do not change production"]
+};
+
+describe("GANTRY handoff validator CLI", () => {
+  it("accepts a valid handoff record", () => {
+    const result = runValidator(validRecord);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /handoff is valid/);
+  });
+
+  it("rejects invalid states and missing required fields", () => {
+    const result = runValidator({ ...validRecord, state: "done", goal: "" });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Invalid state/);
+  });
+
+  it("rejects non-HTTPS issue links", () => {
+    const result = runValidator({ ...validRecord, issue_url: "http://example.com/issue" });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /issue_url must use HTTPS/);
+  });
+
+  it("returns usage status when no file is supplied", () => {
+    const result = spawnSync(process.execPath, [validator], { encoding: "utf8" });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /Usage:/);
+  });
+});
