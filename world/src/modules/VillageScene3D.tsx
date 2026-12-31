@@ -297,13 +297,18 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
     host.prepend(renderer.domElement)
 
     const xrControllers = [renderer.xr.getController(0), renderer.xr.getController(1)]
+    const xrControllerRays: THREE.Line[] = []
+    const xrSelectHandlers: Array<() => void> = []
     xrControllers.forEach((controller) => {
       const ray = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -12)]),
         new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 }),
       )
+      const handleSelect = () => selectFromController(controller)
+      xrControllerRays.push(ray)
+      xrSelectHandlers.push(handleSelect)
       controller.add(ray)
-      controller.addEventListener('select', () => selectFromController(controller))
+      controller.addEventListener('select', handleSelect)
       scene.add(controller)
     })
 
@@ -432,7 +437,18 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
           else material.dispose()
         }
       })
-      xrControllers.forEach((controller) => {
+      if (selectedMaterial) {
+        selectedMaterial.emissive.copy(selectedOriginalEmissive)
+        selectedMaterial.emissiveIntensity = selectedOriginalEmissiveIntensity
+        selectedMaterial = null
+      }
+      xrControllers.forEach((controller, index) => {
+        controller.removeEventListener('select', xrSelectHandlers[index])
+        controller.remove(xrControllerRays[index])
+        xrControllerRays[index].geometry.dispose()
+        const rayMaterial = xrControllerRays[index].material
+        if (Array.isArray(rayMaterial)) rayMaterial.forEach((material) => material.dispose())
+        else rayMaterial.dispose()
         scene.remove(controller)
       })
       renderer.setAnimationLoop(null)
