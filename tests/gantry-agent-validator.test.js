@@ -81,6 +81,21 @@ describe("GANTRY handoff validator CLI", () => {
     }
   });
 
+
+  it("rejects blank branch names and blank required text fields", () => {
+    for (const patch of [
+      { branch: "" },
+      { branch: "   " },
+      { base_branch: "   " },
+      { goal: "   " },
+      { acceptance_criteria: ["   "] },
+      { constraints: [""] }
+    ]) {
+      const result = runValidator({ ...validRecord, ...patch });
+      assert.equal(result.status, 1, JSON.stringify(patch) + ": " + result.stderr);
+    }
+  });
+
   it("rejects malformed test evidence URLs", () => {
     const result = runValidator({
       ...validRecord,
