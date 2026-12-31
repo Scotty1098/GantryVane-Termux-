@@ -256,7 +256,7 @@ export async function renderPersonalAI(app, profile = {}) {
         <main class="gantry-chat" id="gantryChatPanel">
           <div class="gantry-chat-heading">
             <h2>Talk to ${aiName}</h2>
-            <p>Your private Personal AI conversation. GANTRY Personal AI is free.</p>
+            <p>GANTRY Local · Offline command assistant · No external AI provider or bot connector.</p>
           </div>
           <div id="gantryMessages" class="gantry-messages"></div>
           <form id="gantryChatForm" class="gantry-input-area">
@@ -470,16 +470,6 @@ export async function renderPersonalAI(app, profile = {}) {
       return;
     }
     showChatError("");
-    if (!conversationId) {
-      try {
-        await createConversation();
-      } catch (error) {
-        sending = false;
-        showChatError(error.message || "Could not start a conversation.");
-        addMessage("assistant", error.message || "Could not start a conversation.");
-        return;
-      }
-    }
     sending = true;
     const sendButton = form.querySelector("button[type='submit']");
     sendButton.disabled = true;
@@ -504,24 +494,14 @@ export async function renderPersonalAI(app, profile = {}) {
         return;
       }
 
-      const result = await api(
-        "/api/personal-ai/conversations/" + conversationId + "/messages",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            message: value,
-            mode: modeSelect.value,
-            targetLanguage: languageInput.value.trim()
-          })
-        }
-      );
-      const answer = result.message || "The assistant returned no text.";
-      addMessage("assistant", answer, result.aiName || aiName);
+      const result = await api("/api/local-bot/message", {
+        method: "POST",
+        body: JSON.stringify({ message: value })
+      });
+      const answer = result.message || "GANTRY Local returned no response.";
+      addMessage("assistant", answer, "GANTRY Local");
       speak(answer, voiceReplies);
-      status.textContent = result.memorySaved
-        ? "Saved to personal memory. Conversation saved."
-        : "Connected. Your conversation is saved.";
-      if (result.memorySaved) await refreshMemories();
+      status.textContent = "GANTRY Local · Offline mode. No external provider contacted.";
     } catch (error) {
       const message = error.message || "The assistant could not answer. Try again.";
       showChatError(message);
@@ -973,19 +953,18 @@ export async function renderPersonalAI(app, profile = {}) {
   });
 
   try {
-    const result = await api("/api/personal-ai/conversations");
-    if (result.conversations && result.conversations.length > 0) {
-      conversationId = result.conversations[0].id;
-      await loadConversationHistory();
-    } else {
-      await createConversation();
+    const result = await fetch("/api/local-bot/status");
+    if (!result.ok) throw new Error("Local assistant status unavailable.");
+    const bot = await result.json();
+    if (!bot.success || bot.bot !== "GANTRY Local") {
+      throw new Error("GANTRY Local is not available.");
     }
-    connectionStatus.textContent = aiName + " connected";
-    status.textContent = "Connected. Your conversation is saved.";
-    await Promise.all([refreshMemories(), refreshNotes(), refreshFiles(), refreshGoals()]);
+    connectionStatus.textContent = "GANTRY Local · Offline";
+    status.textContent = "Ready. Messages are processed by the built-in local command engine.";
+    addMessage("assistant", "Hello. I'm GANTRY Local. I run without Gemini, OpenAI, PostgreSQL, or an external bot connector. Send 'help' to see my built-in commands.", "GANTRY Local");
   } catch (error) {
-    connectionStatus.textContent = "Personal AI connection issue";
+    connectionStatus.textContent = "Local assistant unavailable";
     showChatError(error.message);
-    addMessage("assistant", error.message);
+    addMessage("assistant", error.message, "GANTRY Local");
   }
 }
