@@ -53,7 +53,39 @@ export function SolarSystem3D() {
     const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({ color: 0xdcecff, size: 0.7, sizeAttenuation: true }))
     scene.add(stars)
 
+    // Procedural asteroid belt and distant Kuiper-belt objects provide a navigable context layer.
+    const asteroidPositions: number[] = []
+    const asteroidColors: number[] = []
+    for (let i = 0; i < 4200; i += 1) {
+      const angle = Math.random() * Math.PI * 2
+      const radius = 42 + Math.random() * 10
+      asteroidPositions.push(Math.cos(angle) * radius, (Math.random() - 0.5) * 1.2, Math.sin(angle) * radius)
+      const shade = 0.35 + Math.random() * 0.35
+      asteroidColors.push(shade, shade * 0.92, shade * 0.82)
+    }
+    const asteroidGeometry = new THREE.BufferGeometry()
+    asteroidGeometry.setAttribute('position', new THREE.Float32BufferAttribute(asteroidPositions, 3))
+    asteroidGeometry.setAttribute('color', new THREE.Float32BufferAttribute(asteroidColors, 3))
+    const asteroidBelt = new THREE.Points(asteroidGeometry, new THREE.PointsMaterial({ size: 0.18, vertexColors: true, sizeAttenuation: true }))
+    scene.add(asteroidBelt)
+    const kuiperPositions: number[] = []
+    for (let i = 0; i < 1800; i += 1) {
+      const angle = Math.random() * Math.PI * 2
+      const radius = 105 + Math.random() * 28
+      kuiperPositions.push(Math.cos(angle) * radius, (Math.random() - 0.5) * 7, Math.sin(angle) * radius)
+    }
+    const kuiperGeometry = new THREE.BufferGeometry()
+    kuiperGeometry.setAttribute('position', new THREE.Float32BufferAttribute(kuiperPositions, 3))
+    const kuiperBelt = new THREE.Points(kuiperGeometry, new THREE.PointsMaterial({ color: 0x8ba8c8, size: 0.24, transparent: true, opacity: 0.65, sizeAttenuation: true }))
+    scene.add(kuiperBelt)
+
     const planetMeshes: Array<{ body: Body; pivot: THREE.Group; mesh: THREE.Mesh }> = []
+    const liveVectors = new Map<string, THREE.Vector3>()
+    const jplTargets: Record<string, string> = {
+      Mercury: '199', Venus: '299', Earth: '399', Mars: '499',
+      Jupiter: '599', Saturn: '699', Uranus: '799', Neptune: '899',
+      Ceres: '1;', Pluto: '999', Haumea: '136108;', Makemake: '136472;', Eris: '136199;',
+    }
     const orbitMaterial = new THREE.MeshBasicMaterial({ color: 0x6c839d, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
     BODIES.forEach((body, index) => {
       const orbit = new THREE.Mesh(new THREE.RingGeometry(body.distance - 0.025, body.distance + 0.025, 160), orbitMaterial)
@@ -151,12 +183,23 @@ export function SolarSystem3D() {
     observer.observe(host)
     resize()
     const clock = new THREE.Clock()
+    const onJplVectors = (event: Event) => {
+      const vectors = (event as CustomEvent<Record<string, [number, number, number]>>).detail
+      Object.entries(vectors).forEach(([name, xyz]) => liveVectors.set(name, new THREE.Vector3(xyz[0] * 4, xyz[2] * 4, xyz[1] * 4)))
+    }
+    host.addEventListener('gantry-jpl-vectors', onJplVectors)
     renderer.setAnimationLoop(() => {
       if (!alive) return
       const elapsed = clock.getElapsedTime()
       if (!paused) {
         planetMeshes.forEach(({ body, pivot, mesh }) => {
-          pivot.rotation.y = elapsed * 0.045 * speedScale / Math.sqrt(body.period) 
+          const livePosition = liveVectors.get(body.name)
+          if (livePosition) {
+            pivot.rotation.y = 0
+            mesh.position.copy(livePosition)
+          } else {
+            pivot.rotation.y = elapsed * 0.045 * speedScale / Math.sqrt(body.period)
+          }
           mesh.rotation.y += 0.002 * speedScale
           const moons = pivot.userData.moons as THREE.Group[] | undefined
           moons?.forEach((moon) => { moon.rotation.y = elapsed * 0.7 * speedScale })
@@ -177,6 +220,7 @@ export function SolarSystem3D() {
     return () => {
       alive = false
       host.removeEventListener('gantry-planet-select', onPlanet)
+      host.removeEventListener('gantry-jpl-vectors', onJplVectors)
       host.removeEventListener('gantry-solar-run', setRun)
       host.removeEventListener('gantry-solar-speed', setSpeed)
       observer.disconnect()
@@ -220,7 +264,8 @@ export function SolarSystem3D() {
         <div><h3 style={{ margin: 0 }}>3D Solar System Explorer</h3><p className="muted" style={{ margin: '4px 0 0' }}>Select a planet · drag to orbit · pinch or scroll to zoom</p></div>
         <span className="pill">LIVE 3D MODEL</span>
       </div>
-      <div ref={hostRef} className="solar-system-canvas" aria-label="Interactive 3D model of the Sun and eight planets. Drag to rotate and scroll to zoom; select a planet for information." />
+      <div ref={hostRef} className="solar-system-canvas" aria-label="Interactive 3D model of the Solar System with JPL ephemeris positions, asteroid belt and Kuiper Belt. Drag to rotate and scroll to zoom; select a planet for information." />
+      <JplEphemerisBridge hostRef={hostRef} targets={jplTargets} />
       <div className="row" style={{ flexWrap: 'wrap' }}>
         <button className="tab" onClick={() => setRunning((value) => !value)}>{running ? 'Pause orbits' : 'Resume orbits'}</button>
         <label className="field">Orbit speed<input type="range" min="0.25" max="4" step="0.25" defaultValue="1" onChange={(event) => setSpeedScale(Number(event.target.value))} /></label>
@@ -229,10 +274,64 @@ export function SolarSystem3D() {
         <strong>{selected.name} · {selected.kind}</strong>
         <p style={{ margin: 0 }}>{selected.note}</p>
       </div>
-      <p className="muted">Planet sizes and orbital distances are compressed and exaggerated for visibility; the model is an educational visualization, not a navigation-grade ephemeris.</p>
+      <p className="muted">Celestial positions are requested from JPL Horizons and rendered in a compressed 3D scale. Planet sizes are enlarged for visibility. If the live service is unavailable, the scene falls back to illustrative orbital motion. This is an educational visualization, not a navigation or mission-control system.</p>
       <UniverseCatalogPanel />
     </section>
   )
+}
+
+
+function JplEphemerisBridge({ hostRef, targets }: { hostRef: React.RefObject<HTMLDivElement | null>; targets: Record<string, string> }) {
+  const [status, setStatus] = useState('Connecting to JPL Horizons…')
+  const [updated, setUpdated] = useState('')
+  useEffect(() => {
+    let active = true
+    const load = async () => {
+      const now = new Date()
+      const start = now.toISOString().slice(0, 16).replace('T', ' ')
+      const stopDate = new Date(now.getTime() + 60_000)
+      const stop = stopDate.toISOString().slice(0, 16).replace('T', ' ')
+      const results: Record<string, [number, number, number]> = {}
+      const entries = Object.entries(targets)
+      let failures = 0
+      await Promise.all(entries.map(async ([name, command]) => {
+        const params = new URLSearchParams({
+          format: 'json', COMMAND: command, OBJ_DATA: 'NO', MAKE_EPHEM: 'YES',
+          EPHEM_TYPE: 'VECTORS', CENTER: '500@0', START_TIME: start, STOP_TIME: stop,
+          STEP_SIZE: '1 m', REF_PLANE: 'ECLIPTIC', REF_SYSTEM: 'ICRF',
+          OUT_UNITS: 'AU-D', VEC_TABLE: '1', VEC_CORR: 'NONE', CSV_FORMAT: 'YES', VEC_LABELS: 'NO',
+        })
+        try {
+          const response = await fetch('https://ssd.jpl.nasa.gov/api/horizons.api?' + params.toString())
+          if (!response.ok) throw new Error(String(response.status))
+          const payload = await response.json() as { result?: string; error?: string }
+          const result = payload.result ?? ''
+          const section = result.split('$SOE')[1]?.split('$EOE')[0]?.trim()
+          const line = section?.split('\n').map((row) => row.trim()).find((row) => row && !row.startsWith('!'))
+          if (!line) throw new Error(payload.error ?? 'No vector row')
+          const fields = line.split(',').map((field) => field.trim().replace(/^['"]|['"]$/g, ''))
+          const xyz = fields.slice(2, 5).map(Number)
+          if (xyz.length !== 3 || xyz.some((value) => !Number.isFinite(value))) throw new Error('Invalid vector data')
+          results[name] = [xyz[0], xyz[1], xyz[2]]
+        } catch {
+          failures += 1
+        }
+      }))
+      if (!active) return
+      const count = Object.keys(results).length
+      if (count) {
+        hostRef.current?.dispatchEvent(new CustomEvent('gantry-jpl-vectors', { detail: results }))
+        setUpdated(new Date().toLocaleTimeString())
+        setStatus(`JPL Horizons · ${count}/${entries.length} bodies positioned from current ephemerides${failures ? ` · ${failures} unavailable` : ''}`)
+      } else {
+        setStatus('JPL Horizons is temporarily unavailable; illustrative orbit mode remains active.')
+      }
+    }
+    void load()
+    const interval = window.setInterval(() => { void load() }, 15 * 60 * 1000)
+    return () => { active = false; window.clearInterval(interval) }
+  }, [hostRef, targets])
+  return <p className="muted" role="status">{status}{updated ? ` · Updated ${updated}` : ''}</p>
 }
 
 type CatalogCategory = 'Moons' | 'Dwarf planets' | 'Asteroids & comets' | 'Exoplanets' | 'Stars' | 'Galaxies' | 'Nebulae' | 'Clusters'
