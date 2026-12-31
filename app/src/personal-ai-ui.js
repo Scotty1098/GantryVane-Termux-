@@ -149,6 +149,27 @@ export async function renderPersonalAI(app, profile = {}) {
       </nav>
       <p id="gantryTimerAlert" class="gantry-timer-alert" hidden></p>
 
+      <section class="gantry-world-command" aria-label="AI World Command Center">
+        <div class="gantry-world-command-heading">
+          <div>
+            <h2>AI World Command Center</h2>
+            <p>Give instructions to the simulation. Commands are sent to your AI World session below.</p>
+          </div>
+          <span id="gantryWorldLinkStatus" class="gantry-small">Connecting to AI World…</span>
+        </div>
+        <form id="gantryWorldCommandForm" class="gantry-world-command-form">
+          <input id="gantryWorldCommandInput" maxlength="240" placeholder="Try: pause movement, resume movement, speed up, or slow down" autocomplete="off">
+          <button type="submit">Send order</button>
+        </form>
+        <p id="gantryWorldCommandStatus" class="gantry-small" aria-live="polite">World simulation controls are ready when the preview connects.</p>
+        <div class="gantry-world-preview-heading">
+          <h3>Inside GANTRY AI World</h3>
+          <button id="gantryWorldOpenFull" type="button">Open full AI World ↗</button>
+        </div>
+        <iframe id="gantryWorldPreview" title="Live GANTRY AI World simulation" src="/world/#/world?section=home3d&embedded=personal-ai" loading="lazy" allow="fullscreen; autoplay"></iframe>
+        <p class="gantry-small">Simulation view · AI residents and activity are virtual and run inside AI World.</p>
+      </section>
+
       <section id="gantryOnboarding" class="workspace-card" hidden>
         <h2>Welcome to GANTRY Personal AI</h2>
         <p>This app is free. Every signed-in user gets chat, memory, notes, files, goals, translation, and voice.</p>
@@ -663,6 +684,57 @@ export async function renderPersonalAI(app, profile = {}) {
     button.addEventListener("click", () => showTab(button.dataset.gantryTab));
   });
   document.querySelector("#gantryOpenTimer").addEventListener("click", () => showTab("timer"));
+
+  const worldFrame = document.querySelector("#gantryWorldPreview");
+  const worldStatus = document.querySelector("#gantryWorldCommandStatus");
+  const worldLinkStatus = document.querySelector("#gantryWorldLinkStatus");
+  const worldCommandForm = document.querySelector("#gantryWorldCommandForm");
+  const worldCommandInput = document.querySelector("#gantryWorldCommandInput");
+
+  worldFrame.addEventListener("load", () => {
+    worldLinkStatus.textContent = "AI World connected";
+    worldStatus.textContent = "Connected. Enter a simulation order above.";
+  });
+  worldFrame.addEventListener("error", () => {
+    worldLinkStatus.textContent = "AI World unavailable";
+    worldStatus.textContent = "The live preview could not load. Use Open full AI World to retry.";
+  });
+
+  function sendWorldOrder(order) {
+    const normalized = order.toLowerCase().trim();
+    let action = "";
+    if (/^(pause|stop|freeze)( ai )?(world )?(movement|simulation|residents)?[.! ]*$/.test(normalized)) action = "pause";
+    else if (/^(resume|start|continue)( ai )?(world )?(movement|simulation|residents)?[.! ]*$/.test(normalized)) action = "resume";
+    else if (/^(speed up|faster|increase speed)[.! ]*$/.test(normalized)) action = "faster";
+    else if (/^(slow down|slower|decrease speed)[.! ]*$/.test(normalized)) action = "slower";
+    else {
+      worldStatus.textContent = "I can currently carry out these orders: pause movement, resume movement, speed up, and slow down.";
+      return;
+    }
+    if (!worldFrame.contentWindow) {
+      worldStatus.textContent = "AI World is still loading. Try again in a moment.";
+      return;
+    }
+    worldFrame.contentWindow.postMessage({ source: "gantry-personal-ai", type: "world-order", action }, window.location.origin);
+    worldStatus.textContent = "Order sent: " + order.trim() + ". Waiting for AI World confirmation…";
+  }
+
+  worldCommandForm.addEventListener("submit", event => {
+    event.preventDefault();
+    const order = worldCommandInput.value.trim();
+    if (!order) return;
+    sendWorldOrder(order);
+    worldCommandInput.value = "";
+  });
+  document.querySelector("#gantryWorldOpenFull").addEventListener("click", () => {
+    window.location.href = "/world/#/world?section=home3d";
+  });
+
+  window.addEventListener("message", event => {
+    if (event.origin !== window.location.origin || event.source !== worldFrame.contentWindow) return;
+    if (event.data?.source !== "gantry-ai-world" || event.data?.type !== "world-order-result") return;
+    worldStatus.textContent = event.data.message || "AI World updated.";
+  });
 
   document.querySelector("#gantryTimerForm").addEventListener("submit", async event => {
     event.preventDefault();

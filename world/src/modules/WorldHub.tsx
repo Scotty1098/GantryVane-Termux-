@@ -129,6 +129,28 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const [mode, setMode] = useState<'build' | 'explore' | 'follow'>('explore')
   const [playing, setPlaying] = useState(true)
   const [speed, setSpeed] = useState(1)
+  useEffect(() => {
+    const onPersonalAiOrder = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.data?.source !== 'gantry-personal-ai' || event.data?.type !== 'world-order') return
+      const action = event.data.action
+      if (action === 'pause') {
+        setPlaying(false)
+        window.parent.postMessage({ source: 'gantry-ai-world', type: 'world-order-result', message: 'Confirmed: AI World simulation movement paused.' }, window.location.origin)
+      } else if (action === 'resume') {
+        setPlaying(true)
+        window.parent.postMessage({ source: 'gantry-ai-world', type: 'world-order-result', message: 'Confirmed: AI World simulation movement resumed.' }, window.location.origin)
+      } else if (action === 'faster') {
+        setSpeed((current) => Math.min(4, Number((current + 0.5).toFixed(1))))
+        window.parent.postMessage({ source: 'gantry-ai-world', type: 'world-order-result', message: 'Confirmed: AI World simulation speed increased.' }, window.location.origin)
+      } else if (action === 'slower') {
+        setSpeed((current) => Math.max(0.5, Number((current - 0.5).toFixed(1))))
+        window.parent.postMessage({ source: 'gantry-ai-world', type: 'world-order-result', message: 'Confirmed: AI World simulation speed decreased.' }, window.location.origin)
+      }
+    }
+    window.addEventListener('message', onPersonalAiOrder)
+    return () => window.removeEventListener('message', onPersonalAiOrder)
+  }, [])
+
   const [showResidents, setShowResidents] = useState(true)
   const [showLife, setShowLife] = useState(true)
   const [showSafety, setShowSafety] = useState(world.showSafety !== false)

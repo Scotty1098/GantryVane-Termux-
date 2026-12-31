@@ -718,3 +718,38 @@ input[type='color'] { width: 64px; height: 40px; padding: 4px; cursor: pointer; 
 .world-note { margin: 4px 0; color: #c5d4e4; font-size: 12px; }
 .world-stick { position: absolute; left: 16px; bottom: 16px; width: 92px; height: 92px; border-radius: 50%; background: rgba(255,255,255,0.12); z-index: 3; }
 .world-stick div { width: 36px; height: 36px; margin: 28px; border-radius: 50%; background: #3dd6c6; }
+
+
+/* Embedded AI World preview inside GANTRY Personal AI */
+.app-shell.embedded-world {
+  min-height: 0;
+  height: auto;
+  background: transparent;
+}
+.app-shell.embedded-world > .sidebar,
+.app-shell.embedded-world > .main > .topbar,
+.app-shell.embedded-world > .main > .mode-banner,
+.app-shell.embedded-world > .main > .footer,
+.app-shell.embedded-world > .bottom-nav {
+  display: none !important;
+}
+.app-shell.embedded-world > .main {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.app-shell.embedded-world .content {
+  max-width: none;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+}
+.app-shell.embedded-world .world-canvas {
+  width: 100%;
+  max-height: 440px;
+  object-fit: contain;
+}
+.app-shell.embedded-world .world-map-wrap {
+  border-radius: 12px;
+  overflow: hidden;
+}
