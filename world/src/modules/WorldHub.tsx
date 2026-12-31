@@ -72,7 +72,7 @@ import { WeatherPanel } from './WeatherPanel'
 import { drawWeather } from './weatherDraw'
 import { ChurchPanel } from './ChurchPanel'
 import { EconomyPanel } from './EconomyPanel'
-import { VillageScene3D } from './VillageScene3D'
+import { VillageScene3D, type SelectedWorldObject } from './VillageScene3D'
 import { WorldDeviceSupport, type WorldXRSession } from './WorldDeviceSupport'
 import { WorldPrinterSupport } from './WorldPrinterSupport'
 
@@ -115,6 +115,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   })
   const [vrImmersive, setVrImmersive] = useState(false)
   const [xrSession, setXrSession] = useState<WorldXRSession | null>(null)
+  const [selectedWorldObject, setSelectedWorldObject] = useState<SelectedWorldObject | null>(null)
   const [vrSnap, setVrSnap] = useState(true)
   const [vrVignette, setVrVignette] = useState(true)
   const vrHost = useRef<HTMLDivElement | null>(null)
@@ -1481,7 +1482,24 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
       <WorldPrinterSupport />
 
       <div className="world-map-wrap">
-      {(view === 'village' || xrSession !== null) && <VillageScene3D tiles={world.tiles} xrSession={xrSession} />}
+      {(view === 'village' || xrSession !== null) && (
+        <VillageScene3D
+          tiles={world.tiles}
+          xrSession={xrSession}
+          onObjectSelected={setSelectedWorldObject}
+        />
+      )}
+      {selectedWorldObject && (
+        <section className="card stack" role="status" aria-live="polite" aria-label="Selected world object">
+          <div className="row">
+            <strong>{selectedWorldObject.label}</strong>
+            <button className="ghost" onClick={() => setSelectedWorldObject(null)}>Clear selection</button>
+          </div>
+          <span>World object: {selectedWorldObject.kind}</span>
+          <span>Tile position: row {selectedWorldObject.row + 1}, column {selectedWorldObject.col + 1}</span>
+          <p className="muted">Object details are available for inspection. Context actions will be connected as their existing world systems are verified.</p>
+        </section>
+      )}
       <canvas
         ref={canvasRef}
         style={view === 'village' ? { display: 'none' } : undefined}
