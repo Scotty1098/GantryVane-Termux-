@@ -1256,7 +1256,14 @@ function accountPage(id, mode) {
   if (!workspace) return home();
 
   const isPersonalAI = id === "gantry";
-  const title = isPersonalAI ? "GANTRY Personal AI" : workspace[0];
+  const selectedOrganization = id === "agency"
+    ? (localStorage.getItem("gv_selected_org_login") || "Government")
+    : "";
+  const title = isPersonalAI
+    ? "GANTRY Personal AI"
+    : id === "agency"
+      ? selectedOrganization + " Demo Access"
+      : workspace[0];
 
   app.innerHTML = `
     <header>
@@ -1266,6 +1273,9 @@ function accountPage(id, mode) {
     <button data-route="home">← Main Dashboard</button>
     <main>
       <h2>${mode === "register" ? "Create Your Personal AI Account" : "Sign In"}</h2>
+      ${id === "agency" ? `
+        <p class="muted">${selectedOrganization} GANTRY demo portal. Sign-in checks your existing GANTRY agency membership; it does not authenticate with or connect to the external organization.</p>
+      ` : ""}
 
       ${mode === "register" && isPersonalAI ? `
         <p>Create your own private GANTRY Personal AI account. The app is free, with no subscriptions or in-app purchases.</p>
