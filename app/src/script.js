@@ -52,9 +52,9 @@ function home() {
       `).join("")}
     </div>
     <p class="gantry-small"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/delete-account">Delete account</a></p>
-  ;
-  loadFounderAnnouncements();`;
-  }
+  `;
+  loadFounderAnnouncements();
+}
 
 async function loadFounderAnnouncements() {
   const list = document.getElementById("gvAnnouncementList");
