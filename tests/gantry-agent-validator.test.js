@@ -81,7 +81,6 @@ describe("GANTRY handoff validator CLI", () => {
     }
   });
 
-
   it("rejects blank branch names and blank required text fields", () => {
     for (const patch of [
       { branch: "" },
@@ -122,7 +121,7 @@ describe("GANTRY handoff validator CLI", () => {
       tests: [{ command: "npm test", result: "passed", evidence_url: "javascript:alert(1)" }]
     });
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /evidence_url must use HTTPS/);
+    assert.match(result.stderr, /evidence_url must be a valid HTTPS URL without whitespace/);
   });
 
   it("accepts the checked-in Grok bridge handoff example", () => {
