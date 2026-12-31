@@ -1,6 +1,6 @@
 # GANTRY Relay (OpenAI only)
 
-The relay sends a local project handoff file to the OpenAI Responses API and saves a Markdown engineering review. Gemini is not used or configured.
+The relay sends a local project handoff file to the OpenAI Responses API and saves a Markdown engineering review.
 
 ## Requirements
 
