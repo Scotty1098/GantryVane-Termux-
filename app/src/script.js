@@ -14,13 +14,13 @@ if ("serviceWorker" in navigator) {
 }
 
 const workspaces = [
-  ["GANTRY Personal AI","gantry"]
+  ["GANTRY Personal AI","gantry"],
+  ["Government / Agency Access","agency"],
+  ["Company Workspace","company"]
 ];
 
 const companies = [
-  "Example Manufacturing Cooperative",
-  "Example Energy Workshop",
-  "Example Materials Studio"
+  "Tesla"
 ];
 
 let selectedCompany = "";
@@ -43,8 +43,28 @@ function home() {
       </div>
       <div id="gvAnnouncementEditor"></div>
     </section>
+    <h2>Organization Sign-In</h2>
+    <p class="muted">Choose the organization portal you are authorized to use. Each portal requires its own verified account and approval.</p>
+    <div class="cards organization-login-grid">
+      <button class="workspace-card" data-org-login="Government">
+        <strong>Government</strong>
+        <p>Government demo access →</p>
+      </button>
+      <button class="workspace-card" data-org-login="NASA">
+        <strong>NASA</strong>
+        <p>NASA demo access →</p>
+      </button>
+      <button class="workspace-card" data-org-login="SpaceX">
+        <strong>SpaceX</strong>
+        <p>SpaceX demo access →</p>
+      </button>
+      <button class="workspace-card" data-route="login-company">
+        <strong>Tesla Company Login</strong>
+        <p>Warehouse / Gigafactory · Sparks, NV →</p>
+      </button>
+    </div>
     <div class="cards">
-      ${workspaces.map(p => `
+      ${workspaces.filter(p => p[1] === "gantry").map(p => `
         <button class="workspace-card" data-route="${p[1]}">
           <strong>${p[0]}</strong>
           <p>Enter workspace →</p>
@@ -349,8 +369,9 @@ function companyPage() {
     <button data-route="home">← Main Dashboard</button>
 
     <main>
-      <h2>Organization Registration</h2>
-      <p>Choose the organization submitting an authorization application.</p>
+      <h2>Company Workspace</h2>
+      <p>Choose the company workspace. Access is limited to independently verified, invited accounts.</p>
+      <p class="muted">Tesla is listed as a demo organization selection. This is not an official Tesla login or connection to Tesla systems.</p>
 
       <div class="cards">
         ${companies.map(c => `
@@ -361,6 +382,13 @@ function companyPage() {
       ${selectedCompany ? `
         <hr>
         <h2>${selectedCompany}</h2>
+        ${selectedCompany === "Tesla" ? `
+          <section class="workspace-card">
+            <h3>Tesla — Sparks, Nevada</h3>
+            <p>Requested demo site: Warehouse / Gigafactory workspace.</p>
+            <p class="muted">This is a GANTRY demo workspace only. It does not provide access to Tesla employee accounts, facilities, networks, systems, or operational data.</p>
+          </section>
+        ` : ""}
 
         <section class="workspace-card">
           <h3>Company Authorization Application</h3>
@@ -1125,18 +1153,20 @@ function phoneConnectionPage() {
 
 async function agencyAccessPage() {
   const token = localStorage.getItem("gv_session_token");
+  const selectedOrganization = localStorage.getItem("gv_selected_org_login") || "Government";
 
   if (!token) return accountPage("agency", "login");
 
   app.innerHTML = `
     <header>
       <h1>GANTRYVANE</h1>
-      <p>Secure Agency Access</p>
+      <p>Organization Access · ${selectedOrganization}</p>
     </header>
     <button data-route="home">← Main Dashboard</button>
     <main>
-      <h2>Agency Access</h2>
-      <p id="agencyAccessMessage">Checking your agency authorization...</p>
+      <h2>${selectedOrganization} Demo Access</h2>
+      <p class="muted">This is a GANTRY demonstration portal. It is not an official government, NASA, or SpaceX sign-in and does not connect to their internal systems.</p>
+      <p id="agencyAccessMessage">Checking your GANTRY agency membership...</p>
       <div id="agencyMembershipList"></div>
     </main>
   `;
@@ -1220,7 +1250,8 @@ function workspacePage(id) {
 }
 
 function accountPage(id, mode) {
-  const workspace = workspaces.find(p => p[1] === id);
+  const workspace = workspaces.find(p => p[1] === id) ||
+    (id === "agency" ? ["Government / Agency Access", "agency"] : null);
   if (!workspace) return home();
 
   const isPersonalAI = id === "gantry";
@@ -2573,6 +2604,13 @@ async function render() {
 }
 
 app.addEventListener("click", e => {
+  const organizationLogin = e.target.closest("[data-org-login]");
+  if (organizationLogin) {
+    localStorage.setItem("gv_selected_org_login", organizationLogin.dataset.orgLogin);
+    location.hash = "login-agency";
+    return;
+  }
+
   if (e.target.closest("#gantryPairPhone")) {
     connectPhone();
     return;
