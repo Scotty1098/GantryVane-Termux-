@@ -8,43 +8,34 @@ const AGENCY_ROLES = Object.freeze({
   deployment_operator: new Set(["deployment.manage"])
 });
 
-function deny(reason) {
-  return { allowed: false, reason };
-}
+function deny(reason) { return { allowed: false, reason }; }
 
 // Fail-closed authorization for a separately deployed agency instance.
 // Principal and resource must be resolved by trusted server-side code.
 function authorizeAgencyRequest({ principal, resource, action, now = Date.now() }) {
-  if (!principal || !resource || typeof action !== "string" || !action) {
-    return deny("missing_context");
-  }
+  if (!principal || !resource || typeof action !== "string" || !action) return deny("missing_context");
   // Founder status is deliberately not an agency role or bypass.
   if (principal.role === "founder") return deny("founder_has_no_agency_access");
   if (principal.status !== "active") return deny("principal_not_active");
-  if (!Number.isSafeInteger(principal.agencyId) ||
-      !Number.isSafeInteger(resource.agencyId) ||
-      principal.agencyId !== resource.agencyId) {
-    return deny("agency_boundary_mismatch");
-  }
+  if (!Number.isSafeInteger(principal.agencyId) || !Number.isSafeInteger(resource.agencyId) || principal.agencyId !== resource.agencyId) return deny("agency_boundary_mismatch");
   const permissions = AGENCY_ROLES[principal.role];
   if (!permissions || !permissions.has(action)) return deny("role_not_permitted");
-  if (action.startsWith("case.") || (action === "assistant.use" && resource.caseId)) {
-    if (!Array.isArray(principal.caseIds) || !principal.caseIds.includes(resource.caseId)) {
-      return deny("case_membership_required");
-    }
-  }
-  if (resource.crossAgencyGrant) {
+
+  const isCrossAgency = resource.sourceAgencyId !== undefined && resource.sourceAgencyId !== principal.agencyId;
+  if (isCrossAgency) {
     const grant = resource.crossAgencyGrant;
-    if (grant.status !== "active" ||
-        !Number.isFinite(Date.parse(grant.expiresAt)) ||
-        Date.parse(grant.expiresAt) <= now ||
+    if (!grant || grant.status !== "active" ||
+        !Number.isFinite(Date.parse(grant.expiresAt)) || Date.parse(grant.expiresAt) <= now ||
         grant.recipientAgencyId !== principal.agencyId ||
         grant.sourceAgencyId !== resource.sourceAgencyId ||
         !Array.isArray(grant.actions) || !grant.actions.includes(action)) {
       return deny("cross_agency_grant_invalid");
     }
-  } else if (resource.sourceAgencyId !== undefined && resource.sourceAgencyId !== principal.agencyId) {
-    return deny("cross_agency_grant_required");
+  } else {
+    if (resource.crossAgencyGrant) return deny("unexpected_cross_agency_grant");
+    if (action.startsWith("case.") || (action === "assistant.use" && resource.caseId)) {
+      if (!Array.isArray(principal.caseIds) || !principal.caseIds.includes(resource.caseId)) return deny("case_membership_required");
+    }
   }
   return { allowed: true, reason: "authorized" };
 }
