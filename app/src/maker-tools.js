@@ -407,7 +407,8 @@ export async function bindMakerPanels() {
     try {
       const fields = printerFields();
       const secret = fields.secret || await loadPrinterSecret();
-      const status = await printerStatus(fields.kind, fields.host, secret);
+      const secret = fields.secret || await loadPrinterSecret();
+    const status = await printerStatus(fields.kind, fields.host, secret);
       printerNote.textContent = `State: ${status.state}. Nozzle: ${status.nozzle ?? "n/a"}. Bed: ${status.bed ?? "n/a"}.`;
     } catch (error) {
       printerNote.textContent = error.message;
@@ -434,7 +435,7 @@ export async function bindMakerPanels() {
     try {
       const fields = printerFields();
       const secret = fields.secret || await loadPrinterSecret();
-      if (!confirm("Start this print only after you have reviewed the model, temperatures, and printer?")) return;
+      
       printerNote.textContent = await startPrint(fields.kind, fields.host, secret, "part.stl");
     } catch (error) {
       printerNote.textContent = error.message;
@@ -492,4 +493,41 @@ function runWorker(WorkerClass, source, timeoutMs) {
     };
     worker.postMessage(source);
   });
+}
+
+
+export async function handlePrinterVoiceCommand(message) {
+  const text = String(message || "").trim().toLowerCase();
+  const fields = {
+    kind: document.querySelector("#gantryPrinterKind")?.value || "export",
+    host: document.querySelector("#gantryPrinterHost")?.value.trim() || "",
+    secret: document.querySelector("#gantryPrinterSecret")?.value || "",
+    title: document.querySelector("#gantryPrintTitle")?.value || "Maker bracket"
+  };
+  const note = document.querySelector("#gantryPrinterNote");
+  if (/^(?:check|status|check the status of) (?:my )?printer[.! ]*$/.test(text)) {
+    const status = await printerStatus(fields.kind, fields.host, secret);
+    const message = `Printer state: ${status.state}. Nozzle: ${status.nozzle ?? "n/a"}. Bed: ${status.bed ?? "n/a"}.`;
+    if (note) note.textContent = message;
+    return message;
+  }
+  if (/^(?:pause|pause my) (?:the )?print[.! ]*$/.test(text)) {
+    const secret = fields.secret || await loadPrinterSecret();
+    const message = await pauseOrCancel(fields.kind, fields.host, secret, "pause");
+    if (note) note.textContent = message;
+    return message;
+  }
+  if (/^(?:cancel|stop|cancel my) (?:the )?print[.! ]*$/.test(text)) {
+    const secret = fields.secret || await loadPrinterSecret();
+    const message = await pauseOrCancel(fields.kind, fields.host, secret, "cancel");
+    if (note) note.textContent = message;
+    return message;
+  }
+  if (/^(?:start|resume|start my) (?:the )?print[.! ]*$/.test(text)) {
+    const secret = fields.secret || await loadPrinterSecret();
+    const message = await startPrint(fields.kind, fields.host, secret, "part.stl");
+    if (note) note.textContent = message;
+    return message;
+  }
+  return null;
 }

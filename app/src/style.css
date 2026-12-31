@@ -286,3 +286,40 @@ a { color: #00e5ff; }
   .gantry-world-command-form button { width: 100%; }
   #gantryWorldPreview { height: 390px; }
 }
+
+/* GANTRY TV — AI presenter and console-style viewing room */
+.gantry-tv-panel { background:linear-gradient(145deg,#0d1b2a,#08111d); }
+.gantry-tv-heading { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; }
+.gantry-tv-heading h2 { margin:6px 0 3px; }
+.gantry-tv-heading p { margin:0; color:#9bb3c5; }
+.gantry-tv-kicker { color:#78dfe3; font-size:11px; font-weight:800; letter-spacing:.18em; }
+.gantry-tv-online { display:inline-flex; align-items:center; gap:8px; padding:8px 12px; border:1px solid rgba(74,231,164,.35); border-radius:999px; color:#8ff0bd; background:rgba(27,119,83,.14); font-size:11px; font-weight:800; letter-spacing:.12em; }
+.gantry-tv-online i,.gantry-tv-live-dot { width:8px; height:8px; display:inline-block; border-radius:50%; background:#43e79a; box-shadow:0 0 12px #43e79a; }
+.gantry-tv-frame { overflow:hidden; margin-top:16px; border:1px solid #254c68; border-radius:18px; background:linear-gradient(145deg,#0c2034,#030a13); box-shadow:0 20px 55px rgba(0,0,0,.4),0 0 30px rgba(0,195,255,.08); }
+.gantry-tv-screen-top,.gantry-tv-screen-bottom { display:flex; justify-content:space-between; gap:10px; padding:11px 15px; color:#7e9db2; background:rgba(3,10,18,.72); font-size:10px; font-weight:800; letter-spacing:.14em; }
+.gantry-tv-stage { min-height:330px; display:grid; grid-template-columns:minmax(210px,.9fr) minmax(180px,1.1fr); align-items:center; gap:20px; padding:22px clamp(12px,4vw,44px); background:radial-gradient(ellipse at 30% 50%,rgba(22,122,158,.28),transparent 42%),radial-gradient(ellipse at 80% 30%,rgba(63,100,156,.2),transparent 38%),linear-gradient(120deg,#0b2639,#071321 65%,#0a1729); }
+.gantry-tv-avatar { position:relative; width:min(100%,280px); margin:auto; aspect-ratio:1/1.05; overflow:hidden; border:1px solid rgba(113,226,236,.24); border-radius:22px; background:radial-gradient(ellipse at 50% 30%,#244f65,#0a1a2a 68%); box-shadow:0 0 45px rgba(39,188,213,.13); }
+.gantry-tv-halo { position:absolute; width:85%; aspect-ratio:1; left:8%; top:3%; border-radius:50%; background:radial-gradient(circle,rgba(88,216,224,.23),transparent 68%); }
+.gantry-tv-portrait { position:absolute; width:100%; height:100%; inset:0; }
+.gantry-tv-avatar.speaking .gantry-tv-mouth { animation:gantry-tv-talk .18s ease-in-out infinite alternate; }
+@keyframes gantry-tv-talk { from { transform:scaleY(.45) } to { transform:scaleY(1.65) } }
+.gantry-tv-nameplate { position:absolute; left:12px; bottom:10px; display:grid; gap:2px; padding:7px 10px; border:1px solid rgba(121,225,231,.2); border-radius:8px; background:rgba(4,14,24,.78); }
+.gantry-tv-nameplate strong { color:#e7fcff; font-size:12px; letter-spacing:.16em; }
+.gantry-tv-nameplate span { color:#7bd9df; font-size:8px; letter-spacing:.15em; }
+.gantry-tv-side-info { max-width:390px; }
+.gantry-tv-side-info>strong { display:block; margin:10px 0; color:#d8f6ff; font-size:12px; letter-spacing:.14em; }
+.gantry-tv-side-info p { min-height:80px; color:#c2d5e2; font-size:clamp(16px,2vw,22px); line-height:1.5; overflow-wrap:anywhere; }
+.gantry-tv-audio { color:#75cbd3; font-size:10px; font-weight:800; letter-spacing:.14em; }
+.gantry-tv-controls { display:flex; gap:9px; margin-top:14px; }
+.gantry-tv-controls input { flex:1; min-width:0; }
+.gantry-tv-controls button { width:auto; white-space:nowrap; }
+.gantry-tv-console-note { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:12px; color:#819db1; font-size:10px; letter-spacing:.08em; }
+.gantry-tv-console-note span:first-child { color:#78dfe3; font-weight:800; }
+@media(max-width:650px) { .gantry-tv-stage { grid-template-columns:1fr; gap:12px; padding:14px; } .gantry-tv-avatar { width:min(100%,230px); } .gantry-tv-side-info { max-width:none; } .gantry-tv-side-info p { min-height:0; font-size:17px; } .gantry-tv-controls { flex-direction:column; } .gantry-tv-controls button { width:100%; } .gantry-tv-screen-top,.gantry-tv-screen-bottom { font-size:8px; } }
+
+/* Built-in AI World television view: stays inside the Personal AI screen. */
+.gantry-tv-world-view { min-height:min(68vh,680px); background:#02070d; }
+.gantry-tv-world-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 14px; color:#9edfe9; background:#061522; border-bottom:1px solid #1b5368; font-size:10px; letter-spacing:.1em; }
+.gantry-tv-world-toolbar button { width:auto; padding:7px 11px; font-size:11px; }
+.gantry-tv-world-view iframe { display:block; width:100%; height:min(68vh,680px); min-height:420px; border:0; background:#050b13; }
+@media(max-width:650px) { .gantry-tv-world-view,.gantry-tv-world-view iframe { min-height:58vh; height:58vh; } .gantry-tv-world-toolbar { font-size:9px; } }
