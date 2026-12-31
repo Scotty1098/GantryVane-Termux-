@@ -66,7 +66,8 @@ import { currentUser, refreshSession, SESSION_EVENT, type AccountUser } from './
 import type { RouteId, ThemeMode } from './types'
 
 const NAV = NAV_TABS
-const BOTTOM_NAV: RouteId[] = ['welcome', 'world', 'tab-library', 'lab']
+const BOTTOM_NAV: RouteId[] = ['welcome', 'world', 'space', 'messages']
+const PRIMARY_NAV: RouteId[] = ['welcome', 'world', 'knowledge', 'lab', 'space', 'messages']
 
 const TITLES = Object.fromEntries(TAB_REGISTRY.map((item) => [item.id, { title: item.title, blurb: item.blurb }])) as Record<RouteId, { title: string; blurb: string }>
 
@@ -223,13 +224,13 @@ export default function App() {
         <div className="brand">
           <div className="brand-mark">GV</div>
           <div>
-            <strong>GantryVane</strong>
-            <span>AI World and studios · free in GANTRY Personal AI</span>
+            <strong>GANTRY AI WORLD</strong>
+            <span>Explore beyond the ordinary</span>
           </div>
         </div>
-        <button className="ghost" onClick={() => { window.location.href = '/#gantry' }}>Back to GANTRY Personal AI</button>
+        <div className="sidebar-caption">YOUR WORLD</div>
         <nav className="nav-list">
-          {NAV.map((item) => (
+          {NAV.filter((item) => PRIMARY_NAV.includes(item.id)).map((item) => (
             <button key={item.id} className={`nav-btn ${route === item.id ? 'active' : ''}`} onClick={() => go(item.id)}>
               <Icon name={item.icon} />
               {item.label}
@@ -237,7 +238,7 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <button className="ghost" onClick={() => go('compliance')}>Compliance policy</button>
+        <div className="sidebar-bottom"><button className="ghost" onClick={() => setJumpOpen(true)}>⌕ &nbsp; Explore all destinations</button><button className="ghost" onClick={() => go('account')}>Account & access</button><button className="ghost" onClick={() => go('compliance')}>Governance & safety</button></div>
       </aside>
 
       <div className="main">

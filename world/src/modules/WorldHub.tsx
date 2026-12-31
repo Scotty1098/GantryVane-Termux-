@@ -72,6 +72,9 @@ import { WeatherPanel } from './WeatherPanel'
 import { drawWeather } from './weatherDraw'
 import { ChurchPanel } from './ChurchPanel'
 import { EconomyPanel } from './EconomyPanel'
+import { VillageScene3D } from './VillageScene3D'
+import { WorldDeviceSupport, type WorldXRSession } from './WorldDeviceSupport'
+import { WorldPrinterSupport } from './WorldPrinterSupport'
 
 type ViewId = 'village' | 'region' | 'globe' | 'space'
 type SpaceTab = 'solar' | 'other'
@@ -111,6 +114,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
     return section === 'home3d' || section === 'world3d' || section === 'innovation'
   })
   const [vrImmersive, setVrImmersive] = useState(false)
+  const [xrSession, setXrSession] = useState<WorldXRSession | null>(null)
   const [vrSnap, setVrSnap] = useState(true)
   const [vrVignette, setVrVignette] = useState(true)
   const vrHost = useRef<HTMLDivElement | null>(null)
@@ -1437,7 +1441,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
       <div className="row">
         <button className="tab" onClick={() => { setVrImmersive(false); setVrOpen(true) }}>Enter 3D World</button>
         <button className="tab" onClick={() => { setVrImmersive(true); setVrOpen(true) }}>Enter VR</button>
-        <button className={`tab ${view === 'village' ? 'active' : ''}`} onClick={() => setView('village')}>Village Map</button>
+        <button className={`tab ${view === 'village' ? 'active' : ''}`} onClick={() => setView('village')}>Towns & Cities</button>
         <button className={`tab ${view === 'region' ? 'active' : ''}`} onClick={() => setView('region')}>Regional Map</button>
         <button className={`tab ${view === 'globe' ? 'active' : ''}`} onClick={() => setView('globe')}>Globe View</button>
         <button className={`tab ${showJobs ? 'active' : ''}`} onClick={() => { setShowJobs(true); window.location.hash = '#/world?section=jobs' }}>Jobs</button>
@@ -1473,9 +1477,14 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
         }}>Log Mood Check-In to AI Notes</button>
       </div>
 
+      <WorldDeviceSupport onSessionStart={(session) => { setView('village'); setXrSession(session) }} onSessionEnd={() => setXrSession(null)} />
+      <WorldPrinterSupport />
+
       <div className="world-map-wrap">
+      {view === 'village' && <VillageScene3D tiles={world.tiles} xrSession={xrSession} />}
       <canvas
         ref={canvasRef}
+        style={view === 'village' ? { display: 'none' } : undefined}
         className="world-canvas"
         width={720}
         height={540}
@@ -3441,7 +3450,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
       <section className="panel stack">
         <h2 style={{ margin: 0 }}>Stage card</h2>
         <strong>{stage.name}</strong>
-        <p>Village → Town → Campus → Eco-City → Orbital Hub. {world.progress.xp} local progress points.</p>
+        <p>Neighborhood → Town → City → Metro Region → Orbital Hub. {world.progress.xp} local progress points.</p>
       </section>
 
       <section className="panel stack">
