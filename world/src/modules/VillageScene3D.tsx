@@ -350,12 +350,14 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
     let lastY = 0
     let pinchDistance = 0
     const activePointers = new Map<number, { x: number; y: number }>()
+    const pointerStarts = new Map<number, { x: number; y: number }>()
     const distanceBetween = () => {
       const points = [...activePointers.values()]
       return points.length < 2 ? 0 : Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y)
     }
     const down = (event: PointerEvent) => {
       activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      pointerStarts.set(event.pointerId, { x: event.clientX, y: event.clientY })
       lastX = event.clientX; lastY = event.clientY
       pinchDistance = distanceBetween()
       renderer.domElement.setPointerCapture(event.pointerId)
@@ -376,7 +378,7 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
       placeCamera()
     }
     const up = (event: PointerEvent) => {
-      const start = activePointers.get(event.pointerId)
+      const start = pointerStarts.get(event.pointerId)
       const moved = start ? Math.hypot(event.clientX - start.x, event.clientY - start.y) : Infinity
       if (activePointers.size === 1 && moved < 7) {
         const rect = renderer.domElement.getBoundingClientRect()
@@ -388,6 +390,7 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
         selectHits(xrRaycaster.intersectObjects(town.children, true))
       }
       activePointers.delete(event.pointerId)
+      pointerStarts.delete(event.pointerId)
       pinchDistance = distanceBetween()
       const remaining = [...activePointers.values()][0]
       if (remaining) { lastX = remaining.x; lastY = remaining.y }
