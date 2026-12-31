@@ -166,6 +166,52 @@ export function VillageScene3D({ tiles }: Props) {
       }
     }))
 
+    // Surrounding districts extend the view beyond one settlement into a connected metro region.
+    // Deterministic placement keeps the city layout stable across renders.
+    const districtOffsets = [
+      { x: -width * 0.82, z: -depth * 0.7, radius: 0.72, towers: 8 },
+      { x: width * 0.88, z: -depth * 0.62, radius: 0.64, towers: 6 },
+      { x: -width * 0.76, z: depth * 0.78, radius: 0.58, towers: 5 },
+      { x: width * 0.82, z: depth * 0.82, radius: 0.7, towers: 7 },
+    ]
+    const districtRoadMat = new THREE.MeshStandardMaterial({ color: 0x3c4650, roughness: 0.96 })
+    const districtGlass = [
+      new THREE.MeshStandardMaterial({ color: 0x829ba9, roughness: 0.42, metalness: 0.22 }),
+      new THREE.MeshStandardMaterial({ color: 0xb8c4c7, roughness: 0.5, metalness: 0.12 }),
+      new THREE.MeshStandardMaterial({ color: 0x6e8797, roughness: 0.38, metalness: 0.28 }),
+    ]
+    districtOffsets.forEach((district, districtIndex) => {
+      const centerX = district.x
+      const centerZ = district.z
+      const arterial = new THREE.Mesh(new THREE.BoxGeometry(width * 0.82, 0.09, 2.6), districtRoadMat)
+      arterial.position.set(centerX * 0.48, 0.12, centerZ * 0.48)
+      town.add(arterial)
+      const crossStreet = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.09, depth * 0.76), districtRoadMat)
+      crossStreet.position.set(centerX * 0.48, 0.13, centerZ * 0.48)
+      town.add(crossStreet)
+      for (let index = 0; index < 24; index += 1) {
+        const angle = seeded(districtIndex, index, 51) * Math.PI * 2
+        const radius = (0.28 + seeded(districtIndex, index, 52) * 0.72) * Math.min(width, depth) * district.radius
+        const x = centerX + Math.cos(angle) * radius
+        const z = centerZ + Math.sin(angle) * radius
+        const tower = index < district.towers
+        const w = tower ? 2.4 + seeded(districtIndex, index, 53) * 2.2 : 2.1 + seeded(districtIndex, index, 54) * 1.6
+        const d = tower ? 2.4 + seeded(districtIndex, index, 55) * 2 : 2.0 + seeded(districtIndex, index, 56) * 1.4
+        const h = tower ? 10 + seeded(districtIndex, index, 57) * 19 : 3.2 + seeded(districtIndex, index, 58) * 5.5
+        const material = districtGlass[Math.floor(seeded(districtIndex, index, 59) * districtGlass.length)]
+        const block = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material)
+        block.position.set(x, h / 2, z)
+        block.castShadow = true
+        block.receiveShadow = true
+        town.add(block)
+        if (tower) {
+          const crown = new THREE.Mesh(new THREE.BoxGeometry(w * 0.58, 0.55, d * 0.58), material)
+          crown.position.set(x, h + 0.28, z)
+          town.add(crown)
+        }
+      }
+    })
+
     // Small street lamps add scale and make road corridors readable.
     for (let row = 0; row < rows; row += 3) {
       for (let col = 0; col < cols; col += 3) {
