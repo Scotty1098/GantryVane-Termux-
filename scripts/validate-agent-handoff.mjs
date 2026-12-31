@@ -25,7 +25,7 @@ if (handoff && typeof handoff === "object" && !Array.isArray(handoff)) {
 const required = ["protocol_version", "issue_number", "issue_url", "owner", "application", "state", "base_branch", "base_commit", "goal", "acceptance_criteria", "constraints"];
 for (const key of required) if (!handoff || !(key in handoff)) errors.push("Missing required field: " + key);
 const enums = {
-  owner: ["ChatGPT", "Grok", "Joint review", "Human / founder"],
+  owner: ["ChatGPT", "Grok", "Antigravity", "Vane Reviewer", "Virtual Reality Simulator", "Joint review", "Human / founder"],
   application: ["GANTRY Personal AI", "GANTRY AI World", "Shared infrastructure", "Documentation / engineering tooling"],
   state: ["proposed", "accepted", "in_progress", "blocked", "review", "completed"]
 };
