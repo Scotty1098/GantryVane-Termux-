@@ -360,6 +360,7 @@ async function loadEmployeeWorkspace() {
 }
 
 function companyPage() {
+  if (!selectedCompany) selectedCompany = "Tesla";
   app.innerHTML = `
     <header>
       <h1>GANTRYVANE</h1>
