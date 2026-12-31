@@ -257,7 +257,8 @@ export async function renderPersonalAI(app, profile = {}) {
         <main class="gantry-chat" id="gantryChatPanel">
           <div class="gantry-chat-heading">
             <h2>Talk to ${aiName}</h2>
-            <p>GANTRY Local · Offline command assistant · No external AI provider or bot connector.</p>
+            <p>Authenticated GANTRY Personal AI · Connected AI provider when configured.</p>
+            <button id="gantryNewChatTop" type="button">＋ New Conversation</button>
           </div>
           <div id="gantryMessages" class="gantry-messages"></div>
           <form id="gantryChatForm" class="gantry-input-area">
@@ -495,14 +496,24 @@ export async function renderPersonalAI(app, profile = {}) {
         return;
       }
 
-      const result = await api("/api/local-bot/message", {
-        method: "POST",
-        body: JSON.stringify({ message: value })
-      });
-      const answer = result.message || "GANTRY Local returned no response.";
-      addMessage("assistant", answer, "GANTRY Local");
+      if (!conversationId) await createConversation();
+      const result = await api(
+        "/api/personal-ai/conversations/" + conversationId + "/messages",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            message: value,
+            mode: modeSelect.value,
+            targetLanguage: languageInput.value.trim()
+          })
+        }
+      );
+      const answer = result.message || "GANTRY returned no response.";
+      addMessage("assistant", answer, result.aiName || aiName);
       speak(answer, voiceReplies);
-      status.textContent = "GANTRY Local · Offline mode. No external provider contacted.";
+      status.textContent = result.aiUnavailable
+        ? "AI provider unavailable. Check the server's provider configuration."
+        : "Connected. Your conversation is saved.";
     } catch (error) {
       const message = error.message || "The assistant could not answer. Try again.";
       showChatError(message);
@@ -746,15 +757,20 @@ export async function renderPersonalAI(app, profile = {}) {
   renderTimers();
   showTab("chat");
 
-  function resetLocalConversation() {
-    messages.replaceChildren();
-    addMessage("assistant", "I'm GANTRY Local. Send 'help' to see the available offline commands.", "GANTRY Local");
-    status.textContent = "New local conversation view. No external AI provider contacted.";
-    input.focus();
+  async function resetConversation() {
+    try {
+      status.textContent = "Starting a new conversation...";
+      await createConversation();
+      status.textContent = "New conversation ready.";
+      input.focus();
+    } catch (error) {
+      showChatError(error.message);
+    }
   }
 
-  document.querySelector("#gantryNewChat").addEventListener("click", resetLocalConversation);
-  document.querySelector("#gantryClear").addEventListener("click", resetLocalConversation);
+  document.querySelector("#gantryNewChat").addEventListener("click", resetConversation);
+  document.querySelector("#gantryNewChatTop").addEventListener("click", resetConversation);
+  document.querySelector("#gantryClear").addEventListener("click", resetConversation);
 
   document.querySelector("#gantrySpeak").addEventListener("click", async () => {
     try {
