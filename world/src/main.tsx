@@ -12,10 +12,6 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
-if (!localStorage.getItem('gv_session_token')) {
-  window.location.replace('/#login-gantry')
-}
-
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/world/sw.js').catch(() => undefined)
