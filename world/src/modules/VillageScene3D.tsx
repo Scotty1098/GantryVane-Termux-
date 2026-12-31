@@ -395,11 +395,16 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
       const remaining = [...activePointers.values()][0]
       if (remaining) { lastX = remaining.x; lastY = remaining.y }
     }
+    const cancel = (event: PointerEvent) => {
+      activePointers.delete(event.pointerId)
+      pointerStarts.delete(event.pointerId)
+      pinchDistance = distanceBetween()
+    }
     const wheel = (event: WheelEvent) => { distance = Math.max(12, Math.min(70, distance + event.deltaY * 0.025)); placeCamera() }
     renderer.domElement.addEventListener('pointerdown', down)
     renderer.domElement.addEventListener('pointermove', move)
     renderer.domElement.addEventListener('pointerup', up)
-    renderer.domElement.addEventListener('pointercancel', up)
+    renderer.domElement.addEventListener('pointercancel', cancel)
     renderer.domElement.addEventListener('wheel', wheel, { passive: true })
 
     const resize = () => {
@@ -475,7 +480,7 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
       renderer.domElement.removeEventListener('pointerdown', down)
       renderer.domElement.removeEventListener('pointermove', move)
       renderer.domElement.removeEventListener('pointerup', up)
-      renderer.domElement.removeEventListener('pointercancel', up)
+      renderer.domElement.removeEventListener('pointercancel', cancel)
       renderer.domElement.removeEventListener('wheel', wheel)
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh) {
