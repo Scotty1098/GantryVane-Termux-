@@ -1481,7 +1481,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
       <WorldPrinterSupport />
 
       <div className="world-map-wrap">
-      {view === 'village' && <VillageScene3D tiles={world.tiles} xrSession={xrSession} />}
+      {(view === 'village' || xrSession !== null) && <VillageScene3D tiles={world.tiles} xrSession={xrSession} />}
       <canvas
         ref={canvasRef}
         style={view === 'village' ? { display: 'none' } : undefined}
