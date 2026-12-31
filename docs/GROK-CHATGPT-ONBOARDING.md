@@ -13,6 +13,14 @@ Read `docs/AI-ENGINEERING-OPERATIONS.md` before making changes. Both agents must
 ## Grok connection
 Grok must be connected through its own supported GitHub integration or an xAI-powered service configured by the repository owner. Give it access only to this repository and the minimum permissions needed to create branches and pull requests. Do not give it production environment secrets or organization administration.
 
+## Optional independent agent: Google Antigravity
+
+Google Antigravity offers an Individual plan at $0/month with a weekly baseline agent quota. Its current plan lists app, mobile, CLI, and IDE access, plus parallel agents, subagents, browser use, and remote agents. Usage is quota-limited; it is not unlimited.
+
+For GANTRY, use the dedicated review assignment in GitHub issue #27. Connect only this repository and grant the minimum permissions needed. Have the agent review PRs and open its own branch/PR; do not give it production secrets or deployment/database permissions.
+
+Official plan details: https://antigravity.google/pricing/
+
 ## ChatGPT connection
 ChatGPT can work through its connected GitHub integration when available. This is separate from Grok's connection and does not grant Grok access.
 
