@@ -290,7 +290,7 @@ a { color: #00e5ff; }
 
 /* Dedicated AI World and bottom Workshops navigation */
 .gantry-tabs {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 .gantry-tabs button {
   min-width: 0;
