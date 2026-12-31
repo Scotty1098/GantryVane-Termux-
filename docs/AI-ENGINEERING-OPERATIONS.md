@@ -19,6 +19,10 @@ Maintain GANTRY Personal AI and GANTRY AI World as connected but separate applic
 6. Open a pull request with a summary, test results, risks, and rollback notes.
 7. Do not merge or deploy automatically until the repository's branch protections and production safeguards have been verified.
 
+## Task intake
+
+Use the GitHub issue templates under `.github/ISSUE_TEMPLATE/` for scoped AI engineering tasks and reproducible bug reports. Tasks should name the affected application, desired outcome, evidence, acceptance criteria, and protected boundaries. Redact credentials and private user data before filing an issue.
+
 ## Automated diagnostics
 
 Run `npm run doctor` locally or in CI. It checks repository structure and reports only whether optional environment variables are configured. It never prints secret values.
