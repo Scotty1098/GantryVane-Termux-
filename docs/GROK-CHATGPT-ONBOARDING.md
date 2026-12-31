@@ -5,6 +5,8 @@ https://github.com/Scotty1098/GantryVane-Termux-/
 
 ## Shared working agreement
 
+The current assignments for Grok and two independent review bots are tracked in `docs/AI-BOT-WORK-QUEUE.md`. Issues #24, #25, and #26 are separate work lanes; a ticket is not accepted until the assigned agent claims it.
+
 Follow `docs/AGENT-HANDOFF-PROTOCOL.md` for task states, ownership, branch coordination, review evidence, and completion reports. The machine-readable handoff schema is `docs/schemas/gantry-agent-handoff.schema.json`.
 Read `docs/AI-ENGINEERING-OPERATIONS.md` before making changes. Both agents must inspect current branches and open PRs, use dedicated branches, run tests/builds, and submit reviewable PRs. Keep Personal AI and AI World separate while preserving their intentional integration.
 
