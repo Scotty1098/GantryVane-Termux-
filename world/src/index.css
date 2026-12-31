@@ -842,3 +842,9 @@ body { background:radial-gradient(ellipse at 76% 0%,rgba(24,74,96,.18),transpare
 .world-device-grid button:disabled { opacity:.5; cursor:not-allowed; }
 .world-device-footnote { margin:12px 0 0; font-size:.8rem; }
 @media(max-width:650px) { .world-device-grid { grid-template-columns:1fr; } .world-device-grid p { min-height:0; } }
+
+
+.world-printer-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; align-items: end; margin: 12px 0; }
+.world-printer-form .primary { min-height: 42px; }
+.world-device-footnote { font-size: 0.82rem; line-height: 1.5; }
+@media (max-width: 600px) { .world-printer-form { grid-template-columns: 1fr; } }
