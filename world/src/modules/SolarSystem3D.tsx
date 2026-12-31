@@ -1,0 +1,230 @@
+import { useEffect, useRef, useState } from 'react'
+import * as THREE from 'three'
+
+type Body = { name: string; kind: string; radius: number; distance: number; color: number; period: number; note: string; ring?: boolean }
+
+const BODIES: Body[] = [
+  { name: 'Mercury', kind: 'Terrestrial planet', radius: 0.48, distance: 9, color: 0x8d8984, period: 0.24, note: 'Smallest planet; heavily cratered and closest to the Sun.' },
+  { name: 'Venus', kind: 'Terrestrial planet', radius: 0.78, distance: 14, color: 0xd8b27b, period: 0.62, note: 'Dense atmosphere and extreme greenhouse heating.' },
+  { name: 'Earth', kind: 'Terrestrial planet', radius: 0.83, distance: 20, color: 0x397fbd, period: 1, note: 'Our home world, with liquid-water oceans and a protective atmosphere.' },
+  { name: 'Mars', kind: 'Terrestrial planet', radius: 0.62, distance: 27, color: 0xb65f43, period: 1.88, note: 'A cold desert world with ancient river and lake evidence.' },
+  { name: 'Jupiter', kind: 'Gas giant', radius: 2.35, distance: 39, color: 0xc69b72, period: 11.86, note: 'Largest planet, with powerful storms and many moons.' },
+  { name: 'Saturn', kind: 'Gas giant', radius: 2.0, distance: 53, color: 0xd5c08f, period: 29.45, note: 'Gas giant famous for its extensive icy ring system.', ring: true },
+  { name: 'Uranus', kind: 'Ice giant', radius: 1.35, distance: 67, color: 0x83c4cc, period: 84.0, note: 'An ice giant that rotates with an extreme axial tilt.' },
+  { name: 'Neptune', kind: 'Ice giant', radius: 1.3, distance: 81, color: 0x4268b7, period: 164.8, note: 'Distant ice giant with very fast atmospheric winds.' },
+]
+
+export function SolarSystem3D() {
+  const hostRef = useRef<HTMLDivElement | null>(null)
+  const [selected, setSelected] = useState<Body>(BODIES[2])
+  const [running, setRunning] = useState(true)
+
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host) return
+    let alive = true
+    let renderer: THREE.WebGLRenderer
+    const scene = new THREE.Scene()
+    scene.background = new THREE.Color(0x020711)
+    scene.fog = new THREE.FogExp2(0x020711, 0.0018)
+    const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 500)
+    camera.position.set(0, 42, 118)
+    const ambient = new THREE.HemisphereLight(0x9cbbe0, 0x17131b, 0.7)
+    scene.add(ambient)
+    const sunLight = new THREE.PointLight(0xffd59a, 1900, 260, 1.5)
+    sunLight.position.set(0, 0, 0)
+    scene.add(sunLight)
+    const sun = new THREE.Mesh(new THREE.SphereGeometry(4.5, 48, 36), new THREE.MeshBasicMaterial({ color: 0xffc15a }))
+    scene.add(sun)
+    const glow = new THREE.Mesh(new THREE.SphereGeometry(5.4, 32, 24), new THREE.MeshBasicMaterial({ color: 0xffa53a, transparent: true, opacity: 0.12 }))
+    scene.add(glow)
+    const starPositions: number[] = []
+    for (let i = 0; i < 2200; i += 1) {
+      const direction = new THREE.Vector3().randomDirection().multiplyScalar(160 + Math.random() * 220)
+      starPositions.push(direction.x, direction.y, direction.z)
+    }
+    const starGeometry = new THREE.BufferGeometry()
+    starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3))
+    const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({ color: 0xdcecff, size: 0.7, sizeAttenuation: true }))
+    scene.add(stars)
+
+    const planetMeshes: Array<{ body: Body; pivot: THREE.Group; mesh: THREE.Mesh }> = []
+    const orbitMaterial = new THREE.MeshBasicMaterial({ color: 0x6c839d, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
+    BODIES.forEach((body, index) => {
+      const orbit = new THREE.Mesh(new THREE.RingGeometry(body.distance - 0.025, body.distance + 0.025, 160), orbitMaterial)
+      orbit.rotation.x = -Math.PI / 2
+      scene.add(orbit)
+      const pivot = new THREE.Group()
+      scene.add(pivot)
+      const material = new THREE.MeshStandardMaterial({ color: body.color, roughness: 0.88, metalness: 0.02 })
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(body.radius, 36, 28), material)
+      mesh.position.x = body.distance
+      mesh.userData.body = body
+      mesh.castShadow = true
+      pivot.add(mesh)
+      if (body.ring) {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(body.radius * 1.35, body.radius * 2.25, 72), new THREE.MeshStandardMaterial({ color: 0xb6a17c, roughness: 0.85, side: THREE.DoubleSide, transparent: true, opacity: 0.78 }))
+        ring.rotation.x = -Math.PI / 2.35
+        ring.position.x = body.distance
+        pivot.add(ring)
+      }
+      if (body.name === 'Earth') {
+        const moonPivot = new THREE.Group()
+        moonPivot.position.x = body.distance
+        const moon = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 14), new THREE.MeshStandardMaterial({ color: 0xb9b8b0, roughness: 1 }))
+        moon.position.x = 1.8
+        moonPivot.add(moon)
+        pivot.add(moonPivot)
+        ;(pivot.userData.moons ||= []).push(moonPivot)
+      }
+      pivot.rotation.y = index * 0.42
+      planetMeshes.push({ body, pivot, mesh })
+    })
+
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
+    } catch {
+      host.textContent = 'This device could not start the 3D solar system. Try a browser with hardware acceleration enabled.'
+      return
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
+    renderer.outputColorSpace = THREE.SRGBColorSpace
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.12
+    renderer.domElement.style.width = '100%'
+    renderer.domElement.style.height = '100%'
+    renderer.domElement.style.display = 'block'
+    renderer.domElement.style.touchAction = 'none'
+    host.appendChild(renderer.domElement)
+
+    let yaw = 0
+    let pitch = 0.3
+    let distance = 126
+    let dragging = false
+    let lastX = 0
+    let lastY = 0
+    let speedScale = 1
+    let paused = false
+    const raycaster = new THREE.Raycaster()
+    const pointer = new THREE.Vector2()
+    const placeCamera = () => {
+      camera.position.set(Math.sin(yaw) * Math.cos(pitch) * distance, Math.sin(pitch) * distance, Math.cos(yaw) * Math.cos(pitch) * distance)
+      camera.lookAt(0, 0, 0)
+    }
+    placeCamera()
+    const down = (event: PointerEvent) => { dragging = true; lastX = event.clientX; lastY = event.clientY; renderer.domElement.setPointerCapture(event.pointerId) }
+    const move = (event: PointerEvent) => {
+      if (!dragging) return
+      yaw -= (event.clientX - lastX) * 0.004
+      pitch = Math.max(-1.1, Math.min(1.1, pitch + (event.clientY - lastY) * 0.003))
+      lastX = event.clientX; lastY = event.clientY; placeCamera()
+    }
+    const up = () => { dragging = false }
+    const wheel = (event: WheelEvent) => { distance = Math.max(42, Math.min(230, distance + event.deltaY * 0.07)); placeCamera() }
+    const click = (event: PointerEvent) => {
+      if (dragging) return
+      const rect = renderer.domElement.getBoundingClientRect()
+      pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
+      raycaster.setFromCamera(pointer, camera)
+      const hit = raycaster.intersectObjects(planetMeshes.map((item) => item.mesh), false)[0]
+      const body = hit?.object.userData.body as Body | undefined
+      if (body) host.dispatchEvent(new CustomEvent('gantry-planet-select', { detail: body }))
+    }
+    renderer.domElement.addEventListener('pointerdown', down)
+    renderer.domElement.addEventListener('pointermove', move)
+    renderer.domElement.addEventListener('pointerup', up)
+    renderer.domElement.addEventListener('pointercancel', up)
+    renderer.domElement.addEventListener('wheel', wheel, { passive: true })
+    renderer.domElement.addEventListener('click', click)
+    const resize = () => {
+      if (!alive || !host.clientWidth || !host.clientHeight) return
+      renderer.setSize(host.clientWidth, host.clientHeight, false)
+      camera.aspect = host.clientWidth / host.clientHeight
+      camera.updateProjectionMatrix()
+    }
+    const observer = new ResizeObserver(resize)
+    observer.observe(host)
+    resize()
+    const clock = new THREE.Clock()
+    renderer.setAnimationLoop(() => {
+      if (!alive) return
+      const elapsed = clock.getElapsedTime()
+      if (!paused) {
+        planetMeshes.forEach(({ body, pivot, mesh }) => {
+          pivot.rotation.y = elapsed * 0.045 * speedScale / Math.sqrt(body.period) 
+          mesh.rotation.y += 0.002 * speedScale
+          const moons = pivot.userData.moons as THREE.Group[] | undefined
+          moons?.forEach((moon) => { moon.rotation.y = elapsed * 0.7 * speedScale })
+        })
+        sun.rotation.y += 0.0008
+      }
+      renderer.render(scene, camera)
+    })
+    const onPlanet = (event: Event) => {
+      const body = (event as CustomEvent<Body>).detail
+      setSelected(body)
+    }
+    host.addEventListener('gantry-planet-select', onPlanet)
+    const setRun = (event: Event) => { paused = !(event as CustomEvent<boolean>).detail }
+    host.addEventListener('gantry-solar-run', setRun)
+    const setSpeed = (event: Event) => { speedScale = (event as CustomEvent<number>).detail }
+    host.addEventListener('gantry-solar-speed', setSpeed)
+    return () => {
+      alive = false
+      host.removeEventListener('gantry-planet-select', onPlanet)
+      host.removeEventListener('gantry-solar-run', setRun)
+      host.removeEventListener('gantry-solar-speed', setSpeed)
+      observer.disconnect()
+      renderer.domElement.removeEventListener('pointerdown', down)
+      renderer.domElement.removeEventListener('pointermove', move)
+      renderer.domElement.removeEventListener('pointerup', up)
+      renderer.domElement.removeEventListener('pointercancel', up)
+      renderer.domElement.removeEventListener('wheel', wheel)
+      renderer.domElement.removeEventListener('click', click)
+      renderer.setAnimationLoop(null)
+      scene.traverse((object) => {
+        if (object instanceof THREE.Mesh || object instanceof THREE.Points) {
+          object.geometry.dispose()
+          const materials = Array.isArray(object.material) ? object.material : [object.material]
+          materials.forEach((material) => material.dispose())
+        }
+      })
+      renderer.dispose()
+    }
+  }, [])
+
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host) return
+    const onSelect = (event: Event) => setSelected((event as CustomEvent<Body>).detail)
+    host.addEventListener('gantry-planet-select', onSelect)
+    return () => host.removeEventListener('gantry-planet-select', onSelect)
+  }, [])
+
+  useEffect(() => {
+    hostRef.current?.dispatchEvent(new CustomEvent('gantry-solar-run', { detail: running }))
+  }, [running])
+
+  const setSpeedScale = (value: number) => {
+    hostRef.current?.dispatchEvent(new CustomEvent('gantry-solar-speed', { detail: value }))
+  }
+
+  return (
+    <section className="panel stack solar-system-3d">
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <div><h3 style={{ margin: 0 }}>3D Solar System Explorer</h3><p className="muted" style={{ margin: '4px 0 0' }}>Select a planet · drag to orbit · pinch or scroll to zoom</p></div>
+        <span className="pill">LIVE 3D MODEL</span>
+      </div>
+      <div ref={hostRef} className="solar-system-canvas" aria-label="Interactive 3D model of the Sun and eight planets. Drag to rotate and scroll to zoom; select a planet for information." />
+      <div className="row" style={{ flexWrap: 'wrap' }}>
+        <button className="tab" onClick={() => setRunning((value) => !value)}>{running ? 'Pause orbits' : 'Resume orbits'}</button>
+        <label className="field">Orbit speed<input type="range" min="0.25" max="4" step="0.25" defaultValue="1" onChange={(event) => setSpeedScale(Number(event.target.value))} /></label>
+      </div>
+      <div className="card stack">
+        <strong>{selected.name} · {selected.kind}</strong>
+        <p style={{ margin: 0 }}>{selected.note}</p>
+      </div>
+      <p className="muted">Planet sizes and orbital distances are compressed and exaggerated for visibility; the model is an educational visualization, not a navigation-grade ephemeris.</p>
+    </section>
+  )
+}
