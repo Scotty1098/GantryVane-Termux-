@@ -12,9 +12,9 @@ const spaceport = read("world/src/modules/SpaceportPanel.tsx");
 
 function actionBlock(start, end) {
   const from = hub.indexOf(start);
-  assert.notEqual(from, -1, \`missing action start: \${start}\`);
+  assert.notEqual(from, -1, "missing action start: " + start);
   const to = hub.indexOf(end, from);
-  assert.notEqual(to, -1, \`missing action end: \${end}\`);
+  assert.notEqual(to, -1, "missing action end: " + end);
   return hub.slice(from, to);
 }
 
