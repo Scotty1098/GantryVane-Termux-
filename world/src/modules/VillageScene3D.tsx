@@ -196,7 +196,6 @@ export function VillageScene3D({ tiles }: Props) {
     renderer.domElement.style.touchAction = 'none'
     host.prepend(renderer.domElement)
 
-    let dragging = false
     let lastX = 0
     let lastY = 0
     let pinchDistance = 0
@@ -207,7 +206,6 @@ export function VillageScene3D({ tiles }: Props) {
     }
     const down = (event: PointerEvent) => {
       activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-      dragging = true
       lastX = event.clientX; lastY = event.clientY
       pinchDistance = distanceBetween()
       renderer.domElement.setPointerCapture(event.pointerId)
@@ -229,7 +227,6 @@ export function VillageScene3D({ tiles }: Props) {
     }
     const up = (event: PointerEvent) => {
       activePointers.delete(event.pointerId)
-      dragging = activePointers.size > 0
       pinchDistance = distanceBetween()
       const remaining = [...activePointers.values()][0]
       if (remaining) { lastX = remaining.x; lastY = remaining.y }
