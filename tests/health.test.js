@@ -24,6 +24,14 @@ describe("health and startup", () => {
     });
   });
 
+  it("answers ping without touching account data", async () => {
+    await withServer(async ({ baseUrl }) => {
+      const { response, body } = await json(baseUrl, "/api/ping");
+      assert.equal(response.status, 200);
+      assert.deepEqual(body, { ok: true });
+    });
+  });
+
   it("serves public privacy, terms, and delete-account pages", async () => {
     await withServer(async ({ baseUrl }) => {
       for (const pathName of ["/privacy", "/terms", "/delete-account"]) {

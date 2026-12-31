@@ -89,7 +89,8 @@ export async function api<T>(path: string, options: { method?: string; body?: un
     if (response.status === 401) {
       localStorage.removeItem(TOKEN_KEY)
       sessionStorage.setItem('gv_signin_notice', 'Please sign in again')
-      window.location.href = '/#login-gantry'
+      // Keep public AI World pages accessible when a stored session expires.
+      // Protected API requests still receive the 401 response and can prompt sign-in.
       return { ok: false, status: 401, error: 'Please sign in again' }
     }
     if (!response.ok) return { ok: false, status: response.status, error: data.error || 'Request failed.' }
