@@ -1440,7 +1440,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
       <div className="row">
         <button className="tab" onClick={() => { setVrImmersive(false); setVrOpen(true) }}>Enter 3D World</button>
         <button className="tab" onClick={() => { setVrImmersive(true); setVrOpen(true) }}>Enter VR</button>
-        <button className={`tab ${view === 'village' ? 'active' : ''}`} onClick={() => setView('village')}>Village Map</button>
+        <button className={`tab ${view === 'village' ? 'active' : ''}`} onClick={() => setView('village')}>Towns & Cities</button>
         <button className={`tab ${view === 'region' ? 'active' : ''}`} onClick={() => setView('region')}>Regional Map</button>
         <button className={`tab ${view === 'globe' ? 'active' : ''}`} onClick={() => setView('globe')}>Globe View</button>
         <button className={`tab ${showJobs ? 'active' : ''}`} onClick={() => { setShowJobs(true); window.location.hash = '#/world?section=jobs' }}>Jobs</button>
@@ -3449,7 +3449,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
       <section className="panel stack">
         <h2 style={{ margin: 0 }}>Stage card</h2>
         <strong>{stage.name}</strong>
-        <p>Village → Town → Campus → Eco-City → Orbital Hub. {world.progress.xp} local progress points.</p>
+        <p>Neighborhood → Town → City → Metro Region → Orbital Hub. {world.progress.xp} local progress points.</p>
       </section>
 
       <section className="panel stack">
