@@ -82,6 +82,7 @@ export function SolarSystem3D() {
     const planetMeshes: Array<{ body: Body; pivot: THREE.Group; mesh: THREE.Mesh }> = []
     const liveVectors = new Map<string, THREE.Vector3>()
     const jplTargets: Record<string, string> = {
+      'Voyager 1': '-31', 'Voyager 2': '-32', 'Cassini': '-82', 'Juno': '-61', 'New Horizons': '-98',
       Mercury: '199', Venus: '299', Earth: '399', Mars: '499',
       Jupiter: '599', Saturn: '699', Uranus: '799', Neptune: '899',
       Ceres: '1;', Pluto: '999', Haumea: '136108;', Makemake: '136472;', Eris: '136199;',
@@ -117,6 +118,60 @@ export function SolarSystem3D() {
       pivot.rotation.y = index * 0.42
       planetMeshes.push({ body, pivot, mesh })
     })
+
+    // NASA deep-space probes are placed from their own JPL Horizons state vectors.
+    const probeMeshes = new Map<string, THREE.Group>()
+    const probeNames = ['Voyager 1', 'Voyager 2', 'Cassini', 'Juno', 'New Horizons']
+    probeNames.forEach((name, index) => {
+      const probe = new THREE.Group()
+      const core = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.32, 0.38), new THREE.MeshStandardMaterial({ color: 0xe7d6a4, metalness: 0.55, roughness: 0.42 }))
+      probe.add(core)
+      const panelMaterial = new THREE.MeshStandardMaterial({ color: 0x2869a7, metalness: 0.35, roughness: 0.5, side: THREE.DoubleSide })
+      const panelA = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.035, 0.72), panelMaterial)
+      panelA.position.x = -1.05
+      const panelB = panelA.clone()
+      panelB.position.x = 1.05
+      probe.add(panelA, panelB)
+      const antenna = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.22, 20), new THREE.MeshStandardMaterial({ color: 0xc9cdd4, metalness: 0.6, roughness: 0.35 }))
+      antenna.rotation.z = Math.PI / 2
+      antenna.position.z = 0.35
+      probe.add(antenna)
+      probe.scale.setScalar(index < 2 ? 0.9 : 0.55)
+      probe.visible = false
+      probe.userData.label = name
+      scene.add(probe)
+      probeMeshes.set(name, probe)
+    })
+
+    // SpaceX vehicle silhouettes are placed beside Earth as scale-reference models,
+    // not live telemetry or representations of a current flight.
+    const spacexModels = new THREE.Group()
+    const rocketBody = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 5.8, 20), new THREE.MeshStandardMaterial({ color: 0xd9dde2, metalness: 0.72, roughness: 0.3 }))
+    const rocketNose = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.15, 20), new THREE.MeshStandardMaterial({ color: 0xbfc7d1, metalness: 0.65, roughness: 0.3 }))
+    rocketNose.position.y = 3.45
+    rocketBody.position.y = 0
+    const rocketFins = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 0.12), new THREE.MeshStandardMaterial({ color: 0x303943, metalness: 0.4 }))
+    rocketFins.position.y = -2.1
+    const falcon = new THREE.Group()
+    falcon.add(rocketBody, rocketNose, rocketFins)
+    falcon.scale.setScalar(0.42)
+    const starshipBody = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.55, 7.8, 24), new THREE.MeshStandardMaterial({ color: 0x9ea8b2, metalness: 0.88, roughness: 0.22 }))
+    const starshipNose = new THREE.Mesh(new THREE.ConeGeometry(0.48, 1.6, 24), new THREE.MeshStandardMaterial({ color: 0xbfc7d1, metalness: 0.82, roughness: 0.2 }))
+    starshipNose.position.y = 4.65
+    const starship = new THREE.Group()
+    starship.add(starshipBody, starshipNose)
+    starship.scale.setScalar(0.34)
+    const dragon = new THREE.Mesh(new THREE.CapsuleGeometry(0.58, 0.9, 6, 12), new THREE.MeshStandardMaterial({ color: 0xeeeeea, metalness: 0.4, roughness: 0.35 }))
+    dragon.scale.setScalar(0.7)
+    const dragonGroup = new THREE.Group()
+    dragonGroup.add(dragon)
+    dragonGroup.rotation.z = Math.PI / 2
+    spacexModels.add(falcon, starship, dragonGroup)
+    falcon.position.set(3, 1.5, 1)
+    starship.position.set(-3, 2, -1)
+    dragonGroup.position.set(0, -2, 3)
+    spacexModels.userData.isIllustrative = true
+    scene.add(spacexModels)
 
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
@@ -206,6 +261,15 @@ export function SolarSystem3D() {
         })
         sun.rotation.y += 0.0008
       }
+      const earthPosition = liveVectors.get('Earth') ?? new THREE.Vector3(20, 0, 0)
+      spacexModels.position.copy(earthPosition)
+      probeMeshes.forEach((probe, name) => {
+        const position = liveVectors.get(name)
+        if (position) {
+          probe.position.copy(position)
+          probe.visible = true
+        }
+      })
       renderer.render(scene, camera)
     })
     const onPlanet = (event: Event) => {
@@ -274,14 +338,14 @@ export function SolarSystem3D() {
         <strong>{selected.name} · {selected.kind}</strong>
         <p style={{ margin: 0 }}>{selected.note}</p>
       </div>
-      <p className="muted">Celestial positions are requested from JPL Horizons and rendered in a compressed 3D scale. Planet sizes are enlarged for visibility. If the live service is unavailable, the scene falls back to illustrative orbital motion. This is an educational visualization, not a navigation or mission-control system.</p>
+      <p className="muted">Celestial positions are requested from JPL Horizons and rendered in a compressed 3D scale. NASA probes appear at published Horizons positions when available. Falcon 9, Starship and Dragon are illustrative vehicle models near Earth, not live spacecraft telemetry. Planet sizes are enlarged for visibility. This is an educational visualization, not a navigation or mission-control system.</p>
       <UniverseCatalogPanel />
     </section>
   )
 }
 
 
-function JplEphemerisBridge({ hostRef, targets }: { hostRef: React.RefObject<HTMLDivElement | null>; targets: Record<string, string> }) {
+function JplEphemerisBridge({ hostRef, targets }: { hostRef: { current: HTMLDivElement | null }; targets: Record<string, string> }) {
   const [status, setStatus] = useState('Connecting to JPL Horizons…')
   const [updated, setUpdated] = useState('')
   useEffect(() => {
