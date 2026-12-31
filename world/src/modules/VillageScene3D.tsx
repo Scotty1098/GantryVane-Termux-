@@ -180,6 +180,20 @@ export function VillageScene3D({ tiles }: Props) {
       new THREE.MeshStandardMaterial({ color: 0xb8c4c7, roughness: 0.5, metalness: 0.12 }),
       new THREE.MeshStandardMaterial({ color: 0x6e8797, roughness: 0.38, metalness: 0.28 }),
     ]
+    // Continuous arterial links connect each outer district back to the central town.
+    // Each segment is aligned from the town center to its district center.
+    districtOffsets.forEach((district) => {
+      const length = Math.hypot(district.x, district.z)
+      const connector = new THREE.Mesh(new THREE.BoxGeometry(length, 0.1, 3.4), districtRoadMat)
+      connector.position.set(district.x / 2, 0.14, district.z / 2)
+      connector.rotation.y = -Math.atan2(district.z, district.x)
+      town.add(connector)
+      const shoulder = new THREE.Mesh(new THREE.BoxGeometry(length, 0.035, 4.4), curbMat)
+      shoulder.position.set(district.x / 2, 0.105, district.z / 2)
+      shoulder.rotation.y = -Math.atan2(district.z, district.x)
+      town.add(shoulder)
+    })
+
     districtOffsets.forEach((district, districtIndex) => {
       const centerX = district.x
       const centerZ = district.z
