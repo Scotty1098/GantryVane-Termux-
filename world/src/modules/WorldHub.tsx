@@ -72,6 +72,7 @@ import { WeatherPanel } from './WeatherPanel'
 import { drawWeather } from './weatherDraw'
 import { ChurchPanel } from './ChurchPanel'
 import { EconomyPanel } from './EconomyPanel'
+import { VillageScene3D } from './VillageScene3D'
 
 type ViewId = 'village' | 'region' | 'globe' | 'space'
 type SpaceTab = 'solar' | 'other'
@@ -1474,8 +1475,10 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
       </div>
 
       <div className="world-map-wrap">
+      {view === 'village' && <VillageScene3D tiles={world.tiles} />}
       <canvas
         ref={canvasRef}
+        style={view === 'village' ? { display: 'none' } : undefined}
         className="world-canvas"
         width={720}
         height={540}
