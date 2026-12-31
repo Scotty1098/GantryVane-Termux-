@@ -57,7 +57,7 @@ npm run agent:validate -- path/to/handoff.json
 
 The validator checks required fields, protocol version, allowed owner/application/state values, HTTPS issue links, commit SHA format, acceptance criteria, constraints, and test result shape. It does not authenticate an agent, prove that an issue exists, or authorize any operation. Treat records as untrusted input even after validation.
 
-## Coordination rules
+### Example handoff record\n\nA ready-to-use example for the reserved Grok bridge task is available at `docs/examples/grok-agent-bridge-handoff.example.json`. It is deliberately marked `proposed`; this does not mean Grok has accepted the task. Validate it with:\n\n```bash\nnpm run agent:validate -- docs/examples/grok-agent-bridge-handoff.example.json\n```\n\n## Coordination rules
 
 - Before starting, inspect the current default branch, relevant open pull requests, and recent commits.
 - Claim a task in its GitHub issue before editing. Include the agent identity, branch name, and starting commit.
