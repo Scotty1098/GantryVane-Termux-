@@ -1,0 +1,264 @@
+import { useEffect, useRef } from 'react'
+import * as THREE from 'three'
+
+type Props = { tiles: string[][] }
+
+const COLORS: Record<string, number> = {
+  empty: 0x6e9b58, trees: 0x397b45, park: 0x4e9653, garden: 0x72a85c,
+  orchard: 0x73934d, greenhouse: 0x7fb58a, water: 0x328eae, creek: 0x328eae,
+  road: 0x424b55, lane: 0x58636b, street: 0x4b555e, avenue: 0x3f4851,
+  highway: 0x343d46, runway: 0x59636d, ramp: 0x59636d,
+}
+
+function seeded(row: number, col: number, salt = 0) {
+  const value = Math.sin(row * 127.1 + col * 311.7 + salt * 74.7) * 43758.5453
+  return value - Math.floor(value)
+}
+
+export function VillageScene3D({ tiles }: Props) {
+  const hostRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host) return
+    let alive = true
+    let frame = 0
+    let renderer: THREE.WebGLRenderer
+    const scene = new THREE.Scene()
+    scene.background = new THREE.Color(0x9fc5d8)
+    scene.fog = new THREE.Fog(0x9fc5d8, 38, 115)
+
+    const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 220)
+    const target = new THREE.Vector3(0, 0, 0)
+    let yaw = -0.62
+    let pitch = 0.82
+    let distance = 34
+    const placeCamera = () => {
+      camera.position.set(
+        target.x + Math.sin(yaw) * Math.cos(pitch) * distance,
+        target.y + Math.sin(pitch) * distance,
+        target.z + Math.cos(yaw) * Math.cos(pitch) * distance,
+      )
+      camera.lookAt(target)
+    }
+
+    const hemi = new THREE.HemisphereLight(0xe6f5ff, 0x536b45, 2.1)
+    scene.add(hemi)
+    const sun = new THREE.DirectionalLight(0xfff0d5, 3.1)
+    sun.position.set(-24, 38, 18)
+    sun.castShadow = true
+    sun.shadow.mapSize.set(1024, 1024)
+    sun.shadow.camera.left = -45
+    sun.shadow.camera.right = 45
+    sun.shadow.camera.top = 45
+    sun.shadow.camera.bottom = -45
+    scene.add(sun)
+
+    const rows = Math.max(tiles.length, 8)
+    const cols = Math.max(...tiles.map((row) => row.length), 8)
+    const cell = 3.2
+    const width = cols * cell
+    const depth = rows * cell
+    const terrainGeo = new THREE.PlaneGeometry(width + 18, depth + 18, Math.max(24, cols * 2), Math.max(24, rows * 2))
+    terrainGeo.rotateX(-Math.PI / 2)
+    const pos = terrainGeo.attributes.position
+    for (let i = 0; i < pos.count; i += 1) {
+      const x = pos.getX(i)
+      const z = pos.getZ(i)
+      pos.setY(i, Math.sin(x * 0.13) * 0.16 + Math.cos(z * 0.11) * 0.13 + seeded(Math.round(x), Math.round(z)) * 0.07)
+    }
+    terrainGeo.computeVertexNormals()
+    const terrain = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({ color: 0x71985d, roughness: 1 }))
+    terrain.receiveShadow = true
+    scene.add(terrain)
+
+    const town = new THREE.Group()
+    scene.add(town)
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x454e57, roughness: 0.94 })
+    const curbMat = new THREE.MeshStandardMaterial({ color: 0xc6c7bd, roughness: 1 })
+    const grassMat = new THREE.MeshStandardMaterial({ color: 0x659653, roughness: 1 })
+    const wallColors = [0xe5d7bd, 0xd9c8a9, 0xbfc9c8, 0xe7e1d5, 0xc7b69d]
+    const roofColors = [0x8c5541, 0x59646c, 0x9b7255, 0x6d5148]
+
+    const addTree = (x: number, z: number, scale: number) => {
+      const tree = new THREE.Group()
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * scale, 0.14 * scale, 0.8 * scale, 7), new THREE.MeshStandardMaterial({ color: 0x765239 }))
+      trunk.position.y = 0.4 * scale
+      tree.add(trunk)
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.62 * scale, 9, 7), new THREE.MeshStandardMaterial({ color: seeded(Math.round(x), Math.round(z)) > 0.5 ? 0x397847 : 0x4f8c4c, roughness: 1 }))
+      crown.scale.set(1, 1.15, 0.92)
+      crown.position.y = 1.15 * scale
+      crown.castShadow = true
+      tree.add(crown)
+      tree.position.set(x, 0, z)
+      town.add(tree)
+    }
+
+    const addBuilding = (x: number, z: number, row: number, col: number, kind: string) => {
+      const commercial = ['school', 'library', 'restaurant', 'market', 'clinic', 'bank', 'terminal', 'hangar', 'workshop', 'hall', 'chapel', 'tower', 'highbay', 'mission'].includes(kind)
+      const w = commercial ? 2.15 : 1.55 + seeded(row, col) * 0.35
+      const d = commercial ? 2.0 : 1.55
+      const h = commercial ? 1.7 + seeded(row, col, 2) * 0.7 : 1.25 + seeded(row, col, 3) * 0.65
+      const building = new THREE.Group()
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: wallColors[Math.floor(seeded(row, col, 4) * wallColors.length)], roughness: 0.88 }))
+      wall.position.y = h / 2
+      wall.castShadow = true
+      wall.receiveShadow = true
+      building.add(wall)
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, commercial ? 0.42 : 0.7, 4), new THREE.MeshStandardMaterial({ color: roofColors[Math.floor(seeded(row, col, 5) * roofColors.length)], roughness: 0.9 }))
+      roof.rotation.y = Math.PI / 4
+      roof.position.y = h + (commercial ? 0.18 : 0.3)
+      roof.scale.set(1, 0.75, 1)
+      roof.castShadow = true
+      building.add(roof)
+      const windowMat = new THREE.MeshStandardMaterial({ color: 0x9ed5df, emissive: 0x19333a, roughness: 0.35 })
+      for (const side of [-1, 1]) {
+        const window = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.38, 0.035), windowMat)
+        window.position.set(side * w * 0.23, h * 0.58, d / 2 + 0.02)
+        building.add(window)
+      }
+      building.position.set(x, 0, z)
+      town.add(building)
+    }
+
+    tiles.forEach((line, row) => line.forEach((raw, col) => {
+      const kind = String(raw || 'empty').toLowerCase()
+      const x = (col - (cols - 1) / 2) * cell
+      const z = (row - (rows - 1) / 2) * cell
+      const baseColor = COLORS[kind] ?? (kind.includes('park') ? 0x4e9653 : 0x73985d)
+      const ground = new THREE.Mesh(new THREE.BoxGeometry(cell * 0.98, 0.12, cell * 0.98), new THREE.MeshStandardMaterial({ color: baseColor, roughness: 1 }))
+      ground.position.set(x, 0.02, z)
+      ground.receiveShadow = true
+      town.add(ground)
+
+      if (['road', 'lane', 'street', 'avenue', 'highway', 'runway', 'ramp'].includes(kind)) {
+        const asphalt = new THREE.Mesh(new THREE.BoxGeometry(cell * 0.98, 0.08, cell * 0.98), roadMat)
+        asphalt.position.set(x, 0.11, z)
+        town.add(asphalt)
+        if (kind !== 'runway') {
+          const dash = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.015, cell * 0.5), new THREE.MeshStandardMaterial({ color: 0xe8dfbb }))
+          dash.position.set(x, 0.16, z)
+          town.add(dash)
+        }
+      } else if (['water', 'creek', 'falls'].includes(kind)) {
+        const water = new THREE.Mesh(new THREE.BoxGeometry(cell, 0.09, cell), new THREE.MeshStandardMaterial({ color: 0x398eae, roughness: 0.22, metalness: 0.08 }))
+        water.position.set(x, 0.12, z)
+        town.add(water)
+      } else if (['trees', 'park', 'garden', 'orchard', 'empty', 'dogpark', 'viewpark'].includes(kind)) {
+        const count = kind === 'empty' ? 2 : 3
+        for (let t = 0; t < count; t += 1) {
+          const ox = (seeded(row, col, t + 10) - 0.5) * cell * 0.7
+          const oz = (seeded(row, col, t + 20) - 0.5) * cell * 0.7
+          if (kind !== 'empty' || seeded(row, col, t + 30) > 0.45) addTree(x + ox, z + oz, 0.65 + seeded(row, col, t + 40) * 0.35)
+        }
+      } else if (!['solar', 'ev', 'robot', 'beacon', 'pump'].includes(kind)) {
+        addBuilding(x, z, row, col, kind)
+      } else {
+        const marker = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.28, 1.2), new THREE.MeshStandardMaterial({ color: kind === 'solar' ? 0xd5a52c : kind === 'ev' ? 0x378fcb : 0x3f9f9a, metalness: 0.25, roughness: 0.5 }))
+        marker.position.set(x, 0.2, z)
+        town.add(marker)
+      }
+    }))
+
+    // Small street lamps add scale and make road corridors readable.
+    for (let row = 0; row < rows; row += 3) {
+      for (let col = 0; col < cols; col += 3) {
+        const kind = tiles[row]?.[col]
+        if (['road', 'lane', 'street', 'avenue'].includes(String(kind))) {
+          const x = (col - (cols - 1) / 2) * cell + 1.1
+          const z = (row - (rows - 1) / 2) * cell
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 1.6, 6), new THREE.MeshStandardMaterial({ color: 0x4d5357 }))
+          pole.position.set(x, 0.9, z)
+          town.add(pole)
+          const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffe4a1, emissive: 0x5b4822 }))
+          lamp.position.set(x, 1.75, z)
+          town.add(lamp)
+        }
+      }
+    }
+
+    placeCamera()
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
+    } catch {
+      host.innerHTML = '<div class="scene-fallback">This device could not start WebGL 3D. Try the 3D scene on a browser with hardware acceleration enabled.</div>'
+      return
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    renderer.outputColorSpace = THREE.SRGBColorSpace
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.1
+    renderer.domElement.style.width = '100%'
+    renderer.domElement.style.height = '100%'
+    renderer.domElement.style.display = 'block'
+    renderer.domElement.style.touchAction = 'none'
+    host.prepend(renderer.domElement)
+
+    let dragging = false
+    let lastX = 0
+    let lastY = 0
+    const down = (event: PointerEvent) => { dragging = true; lastX = event.clientX; lastY = event.clientY; renderer.domElement.setPointerCapture(event.pointerId) }
+    const move = (event: PointerEvent) => {
+      if (!dragging) return
+      yaw -= (event.clientX - lastX) * 0.006
+      pitch = Math.max(0.18, Math.min(1.42, pitch + (event.clientY - lastY) * 0.005))
+      lastX = event.clientX; lastY = event.clientY
+      placeCamera()
+    }
+    const up = () => { dragging = false }
+    const wheel = (event: WheelEvent) => { distance = Math.max(12, Math.min(70, distance + event.deltaY * 0.025)); placeCamera() }
+    renderer.domElement.addEventListener('pointerdown', down)
+    renderer.domElement.addEventListener('pointermove', move)
+    renderer.domElement.addEventListener('pointerup', up)
+    renderer.domElement.addEventListener('pointercancel', up)
+    renderer.domElement.addEventListener('wheel', wheel, { passive: true })
+
+    const resize = () => {
+      if (!alive || !host.clientWidth || !host.clientHeight) return
+      const w = host.clientWidth
+      const h = host.clientHeight
+      renderer.setSize(w, h, false)
+      camera.aspect = w / h
+      camera.updateProjectionMatrix()
+    }
+    const observer = new ResizeObserver(resize)
+    observer.observe(host)
+    resize()
+    const animate = () => {
+      if (!alive) return
+      frame = requestAnimationFrame(animate)
+      renderer.render(scene, camera)
+    }
+    animate()
+
+    return () => {
+      alive = false
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      renderer.domElement.removeEventListener('pointerdown', down)
+      renderer.domElement.removeEventListener('pointermove', move)
+      renderer.domElement.removeEventListener('pointerup', up)
+      renderer.domElement.removeEventListener('pointercancel', up)
+      renderer.domElement.removeEventListener('wheel', wheel)
+      scene.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          object.geometry.dispose()
+          const material = object.material
+          if (Array.isArray(material)) material.forEach((item) => item.dispose())
+          else material.dispose()
+        }
+      })
+      renderer.dispose()
+      renderer.domElement.remove()
+    }
+  }, [tiles])
+
+  return (
+    <div className="village-3d-shell">
+      <div ref={hostRef} className="village-3d-canvas" aria-label="Interactive three-dimensional village. Drag to orbit and scroll to zoom." />
+      <div className="village-3d-hint">3D Village · drag to orbit · pinch or scroll to zoom</div>
+    </div>
+  )
+}
