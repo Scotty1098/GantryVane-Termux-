@@ -47,6 +47,16 @@ Every handoff must identify:
 
 Use the JSON Schema in `docs/schemas/gantry-agent-handoff.schema.json` when exchanging machine-readable handoff records.
 
+## Local handoff validation
+
+Validate a machine-readable handoff record before sharing or processing it:
+
+```bash
+npm run agent:validate -- path/to/handoff.json
+```
+
+The validator checks required fields, protocol version, allowed owner/application/state values, HTTPS issue links, commit SHA format, acceptance criteria, constraints, and test result shape. It does not authenticate an agent, prove that an issue exists, or authorize any operation. Treat records as untrusted input even after validation.
+
 ## Coordination rules
 
 - Before starting, inspect the current default branch, relevant open pull requests, and recent commits.
