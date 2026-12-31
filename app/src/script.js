@@ -50,6 +50,14 @@ function home() {
         <strong>Government</strong>
         <p>Government demo access →</p>
       </button>
+      <button class="workspace-card" data-org-login="Military">
+        <strong>Military</strong>
+        <p>Military demo access →</p>
+      </button>
+      <button class="workspace-card" data-org-login="Local Law Enforcement">
+        <strong>Local Law Enforcement</strong>
+        <p>Local law enforcement demo access →</p>
+      </button>
       <button class="workspace-card" data-org-login="NASA">
         <strong>NASA</strong>
         <p>NASA demo access →</p>
