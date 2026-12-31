@@ -42,6 +42,26 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
 
     const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 320)
     const target = new THREE.Vector3(0, 0, 0)
+    const xrRaycaster = new THREE.Raycaster()
+    let selectedMaterial: THREE.MeshStandardMaterial | null = null
+    const selectedOriginalEmissive = new THREE.Color()
+    let selectedOriginalEmissiveIntensity = 0
+    const selectFromController = (controller: THREE.Group) => {
+      xrRaycaster.setFromXRController(controller)
+      const hit = xrRaycaster.intersectObjects(town.children, true).find((entry) => entry.object instanceof THREE.Mesh && entry.object.material instanceof THREE.MeshStandardMaterial)
+      if (selectedMaterial) {
+        selectedMaterial.emissive.copy(selectedOriginalEmissive)
+        selectedMaterial.emissiveIntensity = selectedOriginalEmissiveIntensity
+        selectedMaterial = null
+      }
+      if (hit && hit.object instanceof THREE.Mesh && hit.object.material instanceof THREE.MeshStandardMaterial) {
+        selectedMaterial = hit.object.material
+        selectedOriginalEmissive.copy(selectedMaterial.emissive)
+        selectedOriginalEmissiveIntensity = selectedMaterial.emissiveIntensity
+        selectedMaterial.emissive.set(0x35b8ff)
+        selectedMaterial.emissiveIntensity = 0.85
+      }
+    }
     let yaw = -0.62
     let pitch = 0.82
     let distance = 60
@@ -276,6 +296,17 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
     renderer.domElement.style.touchAction = 'none'
     host.prepend(renderer.domElement)
 
+    const xrControllers = [renderer.xr.getController(0), renderer.xr.getController(1)]
+    xrControllers.forEach((controller) => {
+      const ray = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -12)]),
+        new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 }),
+      )
+      controller.add(ray)
+      controller.addEventListener('select', () => selectFromController(controller))
+      scene.add(controller)
+    })
+
     let lastX = 0
     let lastY = 0
     let pinchDistance = 0
@@ -332,16 +363,32 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
     let resetWasPressed = false
     renderer.setAnimationLoop(() => {
       if (!alive) return
-      const gamepad = Array.from(navigator.getGamepads?.() ?? []).find((pad): pad is Gamepad => Boolean(pad?.connected))
-      if (gamepad) {
-        const axis = (index: number) => {
-          const value = gamepad.axes[index] ?? 0
-          return Math.abs(value) < 0.14 ? 0 : value
-        }
-        const moveX = axis(0)
-        const moveZ = axis(1)
-        const lookX = axis(2)
-        const lookY = axis(3)
+      const xrSession = renderer.xr.getSession() as unknown as { inputSources?: Array<{ handedness?: string; gamepad?: Gamepad | null }> } | null
+      const xrSources = xrSession?.inputSources ?? []
+      const leftXRPad = xrSources.find((source) => source.handedness === 'left')?.gamepad
+      const rightXRPad = xrSources.find((source) => source.handedness === 'right')?.gamepad
+      const browserGamepad = Array.from(navigator.getGamepads?.() ?? []).find((pad): pad is Gamepad => Boolean(pad?.connected))
+      const gamepad = xrSession ? null : browserGamepad
+      const axisValue = (pad: Gamepad | null | undefined, index: number) => {
+        const value = pad?.axes[index] ?? 0
+        return Math.abs(value) < 0.14 ? 0 : value
+      }
+      if (xrSession && (leftXRPad || rightXRPad)) {
+        // WebXR xr-standard input sources expose thumbstick axes per hand.
+        const moveX = axisValue(leftXRPad, 0)
+        const moveZ = axisValue(leftXRPad, 1)
+        const lookX = axisValue(rightXRPad, 0)
+        const lookY = axisValue(rightXRPad, 1)
+        yaw -= lookX * 0.035
+        pitch = Math.max(0.18, Math.min(1.42, pitch + lookY * 0.025))
+        target.x += (-Math.cos(yaw) * moveX + Math.sin(yaw) * moveZ) * 0.16
+        target.z += (-Math.sin(yaw) * moveX - Math.cos(yaw) * moveZ) * 0.16
+        placeCamera()
+      } else if (gamepad) {
+        const moveX = axisValue(gamepad, 0)
+        const moveZ = axisValue(gamepad, 1)
+        const lookX = axisValue(gamepad, 2)
+        const lookY = axisValue(gamepad, 3)
         yaw -= lookX * 0.035
         pitch = Math.max(0.18, Math.min(1.42, pitch + lookY * 0.025))
         target.x += (-Math.cos(yaw) * moveX + Math.sin(yaw) * moveZ) * 0.16
@@ -385,6 +432,9 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
           else material.dispose()
         }
       })
+      xrControllers.forEach((controller) => {
+        scene.remove(controller)
+      })
       renderer.setAnimationLoop(null)
       if (rendererRef.current === renderer) rendererRef.current = null
       renderer.dispose()
@@ -394,8 +444,8 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
 
   return (
     <div className="village-3d-shell">
-      <div ref={hostRef} className="village-3d-canvas" aria-label="Interactive town and city environment with a dense urban center and surrounding neighborhoods. Drag to orbit and scroll to zoom." />
-      <div className="village-3d-hint">3D Towns & Cities · drag to orbit · pinch or scroll to zoom · gamepad: left stick move, right stick look, triggers zoom, A reset</div>
+      <div ref={hostRef} className="village-3d-canvas" aria-label="Interactive town and city environment with a dense urban center and surrounding neighborhoods. Drag to orbit and scroll to zoom. In VR, point a controller and press its select trigger to highlight an object; use thumbsticks to move and look." />
+      <div className="village-3d-hint">3D Towns & Cities · drag to orbit · pinch or scroll to zoom · gamepad: left stick move, right stick look, triggers zoom, A reset · VR: thumbsticks move/look, point and press trigger to select</div>
     </div>
   )
 }
