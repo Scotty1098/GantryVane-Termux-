@@ -7,8 +7,8 @@ This queue gives independent agents non-overlapping assignments through GitHub. 
 | Agent lane | GitHub task | Scope |
 |---|---|---|
 | Grok / provider integration | [Issue #24](https://github.com/Scotty1098/GantryVane-Termux-/issues/24) | Verify xAI capabilities and propose/build the secure provider bridge within the stated boundaries. |
-| Independent bot #2 / QA | [Issue #25](https://github.com/Scotty1098/GantryVane-Termux-/issues/25) | Audit test coverage and add focused regression tests. |
-| Independent bot #3 / security | [Issue #26](https://github.com/Scotty1098/GantryVane-Termux-/issues/26) | Review security, privacy, and permission boundaries; report confirmed findings and tests. |
+| Vane Reviewer / Bot 2 | [Issue #25](https://github.com/Scotty1098/GantryVane-Termux-/issues/25) | Independently review code, identify defects, audit test coverage, and add focused regression tests. |
+| Virtual Reality Simulator / Bot 3 | [Issue #26](https://github.com/Scotty1098/GantryVane-Termux-/issues/26) | Improve and test AI World VR rendering, interactions, simulation systems, and resident experiences. |
 | Google Antigravity / independent reviewer | [Issue #27](https://github.com/Scotty1098/GantryVane-Termux-/issues/27) | Use the free agent platform to independently review PRs and report reproducible bugs, regressions, and test gaps. |
 | ChatGPT / engineering coordinator | [PR #23](https://github.com/Scotty1098/GantryVane-Termux-/pull/23) | Maintain the handoff protocol, validator, and independent integration review. |
 
