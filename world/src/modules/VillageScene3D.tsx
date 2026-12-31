@@ -359,7 +359,7 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
       renderer.dispose()
       renderer.domElement.remove()
     }
-  }, [tiles]
+  }, [tiles])
 
   return (
     <div className="village-3d-shell">
