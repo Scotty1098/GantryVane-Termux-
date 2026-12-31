@@ -1,0 +1,257 @@
+[
+  {
+    "id": "public-service-privacy-request",
+    "title": "Handling a Sensitive Public-Service Request",
+    "audiences": [
+      "government",
+      "joint"
+    ],
+    "domain": "privacy-and-civil-rights",
+    "level": "foundational",
+    "estimatedMinutes": 12,
+    "learningObjective": "Apply data minimization, identity verification, records-handling rules and respectful communication when responding to a sensitive request.",
+    "disclaimer": "Fictional training scenario. Follow the learner's actual agency policies and applicable law; this simulation is not legal advice.",
+    "steps": [
+      {
+        "id": "verify",
+        "prompt": "A caller requests information about another person's case. They sound urgent but have not established their authority. What is the best first response?",
+        "choices": [
+          {
+            "id": "verify-authority",
+            "feedback": "Correct approach: verify identity and legal authority through approved channels before disclosing anything. Explain the process without confirming protected details.",
+            "score": 5,
+            "nextStepId": "minimize"
+          },
+          {
+            "id": "share-limited",
+            "feedback": "Even a small disclosure may reveal protected information. Verify authority and scope first.",
+            "score": 1,
+            "nextStepId": "minimize"
+          },
+          {
+            "id": "refuse-all",
+            "feedback": "Avoiding disclosure protects privacy, but a blanket refusal may be unnecessary. Explain the lawful request process and route it appropriately.",
+            "score": 3,
+            "nextStepId": "minimize"
+          }
+        ]
+      },
+      {
+        "id": "minimize",
+        "prompt": "The requester provides valid authority for a narrow set of records. What should you do next?",
+        "choices": [
+          {
+            "id": "minimum-necessary",
+            "feedback": "Correct: disclose only information within the documented authority and purpose, record the decision, and use an approved secure channel.",
+            "score": 5,
+            "nextStepId": null
+          },
+          {
+            "id": "full-file",
+            "feedback": "Over-disclosure exceeds the stated scope. Restrict the response to the minimum necessary records.",
+            "score": 0,
+            "nextStepId": null
+          },
+          {
+            "id": "personal-email",
+            "feedback": "Sensitive records should not be sent through an unapproved personal channel. Use an authorized secure process.",
+            "score": 0,
+            "nextStepId": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "community-distress-response",
+    "title": "Community Distress and De-escalation",
+    "audiences": [
+      "law-enforcement",
+      "government",
+      "joint"
+    ],
+    "domain": "community-engagement",
+    "level": "foundational",
+    "estimatedMinutes": 15,
+    "learningObjective": "Practice calm communication, distance and time awareness, accessibility, assistance requests and non-coercive de-escalation.",
+    "disclaimer": "Fictional communication exercise. It does not teach physical intervention, weapons use, tactical positioning or enforcement tactics.",
+    "steps": [
+      {
+        "id": "first-contact",
+        "prompt": "A distressed person is shouting in a public lobby. No immediate threat is evident. What is the best opening approach?",
+        "choices": [
+          {
+            "id": "calm-introduction",
+            "feedback": "Good: use a calm introduction, respectful language, active listening and an offer to move to a quieter accessible space if the person agrees.",
+            "score": 5,
+            "nextStepId": "needs"
+          },
+          {
+            "id": "issue-orders",
+            "feedback": "Unnecessary commands can increase distress when no immediate threat is evident. Start with calm communication and listening.",
+            "score": 0,
+            "nextStepId": "needs"
+          },
+          {
+            "id": "dismiss",
+            "feedback": "Ignoring the person may miss an opportunity to resolve the concern or identify a need for assistance.",
+            "score": 1,
+            "nextStepId": "needs"
+          }
+        ]
+      },
+      {
+        "id": "needs",
+        "prompt": "The person says they are overwhelmed and having trouble understanding what is being said. What should happen next?",
+        "choices": [
+          {
+            "id": "slow-and-offer-support",
+            "feedback": "Good: slow down, use plain language, ask what support would help, and consider qualified medical or crisis support when appropriate.",
+            "score": 5,
+            "nextStepId": null
+          },
+          {
+            "id": "rapid-questioning",
+            "feedback": "Rapid questioning can worsen confusion. Use one clear question at a time and allow time to respond.",
+            "score": 0,
+            "nextStepId": null
+          },
+          {
+            "id": "assume-intoxication",
+            "feedback": "Do not infer a medical or mental-health condition from behavior. Seek appropriate qualified assistance based on observed needs.",
+            "score": 0,
+            "nextStepId": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "humanitarian-disaster-coordination",
+    "title": "Humanitarian Assistance and Disaster Coordination",
+    "audiences": [
+      "military",
+      "government",
+      "joint"
+    ],
+    "domain": "humanitarian-assistance",
+    "level": "intermediate",
+    "estimatedMinutes": 18,
+    "learningObjective": "Coordinate humanitarian support, protect civilians, communicate uncertainty and prioritize needs using accountable processes.",
+    "disclaimer": "Fictional, non-combat disaster-response exercise. It does not provide combat, weapons, targeting or operational deployment instruction.",
+    "steps": [
+      {
+        "id": "situation-report",
+        "prompt": "After a severe storm, reports conflict about which neighborhoods need assistance. What is the strongest initial action?",
+        "choices": [
+          {
+            "id": "verify-multiple-sources",
+            "feedback": "Correct: verify reports through multiple reliable sources, identify uncertainty, coordinate with local authorities and humanitarian partners, and avoid treating unconfirmed reports as facts.",
+            "score": 5,
+            "nextStepId": "prioritize"
+          },
+          {
+            "id": "act-on-rumor",
+            "feedback": "Unverified reports can misdirect scarce assistance. Validate information and communicate confidence levels.",
+            "score": 0,
+            "nextStepId": "prioritize"
+          },
+          {
+            "id": "wait-for-perfect-data",
+            "feedback": "Waiting for perfect information can delay urgent aid. Use verified information available, state uncertainty and update decisions as facts improve.",
+            "score": 3,
+            "nextStepId": "prioritize"
+          }
+        ]
+      },
+      {
+        "id": "prioritize",
+        "prompt": "Supplies are limited. How should priorities be set?",
+        "choices": [
+          {
+            "id": "needs-based",
+            "feedback": "Correct: use transparent, needs-based criteria, protect vulnerable people, coordinate distribution and document decisions for review.",
+            "score": 5,
+            "nextStepId": null
+          },
+          {
+            "id": "influence-based",
+            "feedback": "Priority should not be based on political influence, status or personal connections. Use consistent humanitarian criteria.",
+            "score": 0,
+            "nextStepId": null
+          },
+          {
+            "id": "unrecorded",
+            "feedback": "Unrecorded distribution makes accountability and continuity difficult. Document decisions while protecting personal information.",
+            "score": 1,
+            "nextStepId": null
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "evidence-integrity-basics",
+    "title": "Evidence Integrity and Chain of Custody",
+    "audiences": [
+      "law-enforcement",
+      "government",
+      "joint"
+    ],
+    "domain": "evidence-integrity",
+    "level": "foundational",
+    "estimatedMinutes": 15,
+    "learningObjective": "Recognize the importance of lawful collection, accurate documentation, integrity controls and disclosure of uncertainty.",
+    "disclaimer": "Fictional educational exercise. Follow local evidence rules, agency policy and qualified forensic guidance.",
+    "steps": [
+      {
+        "id": "found-item",
+        "prompt": "A staff member receives a digital file from an unverified source. What should they do first?",
+        "choices": [
+          {
+            "id": "preserve-and-document",
+            "feedback": "Correct: preserve the original as received, document source and handling, avoid unnecessary modification, and refer it through approved evidence procedures.",
+            "score": 5,
+            "nextStepId": "review"
+          },
+          {
+            "id": "edit-file",
+            "feedback": "Editing or converting the original may affect integrity. Preserve it and use approved forensic procedures for working copies.",
+            "score": 0,
+            "nextStepId": "review"
+          },
+          {
+            "id": "assume-authentic",
+            "feedback": "A file's origin and authenticity must be assessed; receipt alone does not establish reliability.",
+            "score": 0,
+            "nextStepId": "review"
+          }
+        ]
+      },
+      {
+        "id": "review",
+        "prompt": "An analysis tool flags a possible match, but confidence is limited. How should the finding be reported?",
+        "choices": [
+          {
+            "id": "qualified-lead",
+            "feedback": "Correct: describe it as an unverified lead, state limitations and alternative explanations, preserve source material, and require independent human review.",
+            "score": 5,
+            "nextStepId": null
+          },
+          {
+            "id": "state-as-proof",
+            "feedback": "An algorithmic flag is not proof. Do not overstate confidence or use it as the sole basis for action.",
+            "score": 0,
+            "nextStepId": null
+          },
+          {
+            "id": "omit-limitations",
+            "feedback": "Omitting uncertainty can mislead decision-makers. Explain limitations and what additional verification is needed.",
+            "score": 0,
+            "nextStepId": null
+          }
+        ]
+      }
+    ]
+  }
+]
