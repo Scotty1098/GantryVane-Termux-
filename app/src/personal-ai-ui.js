@@ -1,6 +1,6 @@
 import { createTimerController, prepareTimerAlerts } from "./timer.js";
 import { bindBluetoothPanel, bluetoothPanelHtml } from "./bluetooth.js";
-import { bindMakerPanels, makerPanelsHtml } from "./maker-tools.js";
+import { bindMakerPanels, makerPanelsHtml, handlePrinterVoiceCommand } from "./maker-tools.js";
 import { isAuthFailure, redirectToSignIn } from "./session-redirect.js";
 
 const TOKEN_KEY = "gv_session_token";
@@ -543,6 +543,15 @@ export async function renderPersonalAI(app, profile = {}) {
         return;
       }
 
+      const printerReply = await handlePrinterVoiceCommand(value);
+      if (printerReply) {
+        addMessage("assistant", printerReply, aiName);
+        speak(printerReply, voiceReplies);
+        status.textContent = printerReply;
+        showTab("print");
+        return;
+      }
+
       const timerReply = await timerController.handleVoiceOrChat(value);
       if (timerReply) {
         addMessage("assistant", timerReply, aiName);
@@ -758,7 +767,19 @@ export async function renderPersonalAI(app, profile = {}) {
     else if (/^(speed up|faster|increase speed)[.! ]*$/.test(normalized)) action = "faster";
     else if (/^(slow down|slower|decrease speed)[.! ]*$/.test(normalized)) action = "slower";
     else {
-      worldStatus.textContent = "I can currently carry out these orders: pause movement, resume movement, speed up, and slow down.";
+      try {
+        const printerReply = await handlePrinterVoiceCommand(order);
+        if (printerReply) {
+          worldStatus.textContent = printerReply;
+          addMessage("assistant", printerReply, aiName);
+          speak(printerReply, voiceReplies);
+          return;
+        }
+      } catch (error) {
+        worldStatus.textContent = error.message || "Printer command failed.";
+        return;
+      }
+      worldStatus.textContent = "I can carry out printer commands (check my printer, start the print, pause the print, cancel the print) and simulation commands.";
       return;
     }
     if (!worldFrame.contentWindow) {
