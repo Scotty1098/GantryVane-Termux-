@@ -183,37 +183,7 @@ export async function renderPersonalAI(app, profile = {}) {
         <iframe id="gantryWorldPreview" title="Live GANTRY AI World simulation" src="/world/#/world?section=home3d&embedded=personal-ai" loading="lazy" allow="fullscreen; autoplay"></iframe>
         <p class="gantry-small">Simulation view · AI residents and activity are virtual and run inside AI World.</p>
       </section>
-      <section id="gantryWorkshops" class="gantry-workshops" hidden aria-label="Workshops">
-        <div class="gantry-workshops-heading">
-          <div>
-            <h2>Workshops</h2>
-            <p>Open a built-in workspace. More specialist labs can be added as their tools are ready.</p>
-          </div>
-          <span class="gantry-small">Build · Learn · Create</span>
-        </div>
-        <div class="gantry-workshop-grid">
-          <button type="button" class="gantry-workshop-card" data-workshop="research">
-            <span class="gantry-workshop-icon" aria-hidden="true">⌕</span>
-            <strong>Research Lab</strong><small>Open Research mode in Personal AI</small>
-          </button>
-          <button type="button" class="gantry-workshop-card" data-workshop="code">
-            <span class="gantry-workshop-icon" aria-hidden="true">⌘</span>
-            <strong>Coding Lab</strong><small>Run JavaScript, Python and Lua</small>
-          </button>
-          <button type="button" class="gantry-workshop-card" data-workshop="math">
-            <span class="gantry-workshop-icon" aria-hidden="true">∑</span>
-            <strong>Math Lab</strong><small>Calculate and solve equations</small>
-          </button>
-          <button type="button" class="gantry-workshop-card" data-workshop="terminal">
-            <span class="gantry-workshop-icon" aria-hidden="true">›_</span>
-            <strong>Terminal</strong><small>Use the safe virtual shell</small>
-          </button>
-          <button type="button" class="gantry-workshop-card" data-workshop="print">
-            <span class="gantry-workshop-icon" aria-hidden="true">▧</span>
-            <strong>Maker &amp; 3D Print</strong><small>Create and review blueprints</small>
-          </button>
-        </div>
-      </section>
+
       <div class="gantry-layout">
         <aside class="gantry-sidebar">
           <h2>Command Center</h2>
@@ -334,6 +304,37 @@ export async function renderPersonalAI(app, profile = {}) {
         <div id="gantryBluetoothHost" hidden></div>
         ${makerPanelsHtml()}
       </div>
+      <section id="gantryWorkshops" class="gantry-workshops" hidden aria-label="Workshops">
+        <div class="gantry-workshops-heading">
+          <div>
+            <h2>Workshops</h2>
+            <p>Open a built-in workspace. More specialist labs can be added as their tools are ready.</p>
+          </div>
+          <span class="gantry-small">Build · Learn · Create</span>
+        </div>
+        <div class="gantry-workshop-grid">
+          <button type="button" class="gantry-workshop-card" data-workshop="research">
+            <span class="gantry-workshop-icon" aria-hidden="true">⌕</span>
+            <strong>Research Lab</strong><small>Open Research mode in Personal AI</small>
+          </button>
+          <button type="button" class="gantry-workshop-card" data-workshop="code">
+            <span class="gantry-workshop-icon" aria-hidden="true">⌘</span>
+            <strong>Coding Lab</strong><small>Run JavaScript, Python and Lua</small>
+          </button>
+          <button type="button" class="gantry-workshop-card" data-workshop="math">
+            <span class="gantry-workshop-icon" aria-hidden="true">∑</span>
+            <strong>Math Lab</strong><small>Calculate and solve equations</small>
+          </button>
+          <button type="button" class="gantry-workshop-card" data-workshop="terminal">
+            <span class="gantry-workshop-icon" aria-hidden="true">›_</span>
+            <strong>Terminal</strong><small>Use the safe virtual shell</small>
+          </button>
+          <button type="button" class="gantry-workshop-card" data-workshop="print">
+            <span class="gantry-workshop-icon" aria-hidden="true">▧</span>
+            <strong>Maker &amp; 3D Print</strong><small>Create and review blueprints</small>
+          </button>
+        </div>
+      </section>
     </section>
   `;
 
