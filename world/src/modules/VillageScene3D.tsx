@@ -309,6 +309,55 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
       }
     }
 
+    // Local visual population: nearby residents and vehicles are rendered in detail.
+    // The global population is represented by the simulation/streaming layer, not millions of browser meshes.
+    const pedestrians: Array<{ group: THREE.Group; phase: number; radius: number; speed: number }> = []
+    const pedestrianClothes = [0x3b82a0, 0xb76b45, 0x667c55, 0x8b6fa8, 0xc18a36, 0x4d657e]
+    for (let index = 0; index < 28; index += 1) {
+      const person = new THREE.Group()
+      const shirt = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.48, 3, 7), new THREE.MeshStandardMaterial({ color: pedestrianClothes[index % pedestrianClothes.length], roughness: 0.9 }))
+      shirt.position.y = 1.0
+      person.add(shirt)
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), new THREE.MeshStandardMaterial({ color: [0xc88f68, 0x8d5e43, 0xe0b58d, 0x6f4937][index % 4], roughness: 1 }))
+      head.position.y = 1.42
+      person.add(head)
+      const legMaterial = new THREE.MeshStandardMaterial({ color: 0x303c4a })
+      for (const side of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.38, 2, 6), legMaterial)
+        leg.position.set(side * 0.1, 0.43, 0)
+        person.add(leg)
+      }
+      const phase = index * 1.71
+      const radius = 5 + (index % 5) * 3.1
+      person.position.set(Math.cos(phase) * radius, 0.12, Math.sin(phase) * radius)
+      town.add(person)
+      pedestrians.push({ group: person, phase, radius, speed: 0.0015 + (index % 4) * 0.00035 })
+    }
+
+    const vehicles: Array<{ group: THREE.Group; phase: number; speed: number; lane: number }> = []
+    const vehicleColors = [0xe2e7ed, 0x2f80b9, 0xb94e42, 0x343d48, 0xd0a84d, 0x4e8c68]
+    for (let index = 0; index < 12; index += 1) {
+      const car = new THREE.Group()
+      const paint = new THREE.MeshStandardMaterial({ color: vehicleColors[index % vehicleColors.length], metalness: 0.38, roughness: 0.42 })
+      const glass = new THREE.MeshStandardMaterial({ color: 0x8bb8ca, metalness: 0.18, roughness: 0.25 })
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.48, 2.7), paint)
+      chassis.position.y = 0.62
+      car.add(chassis)
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.55, 1.35), glass)
+      cabin.position.set(0, 1.08, -0.12)
+      car.add(cabin)
+      const wheelMaterial = new THREE.MeshStandardMaterial({ color: 0x171b20, roughness: 1 })
+      for (const x of [-0.82, 0.82]) for (const z of [-0.88, 0.88]) {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.16, 12), wheelMaterial)
+        wheel.rotation.z = Math.PI / 2
+        wheel.position.set(x, 0.35, z)
+        car.add(wheel)
+      }
+      const phase = index / 12 * Math.PI * 2
+      town.add(car)
+      vehicles.push({ group: car, phase, speed: 0.002 + (index % 3) * 0.00035, lane: 11 + (index % 3) * 3.2 })
+    }
+
     placeCamera()
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
@@ -466,6 +515,20 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
       } else {
         resetWasPressed = false
       }
+      const simulationTime = performance.now()
+      pedestrians.forEach(({ group, phase, radius, speed }) => {
+        const angle = phase + simulationTime * speed
+        group.position.set(Math.cos(angle) * radius, 0.12, Math.sin(angle) * radius)
+        group.rotation.y = -angle
+        const step = Math.sin(simulationTime * speed * 8 + phase) * 0.12
+        group.children[2].rotation.x = step
+        group.children[3].rotation.x = -step
+      })
+      vehicles.forEach(({ group, phase, speed, lane }) => {
+        const angle = phase + simulationTime * speed
+        group.position.set(Math.cos(angle) * lane, 0.08, Math.sin(angle) * lane)
+        group.rotation.y = -angle + Math.PI / 2
+      })
       renderer.render(scene, camera)
     })
     if (xrSessionRef.current) {
