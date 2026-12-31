@@ -16,7 +16,7 @@ As a database administrator, create a dedicated role that does not own the table
 
 ```sql
 CREATE ROLE gantry_agency_rls_test NOLOGIN NOSUPERUSER NOBYPASSRLS;
-GRANT CONNECT ON DATABASE CURRENT_DATABASE() TO gantry_agency_rls_test;
+GRANT CONNECT ON DATABASE your_agency_test_database TO gantry_agency_rls_test; -- replace with the actual test database name
 GRANT USAGE ON SCHEMA public TO gantry_agency_rls_test;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO gantry_agency_rls_test;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO gantry_agency_rls_test;
