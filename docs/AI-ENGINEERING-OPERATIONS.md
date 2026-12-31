@@ -21,6 +21,8 @@ Maintain GANTRY Personal AI and GANTRY AI World as connected but separate applic
 
 ## Task intake
 
+Follow `docs/AGENT-HANDOFF-PROTOCOL.md` for the lifecycle from proposed through completed, the required handoff record, and independent review expectations. Use `docs/schemas/gantry-agent-handoff.schema.json` for machine-readable records.
+
 Use the GitHub issue templates under `.github/ISSUE_TEMPLATE/` for scoped AI engineering tasks and reproducible bug reports. Tasks should name the affected application, desired outcome, evidence, acceptance criteria, and protected boundaries. Redact credentials and private user data before filing an issue.
 
 ## Automated diagnostics
