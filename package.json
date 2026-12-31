@@ -9,7 +9,8 @@
     "dev": "vite --config ./vite.config.js app/src --host 0.0.0.0",
     "test": "node --test --test-concurrency=1 tests/*.test.js",
     "postinstall": "node scripts/patch-zeroconf.mjs",
-    "phone:server": "bash scripts/start-phone-server.sh"
+    "phone:server": "bash scripts/start-phone-server.sh",
+    "relay": "node relay.mjs handoff.txt"
   },
   "dependencies": {
     "@capacitor-community/bluetooth-le": "^9.0.0",

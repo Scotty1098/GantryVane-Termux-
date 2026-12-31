@@ -100,3 +100,7 @@ npm-debug.log*
 .envQ
 GANTRY-KEY.txt
 android/app/upload_certificate.pem
+
+# Local GANTRY Relay credentials and generated reports
+.openai-key
+relay-log-*.md
