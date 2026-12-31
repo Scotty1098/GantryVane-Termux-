@@ -4,7 +4,9 @@ type XRSessionLike = { end: () => Promise<void>; addEventListener: (name: string
 type XRSystemLike = { isSessionSupported: (mode: 'immersive-vr') => Promise<boolean>; requestSession: (mode: 'immersive-vr', options?: object) => Promise<XRSessionLike> }
 type NavigatorWithXR = Navigator & { xr?: XRSystemLike }
 
-export function WorldDeviceSupport() {
+export type WorldXRSession = XRSessionLike
+
+export function WorldDeviceSupport({ onSessionStart, onSessionEnd }: { onSessionStart?: (session: WorldXRSession) => void; onSessionEnd?: () => void }) {
   const [controllers, setControllers] = useState<string[]>([])
   const [vrState, setVrState] = useState('Checking headset support…')
   const [vrReady, setVrReady] = useState(false)
@@ -49,10 +51,12 @@ export function WorldDeviceSupport() {
     try {
       const session = await xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] })
       sessionRef.current = session
+      onSessionStart?.(session)
       setImmersive(true)
       setVrState('Immersive VR session active')
       session.addEventListener('end', () => {
         sessionRef.current = null
+        onSessionEnd?.()
         setImmersive(false)
         setVrState('VR session ended')
       })
