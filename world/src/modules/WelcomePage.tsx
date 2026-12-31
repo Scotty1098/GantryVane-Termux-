@@ -3,7 +3,7 @@ import { PublicAnnouncements } from './PublicAnnouncements'
 type Props = { onExplore: () => void; onPlans: () => void; onTeam: () => void }
 
 const destinations = [
-  { number: '01', title: 'Living world', detail: 'Explore settlements, landscapes, residents, and a growing network of places.', action: 'Enter the world', route: 'world' },
+  { number: '01', title: 'Living world', detail: 'Explore realistic towns, major cities, neighborhoods, infrastructure, and a connected world of residents.', action: 'Enter the world', route: 'world' },
   { number: '02', title: 'Beyond Earth', detail: 'Discover the solar system, orbital infrastructure, and imagined worlds.', action: 'Explore space', route: 'space' },
   { number: '03', title: 'Academy & studios', detail: 'Learn, experiment, design, and build across connected disciplines.', action: 'Open the academy', route: 'knowledge' },
 ]
