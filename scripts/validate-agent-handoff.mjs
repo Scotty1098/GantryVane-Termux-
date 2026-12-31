@@ -15,7 +15,8 @@ try {
 }
 
 const errors = [];
-if (!handoff || typeof handoff !== "object" || Array.isArray(handoff)) {
+const isRecord = handoff !== null && typeof handoff === "object" && !Array.isArray(handoff);
+if (!isRecord) {
   errors.push("Handoff record must be a JSON object");
 }
 const allowedKeys = new Set(["protocol_version", "issue_number", "issue_url", "owner", "application", "state", "base_branch", "base_commit", "branch", "goal", "acceptance_criteria", "constraints", "files_changed", "tests", "pull_request_url", "final_commit", "blockers", "risks", "next_action"]);
@@ -23,40 +24,40 @@ if (handoff && typeof handoff === "object" && !Array.isArray(handoff)) {
   for (const key of Object.keys(handoff)) if (!allowedKeys.has(key)) errors.push("Unknown field: " + key);
 }
 const required = ["protocol_version", "issue_number", "issue_url", "owner", "application", "state", "base_branch", "base_commit", "goal", "acceptance_criteria", "constraints"];
-for (const key of required) if (!handoff || !(key in handoff)) errors.push("Missing required field: " + key);
+for (const key of required) if (!isRecord || !(key in handoff)) errors.push("Missing required field: " + key);
 const enums = {
   owner: ["ChatGPT", "Grok", "Antigravity", "Vane Reviewer", "Virtual Reality Simulator", "Joint review", "Human / founder"],
   application: ["GANTRY Personal AI", "GANTRY AI World", "Shared infrastructure", "Documentation / engineering tooling"],
   state: ["proposed", "accepted", "in_progress", "blocked", "review", "completed"]
 };
 for (const [key, allowed] of Object.entries(enums)) {
-  if (handoff && key in handoff && !allowed.includes(handoff[key])) errors.push("Invalid " + key + "; expected one of: " + allowed.join(", "));
+  if (isRecord && key in handoff && !allowed.includes(handoff[key])) errors.push("Invalid " + key + "; expected one of: " + allowed.join(", "));
 }
-if (handoff && "protocol_version" in handoff && handoff.protocol_version !== "1.0") errors.push("Unsupported protocol_version; expected 1.0");
-if (handoff && "issue_number" in handoff && (!Number.isInteger(handoff.issue_number) || handoff.issue_number < 1)) errors.push("issue_number must be a positive integer");
+if (isRecord && "protocol_version" in handoff && handoff.protocol_version !== "1.0") errors.push("Unsupported protocol_version; expected 1.0");
+if (isRecord && "issue_number" in handoff && (!Number.isInteger(handoff.issue_number) || handoff.issue_number < 1)) errors.push("issue_number must be a positive integer");
 for (const key of ["issue_url", "pull_request_url"]) {
-  if (handoff && key in handoff) {
+  if (isRecord && key in handoff) {
     if (typeof handoff[key] !== "string") { errors.push(key + " must be a string URL"); continue; }
     try { if (new URL(handoff[key]).protocol !== "https:") errors.push(key + " must use HTTPS"); }
     catch { errors.push(key + " must be a valid URL"); }
   }
 }
 for (const key of ["base_commit", "final_commit"]) {
-  if (handoff && key in handoff && (typeof handoff[key] !== "string" || !/^[0-9a-f]{7,40}$/.test(handoff[key]))) errors.push(key + " must be a 7–40 character lowercase hexadecimal commit SHA");
+  if (isRecord && key in handoff && (typeof handoff[key] !== "string" || !/^[0-9a-f]{7,40}$/.test(handoff[key]))) errors.push(key + " must be a 7–40 character lowercase hexadecimal commit SHA");
 }
 for (const key of ["base_branch", "goal"]) {
-  if (handoff && key in handoff && (typeof handoff[key] !== "string" || !handoff[key].trim())) errors.push(key + " must be a non-empty string");
+  if (isRecord && key in handoff && (typeof handoff[key] !== "string" || !handoff[key].trim())) errors.push(key + " must be a non-empty string");
 }
 for (const key of ["branch", "next_action"]) {
-  if (handoff && key in handoff && typeof handoff[key] !== "string") errors.push(key + " must be a string");
+  if (isRecord && key in handoff && typeof handoff[key] !== "string") errors.push(key + " must be a string");
 }
 for (const key of ["acceptance_criteria", "constraints"]) {
-  if (handoff && key in handoff && (!Array.isArray(handoff[key]) || handoff[key].length === 0 || handoff[key].some((item) => typeof item !== "string" || !item.trim()))) errors.push(key + " must be a non-empty array of non-empty strings");
+  if (isRecord && key in handoff && (!Array.isArray(handoff[key]) || handoff[key].length === 0 || handoff[key].some((item) => typeof item !== "string" || !item.trim()))) errors.push(key + " must be a non-empty array of non-empty strings");
 }
 for (const key of ["files_changed", "blockers", "risks"]) {
-  if (handoff && key in handoff && (!Array.isArray(handoff[key]) || handoff[key].some((item) => typeof item !== "string"))) errors.push(key + " must be an array of strings");
+  if (isRecord && key in handoff && (!Array.isArray(handoff[key]) || handoff[key].some((item) => typeof item !== "string"))) errors.push(key + " must be an array of strings");
 }
-if (handoff && "tests" in handoff) {
+if (isRecord && "tests" in handoff) {
   if (!Array.isArray(handoff.tests)) errors.push("tests must be an array");
   else handoff.tests.forEach((test, index) => {
     const allowedTestKeys = new Set(["command", "result", "evidence_url"]);

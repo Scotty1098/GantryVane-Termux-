@@ -65,14 +65,17 @@ describe("GANTRY handoff validator CLI", () => {
     assert.match(result.stderr, /issue_url must use HTTPS/);
   });
 
-  it("rejects non-object JSON values", () => {
+  it("rejects non-object JSON values without throwing", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gantry-handoff-"));
     const file = path.join(dir, "handoff.json");
     try {
-      fs.writeFileSync(file, "null", "utf8");
-      const result = spawnSync(process.execPath, [validator, file], { encoding: "utf8" });
-      assert.equal(result.status, 1);
-      assert.match(result.stderr, /must be a JSON object/);
+      for (const json of ["null", '"hello"', "42", "true", "[]"]) {
+        fs.writeFileSync(file, json, "utf8");
+        const result = spawnSync(process.execPath, [validator, file], { encoding: "utf8" });
+        assert.equal(result.status, 1, json + ": " + result.stderr);
+        assert.match(result.stderr, /must be a JSON object/);
+        assert.doesNotMatch(result.stderr, /TypeError/);
+      }
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
