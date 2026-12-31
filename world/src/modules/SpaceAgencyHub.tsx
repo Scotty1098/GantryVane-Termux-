@@ -46,9 +46,9 @@ export function SpaceAgencyHub() {
     const from = date(start)
     const to = date(today)
     const failures: string[] = []
-    const load = async <T,>(url: string, label: string): Promise<T | null> => {
+    const load = async <T,>(url: string, label: string, init?: RequestInit): Promise<T | null> => {
       try {
-        const response = await fetch(url)
+        const response = await fetch(url, init)
         if (!response.ok) throw new Error(String(response.status))
         return await response.json() as T
       } catch {
@@ -61,7 +61,7 @@ export function SpaceAgencyHub() {
       load<{ near_earth_objects?: Record<string, Neo[]> }>(`https://api.nasa.gov/neo/rest/v1/feed?start_date=${from}&end_date=${to}&api_key=${NASA_KEY}`, 'NASA near-Earth asteroid feed'),
       load<{ events?: EventItem[] }>('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=8', 'NASA Earth Observatory events'),
       load<Cme[]>(`https://api.nasa.gov/DONKI/CME?startDate=${from}&endDate=${to}&api_key=${NASA_KEY}`, 'NASA space-weather CME feed'),
-      load<Array<{ name: string; date_utc?: string; success?: boolean | null; details?: string | null; links?: { webcast?: string | null } }>>('https://api.spacexdata.com/v4/launches/query', 'SpaceX historical launch data'),
+      load<Array<{ name: string; date_utc?: string; success?: boolean | null; details?: string | null; links?: { webcast?: string | null } }>>('https://api.spacexdata.com/v4/launches/query', 'SpaceX historical launch data', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: {}, options: { limit: 8, sort: { date_utc: 'desc' } } }) }),
     ]).then(([picture, neoData, earthData, cmeData, launchData]) => {
       if (!active) return
       const pic = Array.isArray(picture) ? picture[0] : picture
@@ -69,7 +69,7 @@ export function SpaceAgencyHub() {
       setNeos(Object.values(neoData?.near_earth_objects ?? {}).flat().slice(0, 12))
       setEvents(earthData?.events ?? [])
       setCmes((cmeData ?? []).slice(0, 6))
-      setLaunches((launchData ?? []).slice(-8).reverse())
+      setLaunches(launchData ?? [])
       setMessages(failures)
     }).finally(() => { if (active) setBusy(false) })
     return () => { active = false }
