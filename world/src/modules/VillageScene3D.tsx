@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 
-type Props = { tiles: string[][] }
+type Props = { tiles: string[][]; xrSession?: unknown | null }
 
 const COLORS: Record<string, number> = {
   empty: 0x6e9b58, trees: 0x397b45, park: 0x4e9653, garden: 0x72a85c,
@@ -15,14 +15,13 @@ function seeded(row: number, col: number, salt = 0) {
   return value - Math.floor(value)
 }
 
-export function VillageScene3D({ tiles }: Props) {
+export function VillageScene3D({ tiles, xrSession = null }: Props) {
   const hostRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
     let alive = true
-    let frame = 0
     let renderer: THREE.WebGLRenderer
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(0x9fc5d8)
@@ -250,7 +249,7 @@ export function VillageScene3D({ tiles }: Props) {
       host.innerHTML = '<div class="scene-fallback">This device could not start WebGL 3D. Try the 3D scene on a browser with hardware acceleration enabled.</div>'
       return
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25))
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -315,16 +314,17 @@ export function VillageScene3D({ tiles }: Props) {
     const observer = new ResizeObserver(resize)
     observer.observe(host)
     resize()
-    const animate = () => {
-      if (!alive) return
-      frame = requestAnimationFrame(animate)
-      renderer.render(scene, camera)
+    renderer.setAnimationLoop(() => {
+      if (alive) renderer.render(scene, camera)
+    })
+    if (xrSession) {
+      void renderer.xr.setSession(xrSession as Parameters<typeof renderer.xr.setSession>[0]).catch(() => {
+        // The device panel reports session state; keep the desktop scene usable if XR binding fails.
+      })
     }
-    animate()
 
     return () => {
       alive = false
-      cancelAnimationFrame(frame)
       observer.disconnect()
       renderer.domElement.removeEventListener('pointerdown', down)
       renderer.domElement.removeEventListener('pointermove', move)
@@ -339,10 +339,11 @@ export function VillageScene3D({ tiles }: Props) {
           else material.dispose()
         }
       })
+      renderer.setAnimationLoop(null)
       renderer.dispose()
       renderer.domElement.remove()
     }
-  }, [tiles])
+  }, [tiles, xrSession])
 
   return (
     <div className="village-3d-shell">
