@@ -18,141 +18,50 @@
     "constraints"
   ],
   "properties": {
-    "protocol_version": {
-      "const": "1.0"
-    },
-    "issue_number": {
-      "type": "integer",
-      "minimum": 1
-    },
-    "issue_url": {
-      "type": "string",
-      "format": "uri",
-      "pattern": "^https://[^\\s]+$"
-    },
+    "protocol_version": { "const": "1.0" },
+    "issue_number": { "type": "integer", "minimum": 1 },
+    "issue_url": { "type": "string", "format": "uri", "pattern": "^https://[^\\s]+$" },
     "owner": {
-      "enum": [
-        "ChatGPT",
-        "Grok",
-        "Antigravity",
-        "Vane Reviewer",
-        "Virtual Reality Simulator",
-        "Joint review",
-        "Human / founder"
-      ]
+      "enum": ["ChatGPT", "Grok", "Antigravity", "Vane Reviewer", "Virtual Reality Simulator", "Joint review", "Human / founder"]
     },
     "application": {
-      "enum": [
-        "GANTRY Personal AI",
-        "GANTRY AI World",
-        "Shared infrastructure",
-        "Documentation / engineering tooling"
-      ]
+      "enum": ["GANTRY Personal AI", "GANTRY AI World", "Shared infrastructure", "Documentation / engineering tooling"]
     },
     "state": {
-      "enum": [
-        "proposed",
-        "accepted",
-        "in_progress",
-        "blocked",
-        "review",
-        "completed"
-      ]
+      "enum": ["proposed", "accepted", "in_progress", "blocked", "review", "completed"]
     },
-    "base_branch": {
-      "type": "string",
-      "minLength": 1
-    },
-    "base_commit": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{7,40}$"
-    },
-    "branch": {
-      "type": "string",
-      "minLength": 1,
-      "pattern": ".*\\S.*"
-    },
-    "goal": {
-      "type": "string",
-      "minLength": 1
-    },
+    "base_branch": { "type": "string", "minLength": 1, "pattern": ".*\\S.*" },
+    "base_commit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+    "branch": { "type": "string", "minLength": 1, "pattern": ".*\\S.*" },
+    "goal": { "type": "string", "minLength": 1, "pattern": ".*\\S.*" },
     "acceptance_criteria": {
       "type": "array",
-      "items": {
-        "type": "string",
-        "minLength": 1
-      },
+      "items": { "type": "string", "minLength": 1, "pattern": ".*\\S.*" },
       "minItems": 1
     },
     "constraints": {
       "type": "array",
-      "items": {
-        "type": "string",
-        "minLength": 1,
-        "pattern": ".*\\S.*"
-      },
+      "items": { "type": "string", "minLength": 1, "pattern": ".*\\S.*" },
       "minItems": 1
     },
-    "files_changed": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
+    "files_changed": { "type": "array", "items": { "type": "string" } },
     "tests": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "command",
-          "result"
-        ],
+        "required": ["command", "result"],
         "properties": {
-          "command": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": ".*\\S.*"
-          },
-          "result": {
-            "enum": [
-              "passed",
-              "failed",
-              "not_run",
-              "blocked"
-            ]
-          },
-          "evidence_url": {
-            "type": "string",
-            "format": "uri",
-            "pattern": "^https://[^\\s]+$"
-          }
+          "command": { "type": "string", "minLength": 1, "pattern": ".*\\S.*" },
+          "result": { "enum": ["passed", "failed", "not_run", "blocked"] },
+          "evidence_url": { "type": "string", "format": "uri", "pattern": "^https://[^\\s]+$" }
         }
       }
     },
-    "pull_request_url": {
-      "type": "string",
-      "format": "uri",
-      "pattern": "^https://[^\\s]+$"
-    },
-    "final_commit": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{7,40}$"
-    },
-    "blockers": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "risks": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "next_action": {
-      "type": "string"
-    }
+    "pull_request_url": { "type": "string", "format": "uri", "pattern": "^https://[^\\s]+$" },
+    "final_commit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+    "blockers": { "type": "array", "items": { "type": "string" } },
+    "risks": { "type": "array", "items": { "type": "string" } },
+    "next_action": { "type": "string" }
   }
 }
