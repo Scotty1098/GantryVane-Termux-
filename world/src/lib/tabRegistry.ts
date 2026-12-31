@@ -36,7 +36,6 @@ export const TAB_REGISTRY: TabEntry[] = [
     { id: 'sandbox', label: 'Universal sandbox', keywords: ['weather', 'waves', 'circuit', 'gas', 'wind'] },
     { id: 'packs', label: 'Lesson packs', keywords: ['lesson pack', 'lessons', 'teach'] },
   ], nav: true },
-  { id: 'chat', label: 'Chat', icon: 'chat', title: 'Unified chat', blurb: 'GantryVane AI builder plus Vane Reviewer. Pair Mode runs a bounded two-step collaboration.', category: 'AI & Chat', keywords: ['assistant', 'chat', 'pair', 'reviewer', 'second ai', 'collaborate', 'scam', 'phishing', 'fraud', 'triage'], sections: [], nav: true },
   { id: 'messages', label: 'Messages', icon: 'messages', title: 'Messages', blurb: 'Local guest channels, plus company-private channels after a company or employee sign-in.', category: 'AI & Chat', keywords: ['messages', 'message', 'dm', 'direct message', 'chat', 'users', 'channels', 'threads', 'community', 'inbox', 'moderation', 'announcements', 'broadcast', 'updates', 'whats new'], sections: [
     { id: 'channels', label: 'Channels', keywords: ['channels', 'threads'] },
     { id: 'announcements', label: 'Announcements', keywords: ['announcements', 'broadcast', 'updates', 'whats new'] },
