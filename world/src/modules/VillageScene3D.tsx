@@ -329,8 +329,39 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
     const observer = new ResizeObserver(resize)
     observer.observe(host)
     resize()
+    let resetWasPressed = false
     renderer.setAnimationLoop(() => {
-      if (alive) renderer.render(scene, camera)
+      if (!alive) return
+      const gamepad = Array.from(navigator.getGamepads?.() ?? []).find((pad): pad is Gamepad => Boolean(pad?.connected))
+      if (gamepad) {
+        const axis = (index: number) => {
+          const value = gamepad.axes[index] ?? 0
+          return Math.abs(value) < 0.14 ? 0 : value
+        }
+        const moveX = axis(0)
+        const moveZ = axis(1)
+        const lookX = axis(2)
+        const lookY = axis(3)
+        yaw -= lookX * 0.035
+        pitch = Math.max(0.18, Math.min(1.42, pitch + lookY * 0.025))
+        target.x += (-Math.cos(yaw) * moveX + Math.sin(yaw) * moveZ) * 0.16
+        target.z += (-Math.sin(yaw) * moveX - Math.cos(yaw) * moveZ) * 0.16
+        const zoomIn = gamepad.buttons[7]?.value ?? 0
+        const zoomOut = gamepad.buttons[6]?.value ?? 0
+        distance = Math.max(12, Math.min(70, distance + (zoomOut - zoomIn) * 0.45))
+        const resetPressed = Boolean(gamepad.buttons[0]?.pressed)
+        if (resetPressed && !resetWasPressed) {
+          yaw = -0.62
+          pitch = 0.82
+          distance = 60
+          target.set(0, 0, 0)
+        }
+        resetWasPressed = resetPressed
+        placeCamera()
+      } else {
+        resetWasPressed = false
+      }
+      renderer.render(scene, camera)
     })
     if (xrSessionRef.current) {
       void renderer.xr.setSession(xrSessionRef.current as Parameters<typeof renderer.xr.setSession>[0]).catch(() => {
@@ -364,7 +395,7 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
   return (
     <div className="village-3d-shell">
       <div ref={hostRef} className="village-3d-canvas" aria-label="Interactive town and city environment with a dense urban center and surrounding neighborhoods. Drag to orbit and scroll to zoom." />
-      <div className="village-3d-hint">3D Towns & Cities · urban center · neighborhoods · drag to orbit · pinch or scroll to zoom</div>
+      <div className="village-3d-hint">3D Towns & Cities · drag to orbit · pinch or scroll to zoom · gamepad: left stick move, right stick look, triggers zoom, A reset</div>
     </div>
   )
 }
