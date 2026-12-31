@@ -60,6 +60,62 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
     }
   });
 
+  // Public Nevada 511 camera directory. The developer key remains server-side.
+  let nevadaCameraCache = { expiresAt: 0, cameras: [] };
+  app.get("/api/public-cameras/nevada", async (req, res) => {
+    const apiKey = typeof process.env.NEVADA_511_API_KEY === "string"
+      ? process.env.NEVADA_511_API_KEY.trim() : "";
+    if (!apiKey) {
+      return res.status(503).json({
+        success: false,
+        configured: false,
+        source: "Nevada 511 / Nevada Department of Transportation",
+        message: "The Nevada 511 developer API key is not configured. Camera access will appear here after an authorized key is issued and added to the server environment.",
+        officialUrl: "https://www.nvroads.com/"
+      });
+    }
+
+    if (nevadaCameraCache.expiresAt > Date.now()) {
+      return res.json({ success: true, configured: true, cached: true, cameras: nevadaCameraCache.cameras });
+    }
+
+    try {
+      const endpoint = new URL("https://www.nvroads.com/api/v2/get/cameras");
+      endpoint.searchParams.set("key", apiKey);
+      endpoint.searchParams.set("format", "json");
+      const response = await fetch(endpoint, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+      if (!response.ok) throw new Error("Nevada 511 returned HTTP " + response.status);
+      const payload = await response.json();
+      if (!Array.isArray(payload)) throw new Error("Nevada 511 returned an unexpected camera response");
+
+      const cameras = payload.slice(0, 2500).map((camera) => {
+        const views = Array.isArray(camera.Views) ? camera.Views : [];
+        const view = views.find((item) => item && item.Status === "Enabled" &&
+          typeof item.Url === "string" && /^https:\/\/(www\.)?nvroads\.com\//i.test(item.Url));
+        return {
+          id: Number.isSafeInteger(Number(camera.Id)) ? Number(camera.Id) : null,
+          roadway: String(camera.Roadway || camera.Location || "Nevada roadway camera").slice(0, 180),
+          direction: String(camera.Direction || "Not specified").slice(0, 40),
+          latitude: Number.isFinite(Number(camera.Latitude)) ? Number(camera.Latitude) : null,
+          longitude: Number.isFinite(Number(camera.Longitude)) ? Number(camera.Longitude) : null,
+          viewerUrl: view ? view.Url : null,
+          viewDescription: view ? String(view.Description || "Live camera view").slice(0, 120) : ""
+        };
+      }).filter((camera) => camera.id !== null && camera.viewerUrl);
+
+      nevadaCameraCache = { expiresAt: Date.now() + 60_000, cameras };
+      res.json({ success: true, configured: true, cached: false, cameras });
+    } catch (error) {
+      console.warn("Nevada 511 camera directory unavailable:", error.message);
+      res.status(502).json({
+        success: false,
+        configured: true,
+        message: "Nevada 511 camera data is temporarily unavailable. Try again later.",
+        officialUrl: "https://www.nvroads.com/"
+      });
+    }
+  });
+
   app.get("/api/notes", authenticate, (req, res) => {
     const notes = queryAll(db, `
       SELECT id, title, body, category, created_at, updated_at
