@@ -278,7 +278,12 @@ export async function renderPersonalAI(app, profile = {}) {
 
         <main class="gantry-chat gantry-tv-panel" id="gantryTvPanel" hidden>
         <div class="gantry-tv-heading"><div><span class="gantry-tv-kicker">GANTRY ENTERTAINMENT NETWORK</span><h2>GANTRY TV</h2><p>Your AI presenter is ready to talk with you.</p></div><span class="gantry-tv-online"><i></i> ONLINE</span></div>
-        <section class="gantry-tv-frame" aria-label="GANTRY TV presenter screen">
+        <section class="gantry-tv-frame" aria-label="GANTRY TV built-in screen">
+          <div class="gantry-tv-world-view" id="gantryTvWorldView" hidden>
+            <div class="gantry-tv-world-toolbar"><strong>GANTRY AI WORLD</strong><span>LIVE INTEGRATED VIEW</span><button type="button" id="gantryTvBackToPresenter">Back to presenter</button></div>
+            <iframe id="gantryTvWorldFrame" title="GANTRY AI World displayed inside GANTRY TV" src="about:blank" allow="fullscreen; autoplay; gamepad" loading="lazy"></iframe>
+          </div>
+          <div id="gantryTvPresenterView">
           <div class="gantry-tv-screen-top"><span>GANTRY / LIVE</span><span>CONSOLE MODE · CONNECTED</span></div>
           <div class="gantry-tv-stage">
             <div class="gantry-tv-avatar" id="gantryTvAvatar" role="img" aria-label="Animated human-style AI presenter">
@@ -294,7 +299,8 @@ export async function renderPersonalAI(app, profile = {}) {
               </svg><div class="gantry-tv-nameplate"><strong>GANTRY</strong><span>AI PRESENTER</span></div>
             </div>
             <div class="gantry-tv-side-info"><span class="gantry-tv-live-dot"></span><strong>LIVE AI PRESENTER</strong><p id="gantryTvCaption" aria-live="polite">Hello. I am GANTRY. What would you like to talk about?</p><span class="gantry-tv-audio">VOICE RESPONSE READY</span></div>
-          </div><div class="gantry-tv-screen-bottom"><span>PERSONAL AI · PRIVATE SESSION</span><span>1080P INTERFACE</span></div>
+          </div>
+          </div><div class="gantry-tv-screen-bottom"><span>PERSONAL AI · PRIVATE SESSION</span><span id="gantryTvScreenStatus">1080P INTERFACE</span></div>
         </section>
         <form id="gantryTvForm" class="gantry-tv-controls"><input id="gantryTvInput" maxlength="4000" placeholder="Talk to your AI presenter..." autocomplete="off"><button type="submit">Talk to GANTRY ↗</button></form>
         <div class="gantry-tv-console-note"><span>◉ CONSOLE INTERFACE ONLINE</span><span>PlayStation-inspired appearance · not connected to PlayStation Network</span></div>
@@ -518,10 +524,22 @@ export async function renderPersonalAI(app, profile = {}) {
     status.textContent = aiName + " is thinking...";
 
     try {
-      if (/time travel|take me to|enter ai world/i.test(value)) {
-        sessionStorage.setItem("gv_world_intent", value);
-        addMessage("assistant", "Opening AI World. Aria will take you there.", aiName);
-        window.location.href = "/world/#/world?section=home3d";
+      if (/\b(ai world|gantry world)\b/i.test(value) && /\b(show|open|display|watch|bring up|put on|view)\b/i.test(value)) {
+        showTab("tv");
+        const worldView = document.querySelector("#gantryTvWorldView");
+        const presenterView = document.querySelector("#gantryTvPresenterView");
+        const worldFrame = document.querySelector("#gantryTvWorldFrame");
+        if (worldView && presenterView && worldFrame) {
+          presenterView.hidden = true;
+          worldView.hidden = false;
+          if (worldFrame.getAttribute("src") === "about:blank") worldFrame.src = "/world/#/world?section=home3d";
+          document.querySelector("#gantryTvScreenStatus").textContent = "AI WORLD · IN TV";
+          const reply = "Displaying GANTRY AI World on your built-in TV. You're still inside GANTRY Personal AI.";
+          addMessage("assistant", reply, aiName);
+          const caption = document.querySelector("#gantryTvCaption");
+          if (caption) caption.textContent = reply;
+          status.textContent = "AI World is playing inside GANTRY TV.";
+        }
         return;
       }
 
@@ -796,6 +814,12 @@ export async function renderPersonalAI(app, profile = {}) {
   });
   renderTimers();
   showTab("chat");
+
+  document.querySelector("#gantryTvBackToPresenter").addEventListener("click", () => {
+    document.querySelector("#gantryTvWorldView").hidden = true;
+    document.querySelector("#gantryTvPresenterView").hidden = false;
+    document.querySelector("#gantryTvScreenStatus").textContent = "1080P INTERFACE";
+  });
 
   document.querySelector("#gantryTvForm").addEventListener("submit", async event => {
     event.preventDefault();
