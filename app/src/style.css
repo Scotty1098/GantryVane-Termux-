@@ -316,3 +316,10 @@ a { color: #00e5ff; }
 .gantry-tv-console-note { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:12px; color:#819db1; font-size:10px; letter-spacing:.08em; }
 .gantry-tv-console-note span:first-child { color:#78dfe3; font-weight:800; }
 @media(max-width:650px) { .gantry-tv-stage { grid-template-columns:1fr; gap:12px; padding:14px; } .gantry-tv-avatar { width:min(100%,230px); } .gantry-tv-side-info { max-width:none; } .gantry-tv-side-info p { min-height:0; font-size:17px; } .gantry-tv-controls { flex-direction:column; } .gantry-tv-controls button { width:100%; } .gantry-tv-screen-top,.gantry-tv-screen-bottom { font-size:8px; } }
+
+/* Built-in AI World television view: stays inside the Personal AI screen. */
+.gantry-tv-world-view { min-height:min(68vh,680px); background:#02070d; }
+.gantry-tv-world-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 14px; color:#9edfe9; background:#061522; border-bottom:1px solid #1b5368; font-size:10px; letter-spacing:.1em; }
+.gantry-tv-world-toolbar button { width:auto; padding:7px 11px; font-size:11px; }
+.gantry-tv-world-view iframe { display:block; width:100%; height:min(68vh,680px); min-height:420px; border:0; background:#050b13; }
+@media(max-width:650px) { .gantry-tv-world-view,.gantry-tv-world-view iframe { min-height:58vh; height:58vh; } .gantry-tv-world-toolbar { font-size:9px; } }
