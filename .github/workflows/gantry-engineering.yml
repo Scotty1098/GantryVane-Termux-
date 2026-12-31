@@ -1,0 +1,36 @@
+name: GANTRY Engineering Checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gantry-engineering-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  diagnostics-and-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Repository diagnostics
+        run: npm run doctor
+      - name: Run automated tests
+        run: npm test
+      - name: Build Personal AI and AI World
+        run: npm run build

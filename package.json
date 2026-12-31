@@ -8,7 +8,9 @@
     "build": "vite build --config ./vite.config.js app/src && node scripts/copy-pyodide.mjs && vite build --config ./world/vite.config.js",
     "dev": "vite --config ./vite.config.js app/src --host 0.0.0.0",
     "test": "node --test --test-concurrency=1 tests/*.test.js",
-    "postinstall": "node scripts/patch-zeroconf.mjs"
+    "postinstall": "node scripts/patch-zeroconf.mjs",
+    "doctor": "node scripts/gantry-doctor.mjs",
+    "agent:brief": "node scripts/gantry-agent-brief.mjs"
   },
   "dependencies": {
     "@capacitor-community/bluetooth-le": "^9.0.0",
