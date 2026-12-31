@@ -1,7 +1,13 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 
-type Props = { tiles: string[][]; xrSession?: unknown | null }
+export type SelectedWorldObject = { row: number; col: number; kind: string; label: string }
+
+type Props = {
+  tiles: string[][]
+  xrSession?: unknown | null
+  onObjectSelected?: (object: SelectedWorldObject | null) => void
+}
 
 const COLORS: Record<string, number> = {
   empty: 0x6e9b58, trees: 0x397b45, park: 0x4e9653, garden: 0x72a85c,
@@ -15,7 +21,11 @@ function seeded(row: number, col: number, salt = 0) {
   return value - Math.floor(value)
 }
 
-export function VillageScene3D({ tiles, xrSession = null }: Props) {
+export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Props) {
+  const onObjectSelectedRef = useRef(onObjectSelected)
+  useEffect(() => {
+    onObjectSelectedRef.current = onObjectSelected
+  }, [onObjectSelected])
   const hostRef = useRef<HTMLDivElement | null>(null)
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
   const xrSessionRef = useRef(xrSession)
@@ -90,21 +100,39 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
 
     const town = new THREE.Group()
     scene.add(town)
-    const selectFromController = (controller: THREE.Group) => {
-      xrRaycaster.setFromXRController(controller)
-      const hit = xrRaycaster.intersectObjects(town.children, true).find((entry) => entry.object instanceof THREE.Mesh && entry.object.material instanceof THREE.MeshStandardMaterial)
+    const selectHits = (hits: THREE.Intersection[]) => {
+      const hit = hits.find((entry) => {
+        let current: THREE.Object3D | null = entry.object
+        while (current && current !== town) {
+          if (current.userData.worldObject) return true
+          current = current.parent
+        }
+        return false
+      })
       if (selectedMaterial) {
         selectedMaterial.emissive.copy(selectedOriginalEmissive)
         selectedMaterial.emissiveIntensity = selectedOriginalEmissiveIntensity
         selectedMaterial = null
       }
-      if (hit && hit.object instanceof THREE.Mesh && hit.object.material instanceof THREE.MeshStandardMaterial) {
+      if (!hit) {
+        onObjectSelectedRef.current?.(null)
+        return
+      }
+      let selectedObject: THREE.Object3D | null = hit.object
+      while (selectedObject && selectedObject !== town && !selectedObject.userData.worldObject) selectedObject = selectedObject.parent
+      const details = selectedObject?.userData.worldObject as SelectedWorldObject | undefined
+      if (details) onObjectSelectedRef.current?.(details)
+      if (hit.object instanceof THREE.Mesh && hit.object.material instanceof THREE.MeshStandardMaterial) {
         selectedMaterial = hit.object.material
         selectedOriginalEmissive.copy(selectedMaterial.emissive)
         selectedOriginalEmissiveIntensity = selectedMaterial.emissiveIntensity
         selectedMaterial.emissive.set(0x35b8ff)
         selectedMaterial.emissiveIntensity = 0.85
       }
+    }
+    const selectFromController = (controller: THREE.Group) => {
+      xrRaycaster.setFromXRController(controller)
+      selectHits(xrRaycaster.intersectObjects(town.children, true))
     }
     const roadMat = new THREE.MeshStandardMaterial({ color: 0x454e57, roughness: 0.94 })
     const curbMat = new THREE.MeshStandardMaterial({ color: 0xc6c7bd, roughness: 1 })
@@ -155,6 +183,10 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
         window.position.set(side * w * 0.23, h * 0.58, d / 2 + 0.02)
         building.add(window)
       }
+      building.userData.worldObject = {
+        row, col, kind,
+        label: kind.replace(/[-_]/g, ' ').replace(/^./, (letter) => letter.toUpperCase()),
+      } satisfies SelectedWorldObject
       building.position.set(x, 0, z)
       town.add(building)
     }
@@ -165,6 +197,8 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
       const z = (row - (rows - 1) / 2) * cell
       const baseColor = COLORS[kind] ?? (kind.includes('park') ? 0x4e9653 : 0x73985d)
       const ground = new THREE.Mesh(new THREE.BoxGeometry(cell * 0.98, 0.12, cell * 0.98), new THREE.MeshStandardMaterial({ color: baseColor, roughness: 1 }))
+      const objectLabel = kind.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_]/g, ' ')
+      ground.userData.worldObject = { row, col, kind, label: objectLabel.charAt(0).toUpperCase() + objectLabel.slice(1) } satisfies SelectedWorldObject
       ground.position.set(x, 0.02, z)
       ground.receiveShadow = true
       town.add(ground)
@@ -316,12 +350,14 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
     let lastY = 0
     let pinchDistance = 0
     const activePointers = new Map<number, { x: number; y: number }>()
+    const pointerStarts = new Map<number, { x: number; y: number }>()
     const distanceBetween = () => {
       const points = [...activePointers.values()]
       return points.length < 2 ? 0 : Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y)
     }
     const down = (event: PointerEvent) => {
       activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      pointerStarts.set(event.pointerId, { x: event.clientX, y: event.clientY })
       lastX = event.clientX; lastY = event.clientY
       pinchDistance = distanceBetween()
       renderer.domElement.setPointerCapture(event.pointerId)
@@ -342,16 +378,33 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
       placeCamera()
     }
     const up = (event: PointerEvent) => {
+      const start = pointerStarts.get(event.pointerId)
+      const moved = start ? Math.hypot(event.clientX - start.x, event.clientY - start.y) : Infinity
+      if (activePointers.size === 1 && moved < 7) {
+        const rect = renderer.domElement.getBoundingClientRect()
+        const pointer = new THREE.Vector2(
+          ((event.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
+          -((event.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1,
+        )
+        xrRaycaster.setFromCamera(pointer, camera)
+        selectHits(xrRaycaster.intersectObjects(town.children, true))
+      }
       activePointers.delete(event.pointerId)
+      pointerStarts.delete(event.pointerId)
       pinchDistance = distanceBetween()
       const remaining = [...activePointers.values()][0]
       if (remaining) { lastX = remaining.x; lastY = remaining.y }
+    }
+    const cancel = (event: PointerEvent) => {
+      activePointers.delete(event.pointerId)
+      pointerStarts.delete(event.pointerId)
+      pinchDistance = distanceBetween()
     }
     const wheel = (event: WheelEvent) => { distance = Math.max(12, Math.min(70, distance + event.deltaY * 0.025)); placeCamera() }
     renderer.domElement.addEventListener('pointerdown', down)
     renderer.domElement.addEventListener('pointermove', move)
     renderer.domElement.addEventListener('pointerup', up)
-    renderer.domElement.addEventListener('pointercancel', up)
+    renderer.domElement.addEventListener('pointercancel', cancel)
     renderer.domElement.addEventListener('wheel', wheel, { passive: true })
 
     const resize = () => {
@@ -427,7 +480,7 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
       renderer.domElement.removeEventListener('pointerdown', down)
       renderer.domElement.removeEventListener('pointermove', move)
       renderer.domElement.removeEventListener('pointerup', up)
-      renderer.domElement.removeEventListener('pointercancel', up)
+      renderer.domElement.removeEventListener('pointercancel', cancel)
       renderer.domElement.removeEventListener('wheel', wheel)
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh) {
