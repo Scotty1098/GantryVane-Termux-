@@ -51,6 +51,9 @@ describe("GANTRY agent handoff contract", () => {
     assert.deepEqual(schema.properties.owner.enum, [
       "ChatGPT",
       "Grok",
+      "Antigravity",
+      "Vane Reviewer",
+      "Virtual Reality Simulator",
       "Joint review",
       "Human / founder"
     ]);
