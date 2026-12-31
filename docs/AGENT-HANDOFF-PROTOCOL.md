@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This protocol coordinates ChatGPT, Grok, and human contributors using GitHub as the durable task ledger. It is a workflow protocol, not a live model-to-model transport or background agent runtime.
+This protocol coordinates ChatGPT, Grok, Antigravity, Vane Reviewer, Virtual Reality Simulator, and human contributors using GitHub as the durable task ledger. It is a workflow protocol, not a live model-to-model transport or background agent runtime.
 
 ## System of record
 
@@ -10,7 +10,7 @@ This protocol coordinates ChatGPT, Grok, and human contributors using GitHub as 
 - Pull requests are the authoritative proposed code changes.
 - Git commits are the authoritative change history.
 - GitHub Actions results are the authoritative automated check results.
-- ChatGPT and Grok retain separate provider identities and permissions.
+- Each agent retains a separate provider identity and permission scope.
 
 Never treat a pasted prompt, chat transcript, or local handoff file as proof that another agent has accepted or completed a task.
 
@@ -33,7 +33,7 @@ Every handoff must identify:
 
 - Protocol version.
 - GitHub issue number and URL.
-- Task owner (ChatGPT, Grok, joint review, or human).
+- Task owner (ChatGPT, Grok, Antigravity, Vane Reviewer, Virtual Reality Simulator, joint review, or human).
 - Affected application (Personal AI, AI World, shared infrastructure, or engineering tooling).
 - Current state.
 - Base branch and starting commit.
