@@ -38,6 +38,17 @@ describe("GANTRY agent handoff contract", () => {
     assert.equal(schema.properties.pull_request_url.pattern, "^https://[^\\s]+$");
     assert.equal(schema.properties.tests.items.properties.evidence_url.pattern, "^https://[^\\s]+$");
   });
+
+  it("matches CLI non-whitespace requirements for required text", () => {
+    const schema = JSON.parse(fs.readFileSync(schemaPath, "utf8"));
+    for (const field of ["base_branch", "branch", "goal"]) {
+      assert.equal(schema.properties[field].pattern, ".*\\S.*", field);
+    }
+    for (const field of ["acceptance_criteria", "constraints"]) {
+      assert.equal(schema.properties[field].items.pattern, ".*\\S.*", field);
+    }
+  });
+
   it("restricts handoff states and agent identities", () => {
     const schema = JSON.parse(fs.readFileSync(schemaPath, "utf8"));
     assert.deepEqual(schema.properties.state.enum, [

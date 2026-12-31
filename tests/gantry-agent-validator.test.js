@@ -62,7 +62,7 @@ describe("GANTRY handoff validator CLI", () => {
   it("rejects non-HTTPS issue links", () => {
     const result = runValidator({ ...validRecord, issue_url: "http://example.com/issue" });
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /issue_url must use HTTPS/);
+    assert.match(result.stderr, /issue_url must be a valid HTTPS URL without whitespace/);
   });
 
   it("rejects non-object JSON values without throwing", () => {
@@ -81,13 +81,47 @@ describe("GANTRY handoff validator CLI", () => {
     }
   });
 
+  it("rejects blank branch names and blank required text fields", () => {
+    for (const patch of [
+      { branch: "" },
+      { branch: "   " },
+      { base_branch: "   " },
+      { goal: "   " },
+      { acceptance_criteria: ["   "] },
+      { constraints: [""] }
+    ]) {
+      const result = runValidator({ ...validRecord, ...patch });
+      assert.equal(result.status, 1, JSON.stringify(patch) + ": " + result.stderr);
+    }
+  });
+
+  it("rejects HTTPS URLs that do not match the schema pattern", () => {
+    for (const issue_url of ["https:example.com", " https://example.com/path", "https://example.com/path ", "https://example.com/a b"]) {
+      const result = runValidator({ ...validRecord, issue_url });
+      assert.equal(result.status, 1, issue_url + ": " + result.stderr);
+      assert.match(result.stderr, /issue_url must be a valid HTTPS URL without whitespace/);
+    }
+  });
+
+  it("rejects malformed pull request and evidence URL strings", () => {
+    const badPullRequest = runValidator({ ...validRecord, pull_request_url: "https:example.com" });
+    assert.equal(badPullRequest.status, 1);
+    assert.match(badPullRequest.stderr, /pull_request_url must be a valid HTTPS URL without whitespace/);
+
+    for (const evidence_url of ["https:example.com", "https://example.com/a b"]) {
+      const result = runValidator({ ...validRecord, tests: [{ command: "npm test", result: "passed", evidence_url }] });
+      assert.equal(result.status, 1, evidence_url + ": " + result.stderr);
+      assert.match(result.stderr, /evidence_url must be a valid HTTPS URL without whitespace/);
+    }
+  });
+
   it("rejects malformed test evidence URLs", () => {
     const result = runValidator({
       ...validRecord,
       tests: [{ command: "npm test", result: "passed", evidence_url: "javascript:alert(1)" }]
     });
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /evidence_url must use HTTPS/);
+    assert.match(result.stderr, /evidence_url must be a valid HTTPS URL without whitespace/);
   });
 
   it("accepts the checked-in Grok bridge handoff example", () => {
