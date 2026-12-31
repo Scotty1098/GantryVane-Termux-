@@ -24,7 +24,8 @@ function authorizeAgencyRequest({ principal, resource, action, now = Date.now() 
   const isCrossAgency = resource.sourceAgencyId !== undefined && resource.sourceAgencyId !== principal.agencyId;
   if (isCrossAgency) {
     const grant = resource.crossAgencyGrant;
-    if (!grant || grant.status !== "active" ||
+    if (!grant) return deny("cross_agency_grant_required");
+    if (grant.status !== "active" ||
         !Number.isFinite(Date.parse(grant.expiresAt)) || Date.parse(grant.expiresAt) <= now ||
         grant.recipientAgencyId !== principal.agencyId ||
         grant.sourceAgencyId !== resource.sourceAgencyId ||
