@@ -42,7 +42,7 @@ if (isRecord) {
 
   for (const key of ["issue_url", "pull_request_url"]) {
     if (key in handoff) {
-      if (typeof handoff[key] !== "string" || !/^https:\/\/[^\\s]+$/.test(handoff[key])) {
+      if (typeof handoff[key] !== "string" || !/^https:\/\/[^\s]+$/.test(handoff[key])) {
         errors.push(key + " must be a valid HTTPS URL without whitespace");
         continue;
       }
@@ -73,7 +73,7 @@ if (isRecord) {
         return;
       }
       if ("evidence_url" in test) {
-        if (typeof test.evidence_url !== "string" || !/^https:\/\/[^\\s]+$/.test(test.evidence_url)) {
+        if (typeof test.evidence_url !== "string" || !/^https:\/\/[^\s]+$/.test(test.evidence_url)) {
           errors.push("tests[" + index + "].evidence_url must be a valid HTTPS URL without whitespace");
           return;
         }
