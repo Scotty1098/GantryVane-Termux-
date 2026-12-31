@@ -40,6 +40,13 @@ describe("GANTRY handoff validator CLI", () => {
     assert.match(result.stdout, /handoff is valid/);
   });
 
+  it("accepts each named GANTRY agent identity", () => {
+    for (const owner of ["ChatGPT", "Grok", "Antigravity", "Vane Reviewer", "Virtual Reality Simulator", "Joint review", "Human / founder"]) {
+      const result = runValidator({ ...validRecord, owner });
+      assert.equal(result.status, 0, owner + ": " + result.stderr);
+    }
+  });
+
   it("rejects invalid states and missing required fields", () => {
     const result = runValidator({ ...validRecord, state: "done", goal: "" });
     assert.equal(result.status, 1);
