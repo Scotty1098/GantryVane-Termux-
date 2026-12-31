@@ -43,6 +43,10 @@ function install(shell){
       <button type="button" data-jarvis="systems">System capabilities</button>
       <button type="button" data-jarvis="world">Open AI World</button>
       <button type="button" data-jarvis="voice">Activate voice input</button>
+      <button type="button" data-jarvis="world-pause">Pause world</button>
+      <button type="button" data-jarvis="world-resume">Resume world</button>
+      <button type="button" data-jarvis="world-faster">Speed up world</button>
+      <button type="button" data-jarvis="world-slower">Slow down world</button>
     </div>
     <form class="jarvis-input" id="jarvisCommandForm"><input id="jarvisCommand" maxlength="4000" autocomplete="off" placeholder="Ask GANTRY to do something…"><button type="submit">EXECUTE</button></form>
     <p class="jarvis-foot">JARVIS Mode uses your existing authenticated GANTRY AI, memory and voice features. Connected-device control, background wake listening and external actions remain subject to platform permissions and integrations.</p>`;
@@ -64,11 +68,29 @@ function install(shell){
     plan:"Help me plan my day. Ask for any schedule details you need and organize my priorities.",
     systems:"Explain which GANTRY Personal AI capabilities are currently available, which integrations are connected, and which require setup.",
   };
+  function sendWorldOrder(order){
+    const orderInput=shell.querySelector("#gantryWorldCommandInput");
+    const orderForm=shell.querySelector("#gantryWorldCommandForm");
+    if(!orderInput||!orderForm){
+      panel.querySelector("#jarvisState").textContent="● WORLD CONTROLS UNAVAILABLE";
+      return;
+    }
+    orderInput.value=order;
+    orderForm.requestSubmit();
+    panel.querySelector("#jarvisState").textContent="● WORLD ORDER SENT";
+  }
+  const worldOrders={
+    "world-pause":"pause movement",
+    "world-resume":"resume movement",
+    "world-faster":"speed up",
+    "world-slower":"slow down"
+  };
   panel.querySelectorAll("[data-jarvis]").forEach(button=>button.addEventListener("click",()=>{
     const action=button.dataset.jarvis;
     if(prompts[action])send(prompts[action]);
     if(action==="world")shell.querySelector("#enterAIWorld")?.click();
     if(action==="voice")shell.querySelector("#gantrySpeak")?.click();
+    if(worldOrders[action])sendWorldOrder(worldOrders[action]);
   }));
   const wake=shell.querySelector("#gantryWakeToggle");
   const voice=shell.querySelector("#gantryVoiceToggle");

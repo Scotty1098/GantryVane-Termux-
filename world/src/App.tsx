@@ -224,8 +224,8 @@ export default function App() {
         <div className="brand">
           <div className="brand-mark">GV</div>
           <div>
-            <strong>GANTRY AI WORLD</strong>
-            <span>Explore beyond the ordinary</span>
+            <strong>GANTRY NEW EARTH</strong>
+            <span>A living open-world simulation</span>
           </div>
         </div>
         <div className="sidebar-caption">YOUR WORLD</div>

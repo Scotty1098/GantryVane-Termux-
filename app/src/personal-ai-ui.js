@@ -199,7 +199,8 @@ export async function renderPersonalAI(app, profile = {}) {
           <h3>Assistant mode</h3>
           <label class="gantry-small" for="gantryMode">Preset</label>
           <select id="gantryMode">
-            <option value="default"> everyday assistant</option>
+            <option value="jarvis" selected>JARVIS · Personal command assistant</option>
+            <option value="default">Everyday assistant</option>
             <option value="coding">Coding</option>
             <option value="research">Research</option>
             <option value="writing">Writing</option>

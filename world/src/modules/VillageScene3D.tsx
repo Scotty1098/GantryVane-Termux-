@@ -309,6 +309,71 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
       }
     }
 
+    // Living-city layer: lightweight deterministic traffic and pedestrian agents.
+    // These are local visual simulations, not real people or a live traffic feed.
+    type TrafficAgent = { group: THREE.Group; axis: 'x' | 'z'; lane: number; offset: number; speed: number; phase: number }
+    type PedestrianAgent = { group: THREE.Group; centerX: number; centerZ: number; radius: number; phase: number; speed: number }
+    const trafficAgents: TrafficAgent[] = []
+    const pedestrianAgents: PedestrianAgent[] = []
+    const vehiclePaint = [0xc94e42, 0x263b50, 0xd8d9d4, 0x20272e, 0x6e8b88, 0xb78a48]
+      .map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.38, metalness: 0.22 }))
+    const vehicleGlass = new THREE.MeshStandardMaterial({ color: 0x7199a9, roughness: 0.2, metalness: 0.48 })
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x151a1e, roughness: 0.95 })
+    for (let index = 0; index < 18; index += 1) {
+      const axis: 'x' | 'z' = index % 2 ? 'x' : 'z'
+      const lane = (Math.floor(index / 2) - 4) * 5.4 + (index % 2 ? 1.05 : -1.05)
+      const group = new THREE.Group()
+      const paint = vehiclePaint[index % vehiclePaint.length]
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.48, 2.05), paint)
+      body.position.y = 0.48
+      group.add(body)
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.42, 1.0), vehicleGlass)
+      cabin.position.set(0, 0.91, -0.08)
+      group.add(cabin)
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.12, 10), tireMat)
+        wheel.rotation.z = Math.PI / 2
+        wheel.position.set(sx * 0.55, 0.27, sz * 0.68)
+        group.add(wheel)
+      }
+      const headlampMat = new THREE.MeshStandardMaterial({ color: 0xffedc2, emissive: 0x6b572d })
+      for (const sx of [-1, 1]) {
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.035), headlampMat)
+        lamp.position.set(sx * 0.34, 0.53, 1.04)
+        group.add(lamp)
+      }
+      town.add(group)
+      trafficAgents.push({ group, axis, lane, offset: seeded(index, 3, 81) * width * 2.2, speed: 2.2 + seeded(index, 4, 82) * 3.2, phase: index % 2 ? 1 : -1 })
+    }
+    const skinMats = [0xb98567, 0x8c5e48, 0xd2a17e, 0x6d493a].map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.92 }))
+    const clothingMats = [0x416b88, 0x9a6659, 0x536d4c, 0x77678c, 0x9b8054, 0x354653].map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.95 }))
+    for (let index = 0; index < 42; index += 1) {
+      const district = districtOffsets[index % districtOffsets.length]
+      const centerX = district.x * (0.72 + seeded(index, 1, 91) * 0.5)
+      const centerZ = district.z * (0.72 + seeded(index, 2, 92) * 0.5)
+      const group = new THREE.Group()
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.52, 3, 6), clothingMats[index % clothingMats.length])
+      body.position.y = 0.62
+      group.add(body)
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 7), skinMats[index % skinMats.length])
+      head.position.y = 1.08
+      group.add(head)
+      const legMat = clothingMats[(index + 2) % clothingMats.length]
+      for (const side of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.34, 2, 5), legMat)
+        leg.position.set(side * 0.09, 0.22, 0)
+        group.add(leg)
+      }
+      group.position.set(centerX, 0.12, centerZ)
+      town.add(group)
+      pedestrianAgents.push({
+        group, centerX, centerZ,
+        radius: 1.5 + seeded(index, 3, 93) * 3.2,
+        phase: seeded(index, 4, 94) * Math.PI * 2,
+        speed: 0.28 + seeded(index, 5, 95) * 0.35,
+      })
+    }
+
     placeCamera()
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
@@ -419,8 +484,29 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
     observer.observe(host)
     resize()
     let resetWasPressed = false
+    const simulationClock = new THREE.Clock()
     renderer.setAnimationLoop(() => {
       if (!alive) return
+      const delta = Math.min(simulationClock.getDelta(), 0.05)
+      const elapsed = simulationClock.elapsedTime
+      trafficAgents.forEach((agent) => {
+        const span = Math.max(width, depth) * 1.55
+        const travel = ((agent.offset + elapsed * agent.speed * agent.phase) % span + span) % span - span / 2
+        if (agent.axis === 'x') {
+          agent.group.position.set(travel, 0, agent.lane)
+          agent.group.rotation.y = agent.phase > 0 ? Math.PI / 2 : -Math.PI / 2
+        } else {
+          agent.group.position.set(agent.lane, 0, travel)
+          agent.group.rotation.y = agent.phase > 0 ? 0 : Math.PI
+        }
+      })
+      pedestrianAgents.forEach((agent) => {
+        const angle = agent.phase + elapsed * agent.speed
+        agent.group.position.x = agent.centerX + Math.cos(angle) * agent.radius
+        agent.group.position.z = agent.centerZ + Math.sin(angle * 0.73) * agent.radius * 0.72
+        agent.group.rotation.y = -Math.sin(angle) * 0.45
+        agent.group.position.y = 0.12 + Math.abs(Math.sin(angle * 3.2)) * 0.025
+      })
       const xrSession = renderer.xr.getSession() as unknown as { inputSources?: Array<{ handedness?: string; gamepad?: Gamepad | null }> } | null
       const xrSources = xrSession?.inputSources ?? []
       const leftXRPad = xrSources.find((source) => source.handedness === 'left')?.gamepad
@@ -514,7 +600,7 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
   return (
     <div className="village-3d-shell">
       <div ref={hostRef} className="village-3d-canvas" aria-label="Interactive town and city environment with a dense urban center and surrounding neighborhoods. Drag to orbit and scroll to zoom. In VR, point a controller and press its select trigger to highlight an object; use thumbsticks to move and look." />
-      <div className="village-3d-hint">3D Towns & Cities · drag to orbit · pinch or scroll to zoom · gamepad: left stick move, right stick look, triggers zoom, A reset · VR: thumbsticks move/look, point and press trigger to select</div>
+      <div className="village-3d-hint">GANTRY NEW EARTH · living city preview · animated traffic and pedestrian agents · drag to orbit · pinch or scroll to zoom · gamepad and VR controls supported</div>
     </div>
   )
 }

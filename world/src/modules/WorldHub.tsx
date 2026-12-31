@@ -75,6 +75,7 @@ import { EconomyPanel } from './EconomyPanel'
 import { VillageScene3D, type SelectedWorldObject } from './VillageScene3D'
 import { WorldDeviceSupport, type WorldXRSession } from './WorldDeviceSupport'
 import { WorldPrinterSupport } from './WorldPrinterSupport'
+import { SolarSystem3D } from './SolarSystem3D'
 
 type ViewId = 'village' | 'region' | 'globe' | 'space'
 type SpaceTab = 'solar' | 'other'
@@ -2395,6 +2396,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
           </div>
           {spaceTab === 'solar' && (
             <>
+              <SolarSystem3D />
               <h3 style={{ margin: 0 }}>Astrobiology & Life Beyond Earth</h3>
               <div className="banner warn"><strong>{ASTRO_NOTE}</strong></div>
               <div className="row">
