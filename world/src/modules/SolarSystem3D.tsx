@@ -12,6 +12,11 @@ const BODIES: Body[] = [
   { name: 'Saturn', kind: 'Gas giant', radius: 2.0, distance: 53, color: 0xd5c08f, period: 29.45, note: 'Gas giant famous for its extensive icy ring system.', ring: true },
   { name: 'Uranus', kind: 'Ice giant', radius: 1.35, distance: 67, color: 0x83c4cc, period: 84.0, note: 'An ice giant that rotates with an extreme axial tilt.' },
   { name: 'Neptune', kind: 'Ice giant', radius: 1.3, distance: 81, color: 0x4268b7, period: 164.8, note: 'Distant ice giant with very fast atmospheric winds.' },
+  { name: 'Ceres', kind: 'Dwarf planet', radius: 0.34, distance: 94, color: 0xaaa69e, period: 4.6, note: 'Largest object in the main asteroid belt; an icy, rocky dwarf planet.' },
+  { name: 'Pluto', kind: 'Dwarf planet', radius: 0.42, distance: 101, color: 0xc6a98b, period: 248, note: 'Kuiper Belt dwarf planet with a complex system of five known moons.' },
+  { name: 'Haumea', kind: 'Dwarf planet', radius: 0.28, distance: 108, color: 0xc8c3b7, period: 284, note: 'Rapidly rotating elongated dwarf planet with a ring and two known moons.' },
+  { name: 'Makemake', kind: 'Dwarf planet', radius: 0.31, distance: 115, color: 0xb78d76, period: 306, note: 'Bright Kuiper Belt dwarf planet with one known moon.' },
+  { name: 'Eris', kind: 'Dwarf planet', radius: 0.4, distance: 122, color: 0xd8d8d3, period: 558, note: 'Massive distant dwarf planet in the scattered disc; has one known moon.' },
 ]
 
 export function SolarSystem3D() {
