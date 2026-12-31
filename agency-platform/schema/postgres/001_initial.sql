@@ -126,6 +126,12 @@ CREATE TABLE IF NOT EXISTS agency_audit_events (
   FOREIGN KEY (agency_id, actor_personnel_id) REFERENCES agency_personnel(agency_id, id)
 );
 
+ALTER TABLE agency_tenants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE agency_tenants FORCE ROW LEVEL SECURITY;
+CREATE POLICY agency_tenants_self_policy ON agency_tenants
+  USING (id = NULLIF(current_setting('gantry.agency_id', true), '')::BIGINT)
+  WITH CHECK (id = NULLIF(current_setting('gantry.agency_id', true), '')::BIGINT);
+
 CREATE INDEX IF NOT EXISTS idx_agency_personnel_status ON agency_personnel(agency_id, status);
 CREATE INDEX IF NOT EXISTS idx_agency_cases_status ON agency_cases(agency_id, status);
 CREATE INDEX IF NOT EXISTS idx_agency_case_memberships_personnel ON agency_case_memberships(agency_id, personnel_id);
@@ -175,5 +181,17 @@ ALTER TABLE agency_audit_events FORCE ROW LEVEL SECURITY;
 CREATE POLICY agency_audit_events_tenant_policy ON agency_audit_events
   USING (agency_id = NULLIF(current_setting('gantry.agency_id', true), '')::BIGINT)
   WITH CHECK (agency_id = NULLIF(current_setting('gantry.agency_id', true), '')::BIGINT);
+
+-- Audit events are append-only. Retention/deletion, if legally required, must use
+-- a separately controlled, documented maintenance process outside application roles.
+CREATE OR REPLACE FUNCTION agency_reject_audit_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+  RAISE EXCEPTION 'agency_audit_events is append-only';
+END;
+$;
+CREATE TRIGGER agency_audit_events_no_update
+  BEFORE UPDATE OR DELETE ON agency_audit_events
+  FOR EACH ROW EXECUTE FUNCTION agency_reject_audit_mutation();
 
 COMMIT;
