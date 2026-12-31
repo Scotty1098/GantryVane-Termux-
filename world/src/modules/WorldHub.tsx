@@ -1246,7 +1246,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const renderAirPanel = () => {
     const airport = world.airports.find((item) => item.id === selectedAirport) ?? airportFor(world.activeSettlementId)
     return (
-      <section className="panel stack">
+      <section className="panel stack" id="airports-panel">
         <h2 style={{ margin: 0 }}>Airports & Passenger Planes</h2>
         <div className="banner warn"><strong>{AIR_BANNER}</strong></div>
         <p className="muted">{INTERNATIONAL_AIR_NOTE}</p>
@@ -1500,7 +1500,44 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
           </div>
           <span>World object: {selectedWorldObject.kind}</span>
           <span>Tile position: row {selectedWorldObject.row + 1}, column {selectedWorldObject.col + 1}</span>
-          <p className="muted">Object details are available for inspection. Context actions will be connected as their existing world systems are verified.</p>
+          <div className="row" aria-label="Available object actions">
+            {selectedWorldObject.kind === 'school' && (
+              <button className="primary" onClick={() => {
+                setView('village')
+                window.location.hash = '#/world?section=schools'
+                document.getElementById('schools-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                setStatus('Opened the existing school simulation.')
+              }}>Open School Simulation</button>
+            )}
+            {['workshop', 'market', 'restaurant', 'hall'].includes(selectedWorldObject.kind) && (
+              <button className="primary" onClick={() => {
+                setShowJobs(true)
+                window.location.hash = '#/world?section=jobs'
+                setStatus('Opened the existing jobs and workplace simulation.')
+              }}>Open Jobs & Workplace Simulation</button>
+            )}
+            {['terminal', 'runway', 'hangar', 'seaplane'].includes(selectedWorldObject.kind) && (
+              <button className="primary" onClick={() => {
+                setView('village')
+                document.getElementById('airports-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                setStatus('Opened the existing fictional airport and passenger-flight simulation.')
+              }}>Open Airport & Flight Simulation</button>
+            )}
+            {selectedWorldObject.kind === 'bank' && (
+              <button className="primary" onClick={() => {
+                setView('village')
+                window.location.hash = '#/world?section=bank'
+                document.getElementById('bank-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                setStatus('Opened the existing virtual world banking simulation.')
+              }}>Open World Banking</button>
+            )}
+          </div>
+          {['clinic', 'hospital', 'laboratory', 'lab', 'research'].includes(selectedWorldObject.kind) && (
+            <p className="muted">This location is selectable, but it does not yet have a dedicated connected simulation panel. No real-world medical, laboratory, or emergency service is being invoked.</p>
+          )}
+          {!['school', 'workshop', 'market', 'restaurant', 'hall', 'terminal', 'runway', 'hangar', 'seaplane', 'bank', 'clinic', 'hospital', 'laboratory', 'lab', 'research'].includes(selectedWorldObject.kind) && (
+            <p className="muted">This object is available for inspection. A dedicated simulation action is not connected yet.</p>
+          )}
         </section>
       )}
       <canvas
