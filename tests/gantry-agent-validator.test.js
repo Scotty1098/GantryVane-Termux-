@@ -80,7 +80,7 @@ describe("GANTRY handoff validator CLI", () => {
     assert.match(result.stderr, /evidence_url must use HTTPS/);
   });
 
-  it("returns usage status when no file is supplied", () => {
+  it("accepts the checked-in Grok bridge handoff example", () => {\n    const example = path.join(root, "docs", "examples", "grok-agent-bridge-handoff.example.json");\n    const result = spawnSync(process.execPath, [validator, example], { encoding: "utf8" });\n    assert.equal(result.status, 0, result.stderr);\n    assert.match(result.stdout, /Task #24/);\n  });\n\n  it("returns usage status when no file is supplied", () => {
     const result = spawnSync(process.execPath, [validator], { encoding: "utf8" });
     assert.equal(result.status, 2);
     assert.match(result.stderr, /Usage:/);
