@@ -10,7 +10,8 @@
     "test": "node --test --test-concurrency=1 tests/*.test.js",
     "postinstall": "node scripts/patch-zeroconf.mjs",
     "doctor": "node scripts/gantry-doctor.mjs",
-    "agent:brief": "node scripts/gantry-agent-brief.mjs"
+    "agent:brief": "node scripts/gantry-agent-brief.mjs",
+    "agent:validate": "node scripts/validate-agent-handoff.mjs"
   },
   "dependencies": {
     "@capacitor-community/bluetooth-le": "^9.0.0",
