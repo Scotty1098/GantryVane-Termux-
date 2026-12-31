@@ -80,14 +80,23 @@ function createAgencyDemoService(options = {}) {
 function registerAgencyDemoRoutes(app, options = {}) {
   const express = require("express");
   const { rateLimit } = require("express-rate-limit");
-  const service = options.service || createAgencyDemoService();
+  let service = options.service;
+  let configurationError = null;
+  if (!service) {
+    try { service = createAgencyDemoService(); }
+    catch (error) {
+      configurationError = error;
+      service = createAgencyDemoService({ users: [] });
+    }
+  }
   const router = express.Router();
   const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: "draft-8", legacyHeaders: false });
-  const ready = service.initialize();
+  const ready = service.initialize().catch((error) => { configurationError = error; });
 
   router.post("/login", limiter, async (req, res) => {
     try {
       await ready;
+      if (configurationError) return res.status(503).json({ success: false, error: "Agency demo sign-in is not configured" });
       const result = await service.login(req.body?.email, req.body?.password);
       if (!result) return res.status(401).json({ success: false, error: "Invalid email or password" });
       res.json({ success: true, ...result });
