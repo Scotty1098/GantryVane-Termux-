@@ -73,6 +73,7 @@ import { drawWeather } from './weatherDraw'
 import { ChurchPanel } from './ChurchPanel'
 import { EconomyPanel } from './EconomyPanel'
 import { VillageScene3D } from './VillageScene3D'
+import { WorldDeviceSupport } from './WorldDeviceSupport'
 
 type ViewId = 'village' | 'region' | 'globe' | 'space'
 type SpaceTab = 'solar' | 'other'
@@ -1473,6 +1474,8 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
           setStatus(typeof saved === 'string' ? saved : 'Logged the mood check-in.')
         }}>Log Mood Check-In to AI Notes</button>
       </div>
+
+      <WorldDeviceSupport />
 
       <div className="world-map-wrap">
       {view === 'village' && <VillageScene3D tiles={world.tiles} />}
