@@ -745,24 +745,15 @@ export async function renderPersonalAI(app, profile = {}) {
   renderTimers();
   showTab("chat");
 
-  document.querySelector("#gantryNewChat").addEventListener("click", async () => {
-    try {
-      status.textContent = "Starting a new conversation...";
-      await createConversation();
-      status.textContent = "New conversation ready.";
-    } catch (error) {
-      status.textContent = error.message;
-    }
-  });
+  function resetLocalConversation() {
+    messages.replaceChildren();
+    addMessage("assistant", "I'm GANTRY Local. Send 'help' to see the available offline commands.", "GANTRY Local");
+    status.textContent = "New local conversation view. No external AI provider contacted.";
+    input.focus();
+  }
 
-  document.querySelector("#gantryClear").addEventListener("click", async () => {
-    try {
-      await createConversation();
-      status.textContent = "Fresh conversation ready. Previous conversations remain saved.";
-    } catch (error) {
-      status.textContent = error.message;
-    }
-  });
+  document.querySelector("#gantryNewChat").addEventListener("click", resetLocalConversation);
+  document.querySelector("#gantryClear").addEventListener("click", resetLocalConversation);
 
   document.querySelector("#gantrySpeak").addEventListener("click", async () => {
     try {
