@@ -1,0 +1,67 @@
+name: AI Engineering Task
+description: Assign a scoped engineering task to ChatGPT, Grok, or a human contributor.
+title: "[Engineering] "
+labels: ["engineering"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template for a concrete, reviewable task. Do not include credentials, private user data, or production database contents.
+  - type: dropdown
+    id: owner
+    attributes:
+      label: Suggested owner
+      options:
+        - ChatGPT
+        - Grok
+        - Joint review
+        - Human / founder
+    validations:
+      required: true
+  - type: dropdown
+    id: application
+    attributes:
+      label: Application
+      options:
+        - GANTRY Personal AI
+        - GANTRY AI World
+        - Shared infrastructure
+        - Documentation / engineering tooling
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: Describe the desired outcome and why it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence and current behavior
+      description: Include reproducible steps, safe logs, screenshots, or relevant file paths. Redact secrets.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: List observable conditions that prove the task is complete.
+      placeholder: |
+        - [ ] Expected behavior works
+        - [ ] Relevant tests pass
+        - [ ] Documentation is updated
+    validations:
+      required: true
+  - type: textarea
+    id: boundaries
+    attributes:
+      label: Constraints and protected operations
+      description: Identify data, security, compatibility, deployment, or product boundaries.
+      value: |
+        - Preserve existing user data and application boundaries.
+        - Do not expose secrets.
+        - Do not change production, billing, DNS, or credentials without explicit approval.
+    validations:
+      required: true
