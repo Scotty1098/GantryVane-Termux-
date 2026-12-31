@@ -65,7 +65,7 @@ describe("founder announcements API", () => {
       const publicAfter = await json(baseUrl, "/api/announcements");
       assert.equal(publicAfter.response.status, 200);
       assert.equal(publicAfter.body.announcements.some(item => item.id === id), false);
-    });
+    }, { FOUNDER_EMAILS: "announcement-founder@example.com" });
   });
 
   it("rejects announcement publishing from non-founder accounts", async () => {
@@ -113,6 +113,6 @@ describe("founder announcements API", () => {
         body: JSON.stringify({ title: "Too long", body: "x".repeat(12001) })
       });
       assert.equal(oversized.response.status, 400);
-    });
+    }, { FOUNDER_EMAILS: "announcement-validation@example.com" });
   });
 });
