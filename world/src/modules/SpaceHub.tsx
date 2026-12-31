@@ -4,7 +4,7 @@ import { learnedProblem, loadLearned, parseKeywords, upsertLearned } from '../li
 import { ASTRO_LIBRARY, ORBIT_CARDS, SPACE_TAB_NOTE, travelCompare } from '../lib/spaceLab'
 import { pickSection } from '../lib/sectionJump'
 import { loadVoicePrefs, speakAloud, stopSpeech } from '../lib/voice'
-import { WorldHub } from './WorldHub'
+import { SolarSystem3D } from './SolarSystem3D'
 import { SpaceportSync } from './SpaceportSync'
 import { AtmospherePanel } from './AtmospherePanel'
 import { StationPanel } from './StationPanel'
@@ -66,7 +66,14 @@ export function SpaceHub() {
         <button className="ghost" onClick={() => { window.location.hash = '#/notes' }}>Open AI Log & Notes</button>
       </div>
 
-      {tab === 'view' && <WorldHub spaceFocus />}
+      {tab === 'view' && (
+        <div className="stack">
+          <SolarSystem3D />
+          <div className="row">
+            <button className="ghost" onClick={() => { window.location.hash = '#/world' }}>Return to AI World · Earth</button>
+          </div>
+        </div>
+      )}
 
       {tab === 'travel' && (
         <section className="panel stack">
