@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <title>GANTRY Agency AI — Private Demo</title>
+  <link rel="stylesheet" href="/agency-demo/styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="top"><div class="brand"><span class="mark">G</span><div><strong>GANTRY</strong><small>AGENCY AI · PRIVATE DEMONSTRATION</small></div></div><span class="status">ISOLATED DEMO</span></header>
+    <section id="login-panel" class="panel login">
+      <p class="eyebrow">AUTHORIZED REVIEWERS</p><h1>Agency technology, connected responsibly.</h1>
+      <p class="muted">Sign in with the individual credentials supplied by your GANTRY demonstration contact.</p>
+      <form id="login-form">
+        <label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="username" required>
+        <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button type="submit">Sign in securely</button><p id="login-error" class="error" role="alert"></p>
+      </form>
+      <p class="fine">This demonstration uses sample information only. Do not enter real case, personnel, classified, controlled, medical, or other sensitive data.</p>
+    </section>
+    <section id="workspace" hidden>
+      <div class="welcome"><div><p class="eyebrow">AGENCY WORKSPACE</p><h1>Good to have you here.</h1><p id="identity" class="muted"></p></div><button id="logout" class="secondary">Sign out</button></div>
+      <div class="notice"><strong>Demonstration boundary</strong><p>Sample records only. No live agency systems are connected, and restricted or classified data is disabled.</p></div>
+      <div class="grid">
+        <article class="tile"><span>01 / INTEGRATIONS</span><h2>Technology connectors</h2><p>Explore a flexible connector catalog for approved identity, cloud, document, calendar, learning, and case-management systems.</p><b>Agency-admin approval · scoped access</b></article>
+        <article class="tile"><span>02 / LEGAL</span><h2>Legal & compliance</h2><p>Legal research, source-linked drafting, policy review, disclosure workflows, records and deadline organization.</p><b>Human legal review required</b></article>
+        <article class="tile"><span>03 / CASEWORK</span><h2>Evidence organization</h2><p>Sample timelines, exhibit indexes, provenance notes and evidence-integrity checklists.</p><b>Leads and organization, not proof</b></article>
+        <article class="tile"><span>04 / ACADEMY</span><h2>Training pathways</h2><p>Foundational and advanced learning pathways for public service, law enforcement, military and joint response.</p><b>Not accredited training credit</b></article>
+        <article class="tile"><span>05 / CAREERS</span><h2>Careers & recruitment</h2><p>Discover official hiring and academy destinations without pretending a GANTRY interest form is an application.</p><b>Official applications stay official</b></article>
+        <article class="tile"><span>06 / GOVERNANCE</span><h2>Compliance & audit</h2><p>Review permissions, approvals, expiry, access history and data-handling boundaries.</p><b>Tenant-isolated by design</b></article>
+      </div>
+      <footer>GANTRY Agency AI · Independent demonstration · No government endorsement or affiliation implied.</footer>
+    </section>
+  </main>
+  <script src="/agency-demo/app.js" defer></script>
+</body></html>
