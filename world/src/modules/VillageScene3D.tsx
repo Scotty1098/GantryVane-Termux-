@@ -199,15 +199,41 @@ export function VillageScene3D({ tiles }: Props) {
     let dragging = false
     let lastX = 0
     let lastY = 0
-    const down = (event: PointerEvent) => { dragging = true; lastX = event.clientX; lastY = event.clientY; renderer.domElement.setPointerCapture(event.pointerId) }
+    let pinchDistance = 0
+    const activePointers = new Map<number, { x: number; y: number }>()
+    const distanceBetween = () => {
+      const points = [...activePointers.values()]
+      return points.length < 2 ? 0 : Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y)
+    }
+    const down = (event: PointerEvent) => {
+      activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      dragging = true
+      lastX = event.clientX; lastY = event.clientY
+      pinchDistance = distanceBetween()
+      renderer.domElement.setPointerCapture(event.pointerId)
+    }
     const move = (event: PointerEvent) => {
-      if (!dragging) return
+      if (!activePointers.has(event.pointerId)) return
+      activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (activePointers.size >= 2) {
+        const nextPinch = distanceBetween()
+        if (pinchDistance > 0 && nextPinch > 0) distance = Math.max(12, Math.min(70, distance - (nextPinch - pinchDistance) * 0.045))
+        pinchDistance = nextPinch
+        placeCamera()
+        return
+      }
       yaw -= (event.clientX - lastX) * 0.006
       pitch = Math.max(0.18, Math.min(1.42, pitch + (event.clientY - lastY) * 0.005))
       lastX = event.clientX; lastY = event.clientY
       placeCamera()
     }
-    const up = () => { dragging = false }
+    const up = (event: PointerEvent) => {
+      activePointers.delete(event.pointerId)
+      dragging = activePointers.size > 0
+      pinchDistance = distanceBetween()
+      const remaining = [...activePointers.values()][0]
+      if (remaining) { lastX = remaining.x; lastY = remaining.y }
+    }
     const wheel = (event: WheelEvent) => { distance = Math.max(12, Math.min(70, distance + event.deltaY * 0.025)); placeCamera() }
     renderer.domElement.addEventListener('pointerdown', down)
     renderer.domElement.addEventListener('pointermove', move)
