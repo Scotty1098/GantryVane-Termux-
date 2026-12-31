@@ -46,22 +46,6 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
     let selectedMaterial: THREE.MeshStandardMaterial | null = null
     const selectedOriginalEmissive = new THREE.Color()
     let selectedOriginalEmissiveIntensity = 0
-    const selectFromController = (controller: THREE.Group) => {
-      xrRaycaster.setFromXRController(controller)
-      const hit = xrRaycaster.intersectObjects(town.children, true).find((entry) => entry.object instanceof THREE.Mesh && entry.object.material instanceof THREE.MeshStandardMaterial)
-      if (selectedMaterial) {
-        selectedMaterial.emissive.copy(selectedOriginalEmissive)
-        selectedMaterial.emissiveIntensity = selectedOriginalEmissiveIntensity
-        selectedMaterial = null
-      }
-      if (hit && hit.object instanceof THREE.Mesh && hit.object.material instanceof THREE.MeshStandardMaterial) {
-        selectedMaterial = hit.object.material
-        selectedOriginalEmissive.copy(selectedMaterial.emissive)
-        selectedOriginalEmissiveIntensity = selectedMaterial.emissiveIntensity
-        selectedMaterial.emissive.set(0x35b8ff)
-        selectedMaterial.emissiveIntensity = 0.85
-      }
-    }
     let yaw = -0.62
     let pitch = 0.82
     let distance = 60
@@ -106,6 +90,22 @@ export function VillageScene3D({ tiles, xrSession = null }: Props) {
 
     const town = new THREE.Group()
     scene.add(town)
+    const selectFromController = (controller: THREE.Group) => {
+      xrRaycaster.setFromXRController(controller)
+      const hit = xrRaycaster.intersectObjects(town.children, true).find((entry) => entry.object instanceof THREE.Mesh && entry.object.material instanceof THREE.MeshStandardMaterial)
+      if (selectedMaterial) {
+        selectedMaterial.emissive.copy(selectedOriginalEmissive)
+        selectedMaterial.emissiveIntensity = selectedOriginalEmissiveIntensity
+        selectedMaterial = null
+      }
+      if (hit && hit.object instanceof THREE.Mesh && hit.object.material instanceof THREE.MeshStandardMaterial) {
+        selectedMaterial = hit.object.material
+        selectedOriginalEmissive.copy(selectedMaterial.emissive)
+        selectedOriginalEmissiveIntensity = selectedMaterial.emissiveIntensity
+        selectedMaterial.emissive.set(0x35b8ff)
+        selectedMaterial.emissiveIntensity = 0.85
+      }
+    }
     const roadMat = new THREE.MeshStandardMaterial({ color: 0x454e57, roughness: 0.94 })
     const curbMat = new THREE.MeshStandardMaterial({ color: 0xc6c7bd, roughness: 1 })
     const grassMat = new THREE.MeshStandardMaterial({ color: 0x659653, roughness: 1 })
