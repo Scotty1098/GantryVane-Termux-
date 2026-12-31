@@ -15,6 +15,15 @@ try {
 }
 
 const errors = [];
+const allowedKeys = new Set([
+  "protocol_version", "issue_number", "issue_url", "owner", "application",
+  "state", "base_branch", "base_commit", "branch", "goal",
+  "acceptance_criteria", "constraints", "files_changed", "tests",
+  "pull_request_url", "final_commit", "blockers", "risks", "next_action"
+]);
+for (const key of Object.keys(handoff)) {
+  if (!allowedKeys.has(key)) errors.push(`Unknown field: ${key}`);
+}
 const required = [
   "protocol_version",
   "issue_number",
@@ -76,6 +85,12 @@ for (const key of ["acceptance_criteria", "constraints"]) {
   if (key in handoff && (!Array.isArray(handoff[key]) || handoff[key].length === 0 ||
       handoff[key].some((item) => typeof item !== "string" || !item.trim()))) {
     errors.push(`${key} must be a non-empty array of non-empty strings`);
+  }
+}
+for (const key of ["files_changed", "blockers", "risks"]) {
+  if (key in handoff && (!Array.isArray(handoff[key]) ||
+      handoff[key].some((item) => typeof item !== "string"))) {
+    errors.push(`${key} must be an array of strings`);
   }
 }
 if ("tests" in handoff) {
