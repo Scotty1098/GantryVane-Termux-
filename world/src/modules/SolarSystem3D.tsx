@@ -225,6 +225,64 @@ export function SolarSystem3D() {
         <p style={{ margin: 0 }}>{selected.note}</p>
       </div>
       <p className="muted">Planet sizes and orbital distances are compressed and exaggerated for visibility; the model is an educational visualization, not a navigation-grade ephemeris.</p>
+      <UniverseCatalogPanel />
     </section>
+  )
+}
+
+type CatalogCategory = 'Moons' | 'Dwarf planets' | 'Asteroids & comets' | 'Exoplanets' | 'Stars' | 'Galaxies' | 'Nebulae' | 'Clusters'
+const CATALOG: Record<Exclude<CatalogCategory, 'Exoplanets'>, string[]> = {
+  'Moons': ['Earth — Moon', 'Mars — Phobos', 'Mars — Deimos', 'Jupiter — Io', 'Jupiter — Europa', 'Jupiter — Ganymede', 'Jupiter — Callisto', 'Saturn — Titan', 'Saturn — Enceladus', 'Saturn — Mimas', 'Uranus — Titania', 'Uranus — Miranda', 'Neptune — Triton', 'Pluto — Charon'],
+  'Dwarf planets': ['Ceres', 'Pluto', 'Haumea', 'Makemake', 'Eris', 'Gonggong', 'Quaoar', 'Sedna', 'Orcus', 'Salacia'],
+  'Asteroids & comets': ['Vesta', 'Pallas', 'Hygiea', 'Bennu', 'Ryugu', 'Apophis', 'Eros', 'Itokawa', 'Comet 1P/Halley', 'Comet 67P/Churyumov–Gerasimenko', 'Comet 2I/Borisov', '1I/ʻOumuamua'],
+  'Stars': ['Sun', 'Proxima Centauri', 'Alpha Centauri A', 'Alpha Centauri B', 'Barnard’s Star', 'Sirius A', 'Sirius B', 'Vega', 'Betelgeuse', 'Rigel', 'Polaris', 'TRAPPIST-1'],
+  'Galaxies': ['Milky Way', 'Andromeda Galaxy (M31)', 'Triangulum Galaxy (M33)', 'Large Magellanic Cloud', 'Small Magellanic Cloud', 'Whirlpool Galaxy (M51)', 'Sombrero Galaxy (M104)', 'Centaurus A', 'Messier 87', 'Pinwheel Galaxy (M101)'],
+  'Nebulae': ['Orion Nebula (M42)', 'Carina Nebula', 'Eagle Nebula (M16)', 'Pillars of Creation', 'Crab Nebula (M1)', 'Ring Nebula (M57)', 'Helix Nebula', 'Horsehead Nebula', 'Tarantula Nebula', 'Lagoon Nebula (M8)'],
+  'Clusters': ['Pleiades (M45)', 'Hyades', 'Omega Centauri', 'Hercules Cluster (M13)', '47 Tucanae', 'Virgo Cluster', 'Coma Cluster', 'Bullet Cluster', 'Perseus Cluster', 'Fornax Cluster'],
+}
+
+function UniverseCatalogPanel() {
+  const [category, setCategory] = useState<CatalogCategory>('Moons')
+  const [query, setQuery] = useState('')
+  const [exo, setExo] = useState<Array<{ pl_name: string; hostname: string; discoverymethod?: string }>>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (category !== 'Exoplanets' || exo.length) return
+    let active = true
+    setLoading(true)
+    setError('')
+    const sql = "select top 100 pl_name,hostname,discoverymethod from pscomppars where default_flag=1 order by pl_name"
+    fetch('https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=' + encodeURIComponent(sql) + '&format=json')
+      .then((response) => { if (!response.ok) throw new Error('Archive returned ' + response.status); return response.json() })
+      .then((rows) => { if (active) setExo(rows as Array<{ pl_name: string; hostname: string; discoverymethod?: string }>) })
+      .catch(() => { if (active) setError('Live catalog could not be reached from this connection. Try again later; the NASA archive remains the source of record.') })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [category, exo.length])
+  const items = (category === 'Exoplanets' ? exo.map((item) => `${item.pl_name} · ${item.hostname}${item.discoverymethod ? ` · ${item.discoverymethod}` : ''}`) : CATALOG[category])
+  const filtered = items.filter((item) => item.toLowerCase().includes(query.toLowerCase()))
+  const categories: CatalogCategory[] = ['Moons', 'Dwarf planets', 'Asteroids & comets', 'Exoplanets', 'Stars', 'Galaxies', 'Nebulae', 'Clusters']
+  return (
+    <div className="card stack">
+      <div><h3 style={{ margin: 0 }}>Explore the Solar System & Universe</h3><p className="muted" style={{ margin: '4px 0 10px' }}>Browse known worlds and deep-space objects. Exoplanet entries load live from NASA’s catalog.</p></div>
+      <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+        {categories.map((item) => <button key={item} className={category === item ? 'primary' : 'tab'} onClick={() => setCategory(item)}>{item}</button>)}
+      </div>
+      <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Search ${category.toLowerCase()}…`} aria-label={`Search ${category}`} />
+      {loading && <p className="muted">Loading confirmed exoplanets from NASA…</p>}
+      {error && <p className="muted">{error}</p>}
+      <div className="catalog-results" style={{ maxHeight: 260, overflowY: 'auto' }}>
+        {filtered.map((item) => <div key={item} className="row" style={{ justifyContent: 'space-between', padding: '7px 2px', borderBottom: '1px solid rgba(150,170,200,.16)' }}><span>{item}</span><span className="muted">Catalog</span></div>)}
+        {!loading && filtered.length === 0 && <p className="muted">No matching entries in this loaded list.</p>}
+      </div>
+      <p className="muted">This is a growing discovery index, not a claim that every object in the observable universe is individually cataloged here. Distances and 3D positions require source-specific measurements; unmeasured or uncertain values must remain marked as estimates.</p>
+      <div className="row" style={{ flexWrap: 'wrap', gap: 12 }}>
+        <a href="https://science.nasa.gov/eyes/" target="_blank" rel="noreferrer">NASA Eyes — 3D missions and solar system</a>
+        <a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noreferrer">JPL Horizons — orbital data</a>
+        <a href="https://exoplanetarchive.ipac.caltech.edu/" target="_blank" rel="noreferrer">NASA Exoplanet Archive</a>
+        <a href="https://ned.ipac.caltech.edu/" target="_blank" rel="noreferrer">NASA/IPAC galaxy database</a>
+      </div>
+    </div>
   )
 }
