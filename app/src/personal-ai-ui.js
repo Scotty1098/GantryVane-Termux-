@@ -67,8 +67,12 @@ async function openExternal(url) {
 function speak(text, enabled) {
   if (!enabled || !("speechSynthesis" in window) || !text) return;
   window.speechSynthesis.cancel();
+  const avatar = document.querySelector("#gantryTvAvatar");
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = navigator.language || "en-US";
+  utterance.onstart = () => avatar?.classList.add("speaking");
+  utterance.onend = () => avatar?.classList.remove("speaking");
+  utterance.onerror = () => avatar?.classList.remove("speaking");
   window.speechSynthesis.speak(utterance);
 }
 
@@ -139,6 +143,7 @@ export async function renderPersonalAI(app, profile = {}) {
 
       <nav class="gantry-tabs" aria-label="GANTRY sections">
         <button type="button" data-gantry-tab="chat" class="active">Chat</button>
+        <button type="button" data-gantry-tab="tv">📺 GANTRY TV</button>
         <button type="button" data-gantry-tab="timer">Timer</button>
         <button type="button" data-gantry-tab="bluetooth">Bluetooth</button>
         <button type="button" data-gantry-tab="math">Math</button>
@@ -271,7 +276,31 @@ export async function renderPersonalAI(app, profile = {}) {
           </p>
         </main>
 
-        <main class="gantry-chat" id="gantryTimerPanel" hidden>
+        <main class="gantry-chat gantry-tv-panel" id="gantryTvPanel" hidden>
+        <div class="gantry-tv-heading"><div><span class="gantry-tv-kicker">GANTRY ENTERTAINMENT NETWORK</span><h2>GANTRY TV</h2><p>Your AI presenter is ready to talk with you.</p></div><span class="gantry-tv-online"><i></i> ONLINE</span></div>
+        <section class="gantry-tv-frame" aria-label="GANTRY TV presenter screen">
+          <div class="gantry-tv-screen-top"><span>GANTRY / LIVE</span><span>CONSOLE MODE · CONNECTED</span></div>
+          <div class="gantry-tv-stage">
+            <div class="gantry-tv-avatar" id="gantryTvAvatar" role="img" aria-label="Animated human-style AI presenter">
+              <div class="gantry-tv-halo"></div>
+              <svg viewBox="0 0 320 340" aria-hidden="true" class="gantry-tv-portrait">
+                <defs><linearGradient id="tvSkin" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#f1c6a5"/><stop offset=".55" stop-color="#c88e70"/><stop offset="1" stop-color="#805344"/></linearGradient><linearGradient id="tvHair" x1="0" x2="1"><stop stop-color="#17232d"/><stop offset=".5" stop-color="#46505a"/><stop offset="1" stop-color="#111923"/></linearGradient><linearGradient id="tvJacket" x1="0" x2="1"><stop stop-color="#17394a"/><stop offset=".5" stop-color="#2d6570"/><stop offset="1" stop-color="#102b3c"/></linearGradient><radialGradient id="tvLight"><stop stop-color="#83e6e1" stop-opacity=".45"/><stop offset="1" stop-color="#83e6e1" stop-opacity="0"/></radialGradient></defs>
+                <ellipse cx="160" cy="335" rx="132" ry="110" fill="url(#tvJacket)"/><path d="M83 143 Q70 38 160 35 Q255 36 239 153 L222 202 L96 202Z" fill="url(#tvHair)"/><path d="M116 202 L111 252 Q160 284 209 252 L204 199Z" fill="url(#tvSkin)"/>
+                <path d="M85 132 Q82 72 126 52 Q186 20 228 76 Q248 102 235 157 L224 194 Q213 154 210 111 Q168 130 111 107 Q108 150 96 183Z" fill="url(#tvHair)"/><path d="M105 120 Q105 89 130 79 Q178 60 211 91 Q226 106 220 166 Q217 226 161 242 Q112 227 104 173Z" fill="url(#tvSkin)"/>
+                <path d="M105 119 Q109 77 147 72 Q192 60 218 100 Q191 93 169 105 Q135 120 105 119Z" fill="url(#tvHair)"/><path d="M111 143 Q130 132 146 143 M177 143 Q195 132 211 143" fill="none" stroke="#49352f" stroke-width="5" stroke-linecap="round"/>
+                <ellipse cx="132" cy="154" rx="8" ry="5" fill="#19232b"/><ellipse cx="192" cy="154" rx="8" ry="5" fill="#19232b"/><circle cx="134" cy="152" r="2" fill="#e8ffff"/><circle cx="194" cy="152" r="2" fill="#e8ffff"/>
+                <path d="M161 154 Q151 181 161 184 Q171 186 176 180" fill="none" stroke="#986a59" stroke-width="4" stroke-linecap="round"/><path d="M139 204 Q160 212 183 202" fill="none" stroke="#75453e" stroke-width="3" stroke-linecap="round"/><path class="gantry-tv-mouth" d="M143 205 Q160 214 178 204 Q160 228 143 205Z" fill="#5d2930"/>
+                <path d="M105 255 Q160 282 215 255 L245 340 H75Z" fill="url(#tvJacket)"/><path d="M145 263 L160 289 L176 263" fill="none" stroke="#80d9d7" stroke-width="3" opacity=".8"/><ellipse cx="160" cy="173" rx="135" ry="155" fill="url(#tvLight)" opacity=".3"/>
+              </svg><div class="gantry-tv-nameplate"><strong>GANTRY</strong><span>AI PRESENTER</span></div>
+            </div>
+            <div class="gantry-tv-side-info"><span class="gantry-tv-live-dot"></span><strong>LIVE AI PRESENTER</strong><p id="gantryTvCaption" aria-live="polite">Hello. I am GANTRY. What would you like to talk about?</p><span class="gantry-tv-audio">VOICE RESPONSE READY</span></div>
+          </div><div class="gantry-tv-screen-bottom"><span>PERSONAL AI · PRIVATE SESSION</span><span>1080P INTERFACE</span></div>
+        </section>
+        <form id="gantryTvForm" class="gantry-tv-controls"><input id="gantryTvInput" maxlength="4000" placeholder="Talk to your AI presenter..." autocomplete="off"><button type="submit">Talk to GANTRY ↗</button></form>
+        <div class="gantry-tv-console-note"><span>◉ CONSOLE INTERFACE ONLINE</span><span>PlayStation-inspired appearance · not connected to PlayStation Network</span></div>
+      </main>
+
+      <main class="gantry-chat" id="gantryTimerPanel" hidden>
           <div class="gantry-chat-heading">
             <h2>Timer</h2>
             <p>Countdown timers, a stopwatch, and alerts. You can also say “Hey Gantry, set a timer for 10 minutes”.</p>
@@ -335,7 +364,8 @@ export async function renderPersonalAI(app, profile = {}) {
       math: document.querySelector("#gantryMathPanel"),
       code: document.querySelector("#gantryCodePanel"),
       terminal: document.querySelector("#gantryTermPanel"),
-      print: document.querySelector("#gantryPrintPanel")
+      print: document.querySelector("#gantryPrintPanel"),
+      tv: document.querySelector("#gantryTvPanel")
     };
     document.querySelectorAll("[data-gantry-tab]").forEach(button => {
       button.classList.toggle("active", button.dataset.gantryTab === tab);
@@ -517,6 +547,8 @@ export async function renderPersonalAI(app, profile = {}) {
       );
       const answer = result.message || "The assistant returned no text.";
       addMessage("assistant", answer, result.aiName || aiName);
+      const tvCaption = document.querySelector("#gantryTvCaption");
+      if (tvCaption) tvCaption.textContent = answer;
       speak(answer, voiceReplies);
       status.textContent = result.memorySaved
         ? "Saved to personal memory. Conversation saved."
@@ -764,6 +796,17 @@ export async function renderPersonalAI(app, profile = {}) {
   });
   renderTimers();
   showTab("chat");
+
+  document.querySelector("#gantryTvForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const tvInput = document.querySelector("#gantryTvInput");
+    const message = tvInput.value.trim();
+    if (!message) return;
+    tvInput.value = "";
+    input.value = message;
+    showTab("tv");
+    await sendMessage(message);
+  });
 
   document.querySelector("#gantryNewChat").addEventListener("click", async () => {
     try {
