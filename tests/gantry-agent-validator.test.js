@@ -62,7 +62,7 @@ describe("GANTRY handoff validator CLI", () => {
   it("rejects non-HTTPS issue links", () => {
     const result = runValidator({ ...validRecord, issue_url: "http://example.com/issue" });
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /issue_url must use HTTPS/);
+    assert.match(result.stderr, /issue_url must be a valid HTTPS URL without whitespace/);
   });
 
   it("rejects non-object JSON values without throwing", () => {
