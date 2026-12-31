@@ -46,6 +46,12 @@ describe("GANTRY handoff validator CLI", () => {
     assert.match(result.stderr, /Invalid state/);
   });
 
+  it("rejects unknown fields to match the strict handoff schema", () => {
+    const result = runValidator({ ...validRecord, unexpected: "value" });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Unknown field: unexpected/);
+  });
+
   it("rejects non-HTTPS issue links", () => {
     const result = runValidator({ ...validRecord, issue_url: "http://example.com/issue" });
     assert.equal(result.status, 1);
