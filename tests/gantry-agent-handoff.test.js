@@ -32,6 +32,12 @@ describe("GANTRY agent handoff contract", () => {
     }
   });
 
+  it("requires HTTPS for issue, pull request, and test evidence links", () => {
+    const schema = JSON.parse(fs.readFileSync(schemaPath, "utf8"));
+    assert.equal(schema.properties.issue_url.pattern, "^https://[^\\s]+$");
+    assert.equal(schema.properties.pull_request_url.pattern, "^https://[^\\s]+$");
+    assert.equal(schema.properties.tests.items.properties.evidence_url.pattern, "^https://[^\\s]+$");
+  });
   it("restricts handoff states and agent identities", () => {
     const schema = JSON.parse(fs.readFileSync(schemaPath, "utf8"));
     assert.deepEqual(schema.properties.state.enum, [
