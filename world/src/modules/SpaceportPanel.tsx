@@ -253,7 +253,7 @@ export function SpaceportPanel({ world, persist, visitSettlement, setStatus, ope
   }
 
   return (
-    <section className="panel stack">
+    <section className="panel stack" id="spaceport-panel">
       <h2 style={{ margin: 0 }}>{world.spaceportName || DEFAULT_SPACEPORT_NAME}</h2>
       <div className="banner warn"><strong>{SPACEPORT_NOTE}</strong></div>
       <p className="muted">Coastal campus near fictional Spindlebay. Highway spur, bridge access, and an EV shuttle stop. For real emergencies, call 911 or contact your local law enforcement.</p>

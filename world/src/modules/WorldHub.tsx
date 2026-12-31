@@ -1531,6 +1531,21 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
                 setStatus('Opened the existing virtual world banking simulation.')
               }}>Open World Banking</button>
             )}
+            {['highbay', 'mission'].includes(selectedWorldObject.kind) && (
+              <button className="primary" onClick={() => {
+                setView('village')
+                document.getElementById('spaceport-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                setStatus('Opened the existing fictional spaceport and orbital mission simulation. All launch activity is simulated.')
+              }}>Open Spaceport & Orbital Simulation</button>
+            )}
+            {selectedWorldObject.kind === 'station' && (
+              <button className="primary" onClick={() => {
+                setView('village')
+                window.location.hash = '#/world?section=safety'
+                document.getElementById('safety-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                setStatus('Opened the fictional community safety simulation. This is not emergency dispatch or a real police service.')
+              }}>Open Community Safety Simulation</button>
+            )}
           </div>
           {['clinic', 'hospital', 'laboratory', 'lab', 'research'].includes(selectedWorldObject.kind) && (
             <p className="muted">This location is selectable, but it does not yet have a dedicated connected simulation panel. No real-world medical, laboratory, or emergency service is being invoked.</p>
@@ -3472,7 +3487,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
       {view === 'village' && <EconomyPanel world={world} persist={persist} setStatus={setStatus} />}
 
       {view === 'village' && (
-        <section className="panel stack">
+        <section className="panel stack" id="safety-panel">
           <h2 style={{ margin: 0 }}>Village Safety / Local Police</h2>
           <div className="banner warn"><strong>{SAFETY_BANNER}</strong></div>
           <div className="banner warn"><strong>Emergency Notice:</strong> {SAFETY_EMERGENCY}</div>
