@@ -960,19 +960,6 @@ export async function renderPersonalAI(app, profile = {}) {
     }
   });
 
-  try {
-    const result = await fetch("/api/local-bot/status");
-    if (!result.ok) throw new Error("Local assistant status unavailable.");
-    const bot = await result.json();
-    if (!bot.success || bot.bot !== "GANTRY Local") {
-      throw new Error("GANTRY Local is not available.");
-    }
-    connectionStatus.textContent = "GANTRY Local · Offline";
-    status.textContent = "Ready. Messages are processed by the built-in local command engine.";
-    addMessage("assistant", "Hello. I'm GANTRY Local. I run without Gemini, OpenAI, PostgreSQL, or an external bot connector. Send 'help' to see my built-in commands.", "GANTRY Local");
-  } catch (error) {
-    connectionStatus.textContent = "Local assistant unavailable";
-    showChatError(error.message);
-    addMessage("assistant", error.message, "GANTRY Local");
-  }
+  connectionStatus.textContent = "GANTRY Personal AI · Ready";
+  status.textContent = "Ready. Send a message to connect to your configured AI provider.";
 }
