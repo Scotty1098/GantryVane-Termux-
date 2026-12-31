@@ -223,7 +223,7 @@ export default function App() {
   }, [route, theme])
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${new URLSearchParams(window.location.hash.split('?')[1] || '').get('embedded') === 'personal-ai' ? 'embedded-world' : ''}`}>
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-mark">GV</div>
