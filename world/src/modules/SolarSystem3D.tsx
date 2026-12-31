@@ -39,7 +39,7 @@ export function SolarSystem3D() {
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(0x020711)
     scene.fog = new THREE.FogExp2(0x020711, 0.0018)
-    const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 500)
+    const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 5000)
     camera.position.set(0, 42, 118)
     const ambient = new THREE.HemisphereLight(0x9cbbe0, 0x17131b, 0.7)
     scene.add(ambient)
@@ -109,11 +109,10 @@ export function SolarSystem3D() {
       }
       if (body.name === 'Earth') {
         const moonPivot = new THREE.Group()
-        moonPivot.position.x = body.distance
         const moon = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 14), new THREE.MeshStandardMaterial({ color: 0xb9b8b0, roughness: 1 }))
         moon.position.x = 1.8
         moonPivot.add(moon)
-        pivot.add(moonPivot)
+        mesh.add(moonPivot)
         ;(pivot.userData.moons ||= []).push(moonPivot)
       }
       pivot.rotation.y = index * 0.42
@@ -213,7 +212,7 @@ export function SolarSystem3D() {
       lastX = event.clientX; lastY = event.clientY; placeCamera()
     }
     const up = () => { dragging = false }
-    const wheel = (event: WheelEvent) => { distance = Math.max(42, Math.min(230, distance + event.deltaY * 0.07)); placeCamera() }
+    const wheel = (event: WheelEvent) => { distance = Math.max(12, Math.min(2200, distance + event.deltaY * 0.07)); placeCamera() }
     const click = (event: PointerEvent) => {
       if (dragging) return
       const rect = renderer.domElement.getBoundingClientRect()
@@ -362,7 +361,7 @@ function JplEphemerisBridge({ hostRef, targets }: { hostRef: { current: HTMLDivE
       await Promise.all(entries.map(async ([name, command]) => {
         const params = new URLSearchParams({
           format: 'json', COMMAND: command, OBJ_DATA: 'NO', MAKE_EPHEM: 'YES',
-          EPHEM_TYPE: 'VECTORS', CENTER: '500@0', START_TIME: start, STOP_TIME: stop,
+          EPHEM_TYPE: 'VECTORS', CENTER: '500@10', START_TIME: start, STOP_TIME: stop,
           STEP_SIZE: '1 m', REF_PLANE: 'ECLIPTIC', REF_SYSTEM: 'ICRF',
           OUT_UNITS: 'AU-D', VEC_TABLE: '1', VEC_CORR: 'NONE', CSV_FORMAT: 'YES', VEC_LABELS: 'NO',
         })
