@@ -116,6 +116,9 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const [vrImmersive, setVrImmersive] = useState(false)
   const [xrSession, setXrSession] = useState<WorldXRSession | null>(null)
   const [selectedWorldObject, setSelectedWorldObject] = useState<SelectedWorldObject | null>(null)
+  useEffect(() => {
+    setSelectedWorldObject(null)
+  }, [world.activeSettlementId, world.tiles])
   const [vrSnap, setVrSnap] = useState(true)
   const [vrVignette, setVrVignette] = useState(true)
   const vrHost = useRef<HTMLDivElement | null>(null)
