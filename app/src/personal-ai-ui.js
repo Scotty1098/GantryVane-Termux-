@@ -138,11 +138,10 @@ export async function renderPersonalAI(app, profile = {}) {
       </div>
 
       <nav class="gantry-tabs" aria-label="GANTRY sections">
-        <button type="button" data-gantry-tab="chat" class="active">Personal AI</button>
+        <button type="button" data-gantry-tab="chat" class="active">Assistant</button>
         <button type="button" data-gantry-tab="timer">Timer</button>
         <button type="button" data-gantry-tab="bluetooth">Bluetooth</button>
         <button type="button" data-gantry-tab="world">AI World</button>
-        <button type="button" data-gantry-tab="workshops">Workshops</button>
         <button type="button" data-gantry-tab="tools">Tools</button>
       </nav>
       <p id="gantryTimerAlert" class="gantry-timer-alert" hidden></p>
@@ -335,6 +334,12 @@ export async function renderPersonalAI(app, profile = {}) {
           </button>
         </div>
       </section>
+      <nav class="gantry-bottom-nav" aria-label="Main workspace navigation">
+        <button type="button" data-gantry-tab="workshops" aria-label="Open Workshops">
+          <span aria-hidden="true">▦</span>
+          <strong>Workshops</strong>
+        </button>
+      </nav>
     </section>
   `;
 
