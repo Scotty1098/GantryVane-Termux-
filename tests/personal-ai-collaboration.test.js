@@ -309,7 +309,7 @@ test("a collaboration task accepts one final human review and rejects a contradi
     if (!result.length) return [];
     return result[0].values.map(row => Object.fromEntries(result[0].columns.map((key, index) => [key, row[index]])));
   };
-  const authenticate = (req, _res, next) => { req.user = { id: 41 }; next(); };
+  const authenticate = (req, _res, next) => { req.user = { id: req.testUserId || 41 }; next(); };
   const rateLimit = () => (_req, _res, next) => next();
   const save = () => {};
   const response = () => ({
@@ -343,6 +343,13 @@ test("a collaboration task accepts one final human review and rejects a contradi
     assert.equal(second.statusCode, 409);
     assert.match(second.payload.error, /already has a final review/);
     assert.equal(queryAll("SELECT decision FROM personal_ai_collaboration_reviews WHERE task_id = ? AND user_id = ?", [8, 41]).length, 1);
+
+    const getHandlers = routes.get("GET /api/personal-ai/collaboration/tasks/:id");
+    const foreignRequest = { params: { id: "8" }, user: { id: 42 }, testUserId: 42 };
+    const foreignResponse = response();
+    getHandlers[0](foreignRequest, foreignResponse, () => getHandlers[1](foreignRequest, foreignResponse));
+    assert.equal(foreignResponse.statusCode, 404);
+    assert.equal(foreignResponse.payload.error, "Task not found");
   } finally {
     db.close();
   }
