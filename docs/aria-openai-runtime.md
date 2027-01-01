@@ -4,7 +4,19 @@ The Personal AI server now assembles Aria's collaboration runtime during startup
 
 ## Demo-host configuration
 
-Set these variables only in the isolated GANTRY Personal AI demo service:
+Aria can use OpenRouter as her primary model provider while keeping direct OpenAI, Grok and Gemini adapters available as separately configured specialist routes. Select the main provider with `ARIA_PRIMARY_PROVIDER`. The value must name a provider client initialized by this trusted host.
+
+To keep OpenRouter as the primary provider in the isolated demo service:
+
+```env
+ARIA_PRIMARY_PROVIDER=openrouter
+ARIA_OPENROUTER_ENABLED=true
+OPENROUTER_API_KEY=<server-side secret>
+ARIA_OPENROUTER_MODEL=openai/gpt-4.1-mini
+ARIA_AUTONOMY_ENABLED=true
+```
+
+Set these variables only in the isolated GANTRY Personal AI demo service. The model ID can be changed to another model available to the OpenRouter account.
 
 ```env
 ARIA_OPENAI_ENABLED=true
@@ -13,7 +25,7 @@ ARIA_OPENAI_MODEL=gpt-4.1-mini
 ARIA_AUTONOMY_ENABLED=true
 ```
 
-Optional specialist providers (enable only when their credentials are configured in the isolated demo host):
+Optional direct specialist providers (enable only when their credentials are configured in the isolated demo host):
 
 ```env
 ARIA_GROK_ENABLED=true
@@ -24,7 +36,7 @@ GEMINI_API_KEY=<server-side secret>
 ARIA_GEMINI_MODEL=gemini-2.5-flash
 ```
 
-Grok and Gemini use their OpenAI-compatible chat-completions endpoints through trusted server clients. Vanecompiler remains adapter-injection-only until its supported API contract is supplied; the runtime does not guess its endpoint or protocol. Enabled specialist identities are provided through the trusted `ariaAgentDirectory` startup option or the bounded `ARIA_AGENT_DIRECTORY_JSON` environment setting. Each specialist gets a separate inbox worker and cannot use Aria's tools by default. Specialist workers start only when `ARIA_AUTONOMY_ENABLED=true`.
+OpenRouter, Grok and Gemini use their OpenAI-compatible chat-completions endpoints through trusted server clients. Aria's primary runner uses the provider selected by ARIA_PRIMARY_PROVIDER; specialist routes use the providerId configured for each agent. Vanecompiler remains adapter-injection-only until its supported API contract is supplied; the runtime does not guess its endpoint or protocol. Enabled specialist identities are provided through the trusted `ariaAgentDirectory` startup option or the bounded `ARIA_AGENT_DIRECTORY_JSON` environment setting. Each specialist gets a separate inbox worker and cannot use Aria's tools by default. Specialist workers start only when `ARIA_AUTONOMY_ENABLED=true`.
 
 Optional worker supervision:
 
@@ -80,4 +92,4 @@ Capability invocation defaults to denied. The host must explicitly inject an aut
 
 ## Health
 
-`GET /api/health` includes a limited `services.aria` summary. The provider state `configured` means only that the host has initialized a client from a server-side credential. It does not mean a successful API call has occurred.
+`GET /api/health` includes a limited `services.aria` summary. The provider state `configured` means only that the host has initialized a client from a server-side credential. OpenRouter is not automatically treated as a direct OpenAI, Grok or Gemini connection; each direct provider needs its own credential and explicit enable flag. It does not mean a successful API call has occurred.
