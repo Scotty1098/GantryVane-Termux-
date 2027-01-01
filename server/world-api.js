@@ -229,7 +229,34 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
   });
   app.post("/api/notifications/read-all", authenticate, (req, res) => res.json({ success: true }));
   app.post("/api/notifications/:id/read", authenticate, (req, res) => res.json({ success: true }));
-  app.get("/api/projects", authenticate, (req, res) => res.json({ projects: [] }));
+  app.get("/api/projects", authenticate, (req, res) => {
+    const projects = queryAll(db, `
+      SELECT id, project_json, created_at, updated_at
+      FROM civilization_projects
+      WHERE user_id = ?
+      ORDER BY updated_at DESC
+    `, [req.user.id]).map((row) => ({
+      id: row.id,
+      ...JSON.parse(row.project_json),
+      createdAt: row.created_at,
+      updatedAt: row.updated_at
+    }));
+    res.json({ projects });
+  });
+
+  app.post("/api/projects", authenticate, (req, res) => {
+    const { validateCivilizationProject } = require("./civilization-schema");
+    const result = validateCivilizationProject(req.body);
+    if (!result.ok) return res.status(400).json({ error: result.error });
+    const id = newId("civilization");
+    const stamp = now();
+    db.run(
+      "INSERT INTO civilization_projects (id, user_id, project_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+      [id, req.user.id, JSON.stringify(result.project), stamp, stamp]
+    );
+    save();
+    res.status(201).json({ project: { id, ...result.project, createdAt: stamp, updatedAt: stamp } });
+  });
   app.get("/api/presets", authenticate, (req, res) => res.json({ presets: [] }));
   app.get("/api/reports", authenticate, (req, res) => res.json({ reports: [] }));
   app.get("/api/lessons", authenticate, (req, res) => res.json({ lessons: [] }));
