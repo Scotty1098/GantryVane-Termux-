@@ -80,7 +80,7 @@ export function BlueprintStudio() {
         <div>
           <p className="eyebrow">GANTRY AI WORLD · ENGINEERING RESEARCH</p>
           <h2 style={{ margin: '0 0 8px' }}>AI Blueprint Studio</h2>
-          <p className="muted">Create a structured project brief for a simulated facility or district. This first release saves project data; it does not generate certified drawings or construction instructions.</p>
+          <p className="muted">Create a structured project brief, explore a preliminary 3D facility concept, and step through an illustrative construction simulation. Outputs are not certified drawings or real construction instructions.</p>
         </div>
         {!signedIn ? (
           <div className="banner warn">Sign in to save civilization projects. Your existing Personal AI account is used; no separate account is created.</div>
