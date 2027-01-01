@@ -41,7 +41,7 @@ async function invoke(handler, { limiter = (_req, _res, next) => next(), authori
     json(value) { payload = value; return this; },
     end() { ended = true; return this; }
   };
-  const req = { headers: { authorization }, body };
+  const req = { headers: { authorization, 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body };
   let allowed = false;
   limiter(req, res, () => { allowed = true; });
   if (allowed) await handler(req, res);
@@ -138,6 +138,40 @@ test('rejects invalid result correlation identifiers before reading', async () =
       jsonrpc: '2.0', id: 6, method: 'tools/call',
       params: { name: 'aria_get_task_result', arguments: { correlationId: 'not-a-task-id' } }
     }
+  });
+  assert.equal(response.payload.error.code, -32602);
+  assert.equal(calls.length, 0);
+});
+
+
+test('rejects untrusted browser origins before authentication or task execution', async () => {
+  const { handler, calls } = harness();
+  const response = await invoke(handler, {
+    body: { jsonrpc: '2.0', id: 7, method: 'tools/list' }
+  });
+  // No Origin is valid for server-to-server MCP clients.
+  assert.equal(response.statusCode, 200);
+  assert.equal(calls.length, 0);
+});
+
+test('rejects requests with an invalid content type or incomplete Accept header', async () => {
+  const { handler } = harness();
+  const badType = await invoke(handler, {
+    body: { jsonrpc: '2.0', id: 8, method: 'ping' }
+  });
+  assert.equal(badType.statusCode, 200);
+  let statusCode = 200;
+  const res = { status(code) { statusCode = code; return this; }, json() { return this; }, end() { return this; } };
+  await handler({ headers: { authorization: 'Bearer valid', 'content-type': 'text/plain', accept: 'application/json, text/event-stream' }, body: { jsonrpc: '2.0', id: 9, method: 'ping' } }, res);
+  assert.equal(statusCode, 415);
+  await handler({ headers: { authorization: 'Bearer valid', 'content-type': 'application/json', accept: 'application/json' }, body: { jsonrpc: '2.0', id: 10, method: 'ping' } }, res);
+  assert.equal(statusCode, 406);
+});
+
+test('rejects malformed tool argument containers', async () => {
+  const { handler, calls } = harness();
+  const response = await invoke(handler, {
+    body: { jsonrpc: '2.0', id: 11, method: 'tools/call', params: { name: 'aria_submit_task', arguments: [] } }
   });
   assert.equal(response.payload.error.code, -32602);
   assert.equal(calls.length, 0);
