@@ -144,6 +144,14 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const [pathfinderDeck, setPathfinderDeck] = useState('Bridge')
   const [pathfinderMission, setPathfinderMission] = useState<string | null>(null)
   const [pathfinderMissionPhase, setPathfinderMissionPhase] = useState<'idle' | 'briefed' | 'underway' | 'completed'>('idle')
+  const [pathfinderElapsed, setPathfinderElapsed] = useState(0)
+  useEffect(() => {
+    if (pathfinderMissionPhase !== 'underway') return
+    const started = Date.now() - pathfinderElapsed * 1000
+    const timer = window.setInterval(() => setPathfinderElapsed(Math.floor((Date.now() - started) / 1000)), 1000)
+    return () => window.clearInterval(timer)
+  }, [pathfinderMissionPhase])
+  const formatMissionClock = (seconds:number) => `${String(Math.floor(seconds/3600)).padStart(2,'0')}:${String(Math.floor((seconds%3600)/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`
   const [pathfinderMissionHistory, setPathfinderMissionHistory] = useState<Array<{id:string; mission:string; phase:string; at:string}>>(() => loadJson('gv-pathfinder-mission-history', []))
   const logPathfinderMission = (mission: string, phase: string) => setPathfinderMissionHistory((current) => [{id:uid('mission'),mission,phase,at:new Date().toISOString()},...current].slice(0,12))
   useEffect(() => { saveJson('gv-pathfinder-mission-history', pathfinderMissionHistory) }, [pathfinderMissionHistory])
@@ -2702,7 +2710,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
                 <p className="muted">Choose a simulated mission. This records an in-world mission selection; it does not control a real spacecraft.</p>
                 <div className="row">
                   {['Survey the Moon','Mars Reconnaissance','Map Nearby Star Systems','Deep-Space Galaxy Survey'].map((mission) => (
-                    <button className={pathfinderMission===mission?'chip active':'chip'} key={mission} onClick={() => { setPathfinderMission(mission); setPathfinderMissionPhase('briefed'); logPathfinderMission(mission,'Briefed'); setGantryGuideOpen(true); setGantryGuideReply(`Mission briefing prepared: ${mission}. ARIA will review navigation, ATLAS will check propulsion, NOVA will prepare science objectives, SAGE will review crew safety, and ORBIT will configure sensors. This is a simulated mission.`); setStatus(`Mission briefed: ${mission}.`); recordEvent('Space','Pathfinder Mission',`Prepared briefing for ${mission}.`) }}>{mission}</button>
+                    <button className={pathfinderMission===mission?'chip active':'chip'} key={mission} onClick={() => { setPathfinderMission(mission); setPathfinderElapsed(0); setPathfinderMissionPhase('briefed'); logPathfinderMission(mission,'Briefed'); setGantryGuideOpen(true); setGantryGuideReply(`Mission briefing prepared: ${mission}. ARIA will review navigation, ATLAS will check propulsion, NOVA will prepare science objectives, SAGE will review crew safety, and ORBIT will configure sensors. This is a simulated mission.`); setStatus(`Mission briefed: ${mission}.`); recordEvent('Space','Pathfinder Mission',`Prepared briefing for ${mission}.`) }}>{mission}</button>
                   ))}
                 </div>
                 <div className="card stack" style={{border:'1px solid #328bc4'}}>
@@ -2711,10 +2719,16 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
                     <span className="chip active">{pathfinderMissionPhase==='idle'?'No mission selected':pathfinderMissionPhase==='briefed'?'Briefed · Ready for launch':pathfinderMissionPhase==='underway'?'Underway · Simulation running':'Completed · Simulation'}</span>
                   </div>
                   <p className="muted">{pathfinderMission ? `Current mission: ${pathfinderMission}. Crew assignments and mission progress are simulated locally; no real spacecraft is controlled.` : 'Select a mission above to create a crew briefing and prepare the Pathfinder.'}</p>
+                  <div className="grid" style={{gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:'.6rem'}}>
+                    <div className="card"><span className="muted">Mission clock</span><strong style={{fontSize:'1.35rem',fontVariantNumeric:'tabular-nums'}}>{formatMissionClock(pathfinderElapsed)}</strong><span className="muted">Simulation time</span></div>
+                    <div className="card"><span className="muted">Navigation</span><strong>{pathfinderMissionPhase==='underway'?'Tracking':'Standby'}</strong><span className="muted">ARIA · simulated</span></div>
+                    <div className="card"><span className="muted">Engineering</span><strong>{pathfinderMissionPhase==='underway'?'Nominal':'Standby'}</strong><span className="muted">ATLAS · simulated</span></div>
+                    <div className="card"><span className="muted">Science sensors</span><strong>{pathfinderMissionPhase==='underway'?'Scanning':'Standby'}</strong><span className="muted">NOVA / ORBIT · simulated</span></div>
+                  </div>
                   <div className="row">
-                    <button className="primary" disabled={!pathfinderMission || pathfinderMissionPhase!=='briefed'} onClick={()=>{setPathfinderMissionPhase('underway');logPathfinderMission(pathfinderMission ?? 'Unknown mission','Underway');setStatus(`Simulated mission underway: ${pathfinderMission}.`);setGantryGuideOpen(true);setGantryGuideReply(`Pathfinder mission underway: ${pathfinderMission}. Crew stations are active in the simulation. I will report mission milestones here.`);recordEvent('Space','Pathfinder Mission',`Started simulated mission: ${pathfinderMission}.`)}}>Begin simulated mission</button>
+                    <button className="primary" disabled={!pathfinderMission || pathfinderMissionPhase!=='briefed'} onClick={()=>{setPathfinderElapsed(0);setPathfinderMissionPhase('underway');logPathfinderMission(pathfinderMission ?? 'Unknown mission','Underway');setStatus(`Simulated mission underway: ${pathfinderMission}.`);setGantryGuideOpen(true);setGantryGuideReply(`Pathfinder mission underway: ${pathfinderMission}. Crew stations are active in the simulation. I will report mission milestones here.`);recordEvent('Space','Pathfinder Mission',`Started simulated mission: ${pathfinderMission}.`)}}>Begin simulated mission</button>
                     <button className="tab" disabled={!pathfinderMission || pathfinderMissionPhase!=='underway'} onClick={()=>{setPathfinderMissionPhase('completed');logPathfinderMission(pathfinderMission ?? 'Unknown mission','Completed');setStatus(`Simulated mission completed: ${pathfinderMission}.`);setGantryGuideOpen(true);setGantryGuideReply(`Mission complete: ${pathfinderMission}. This is a simulated completion report. Crew systems are standing by for the next assignment.`);recordEvent('Space','Pathfinder Mission',`Completed simulated mission: ${pathfinderMission}.`)}}>Complete mission</button>
-                    <button className="ghost" disabled={!pathfinderMission} onClick={()=>{setPathfinderMission(null);setPathfinderMissionPhase('idle');setStatus('Pathfinder mission cleared.')}}>Clear mission</button>
+                    <button className="ghost" disabled={!pathfinderMission} onClick={()=>{setPathfinderMission(null);setPathfinderElapsed(0);setPathfinderMissionPhase('idle');setStatus('Pathfinder mission cleared.')}}>Clear mission</button>
                   </div>
                 </div>
                 <div className="stack">
