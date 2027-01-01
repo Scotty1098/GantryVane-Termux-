@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const { queryAll } = require("./query");
 const { isAIConfigured, resolveAIConfig, completeChat } = require("./ai-provider");
 const { logAIError } = require("./ai-errors");
+const { getAIWorldPlan } = require("./ai-world-plans");
 
 function newId(prefix) {
   return prefix + "_" + crypto.randomBytes(8).toString("hex");
@@ -12,6 +13,33 @@ function now() {
 }
 
 function registerWorldApi(app, { db, save, queryOne, authenticate }) {
+  // Read-only entitlement lookup. Paid access can only be written by a future
+  // verified billing webhook; this endpoint never trusts client-supplied plans.
+  app.get("/api/ai-world/access", authenticate, (req, res) => {
+    const row = queryOne(
+      "SELECT plan_code, status, current_period_end, updated_at FROM ai_world_entitlements WHERE user_id = ?",
+      [req.user.id]
+    );
+    const nowMs = Date.now();
+    const isFree = !row || row.plan_code === "world_free";
+    const periodValid = !row || row.current_period_end == null || Number(row.current_period_end) > nowMs;
+    const statusValid = isFree || row.status === "active" || row.status === "trialing";
+    const effectivePlan = isFree || !periodValid || !statusValid
+      ? getAIWorldPlan("world_free")
+      : getAIWorldPlan(row.plan_code);
+    const plan = effectivePlan || getAIWorldPlan("world_free");
+
+    res.json({
+      success: true,
+      product: "ai-world",
+      planCode: plan.code,
+      planName: plan.name,
+      entitlementStatus: !row ? "free" : (periodValid && statusValid ? row.status : "inactive"),
+      features: [...plan.features],
+      devices: [...plan.devices],
+      paidAccessEnabled: plan.code !== "world_free"
+    });
+  });
   app.get("/api/ai/status", (req, res) => {
     const config = resolveAIConfig();
     const live = Boolean(config);
