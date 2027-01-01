@@ -275,6 +275,23 @@ export function bindCollaborationPanel() {
   refreshButton.addEventListener("click", async () => {
     await Promise.all([loadAgents(), loadHistory()]);
   });
+
+  async function delegateTask(task) {
+    const cleanTask = String(task || "").trim();
+    if (!cleanTask) throw new Error("Describe the work for your specialist agents.");
+    resultHost.replaceChildren(node("p", "Running assigned specialists in sequence. This can take a little while…", "gantry-small"));
+    report("Starting collaboration task from your assistant conversation…");
+    const result = await request("/api/personal-ai/collaboration/tasks", {
+      method: "POST",
+      body: JSON.stringify({ task: cleanTask })
+    });
+    await loadTask(result.taskId);
+    await loadHistory();
+    report("Collaboration finished with status: " + pretty(result.status) + ". Review the proposals below.");
+    return result;
+  }
+
   loadAgents();
   loadHistory();
+  return { delegateTask };
 }
