@@ -564,6 +564,19 @@ export async function renderPersonalAI(app, profile = {}) {
     status.textContent = aiName + " is thinking...";
 
     try {
+      const musicCommand = value.match(/^\\s*(?:hey gantry[, ]*)?(?:please\\s+)?(?:play|find|search for)\\s+(.+?)(?:\\s+on\\s+(spotify|youtube music|apple music))?\\s*$/i);
+      if (musicCommand && /\\b(music|song|songs|artist|album|playlist)\\b/i.test(value)) {
+        const requested = musicCommand[1].replace(/\\s+on\\s+(spotify|youtube music|apple music)\\s*$/i, "").trim();
+        const providerText = (musicCommand[2] || "spotify").toLowerCase();
+        const provider = providerText === "youtube music" ? "youtube" : providerText === "apple music" ? "apple" : "spotify";
+        document.querySelector("#gantryMusicQuery").value = requested;
+        const providerName = provider === "youtube" ? "YouTube Music" : provider === "apple" ? "Apple Music" : "Spotify";
+        addMessage("assistant", "Opening " + providerName + " for " + requested + ". Playback and sign-in are handled by the music service.", aiName);
+        showTab("music");
+        await openMusicProvider(provider);
+        return;
+      }
+
       if (/time travel|take me to|enter ai world/i.test(value)) {
         sessionStorage.setItem("gv_world_intent", value);
         addMessage("assistant", "Opening AI World. Aria will take you there.", aiName);
