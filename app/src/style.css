@@ -419,3 +419,25 @@ a { color: #00e5ff; }
 .gantry-slide-title{font-size:clamp(1.4rem,3vw,2.5rem);font-weight:700}
 .gantry-slide-body{min-height:120px;resize:vertical;font-size:1.05rem}
 @media(max-width:650px){.gantry-office-toolbar{align-items:stretch}.gantry-office-toolbar label{flex-basis:100%}.gantry-writer-page{min-height:420px}.gantry-slide-canvas{aspect-ratio:auto;min-height:300px}}
+
+
+/* GANTRY Audio and Video Recording Studio */
+.gantry-recording-studio{display:grid;gap:1rem;min-width:0}
+.gantry-studio-mode,.gantry-studio-buttons,.gantry-studio-library-heading{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.gantry-studio-mode button.active{outline:2px solid var(--accent-color,#6b9cff)}
+.gantry-studio-console{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(230px,1fr);gap:1rem;padding:1rem;border:1px solid var(--border-color,rgba(140,160,190,.25));border-radius:14px}
+.gantry-studio-preview{display:grid;place-items:center;min-height:240px;background:#101a29;border-radius:12px;overflow:hidden}
+.gantry-studio-preview video{width:100%;height:100%;max-height:420px;object-fit:contain}
+.gantry-studio-audio-visual{display:grid;justify-items:center;gap:.5rem;color:#fff;padding:2rem}
+.gantry-studio-audio-visual span{font-size:4rem;color:#8ab8ff}
+.gantry-studio-audio-visual small{opacity:.7}
+.gantry-studio-controls{display:flex;flex-direction:column;gap:.9rem;justify-content:center}
+.gantry-studio-controls label{display:grid;gap:.35rem}
+.gantry-studio-controls input{width:100%;min-width:0}
+.gantry-studio-library-heading{justify-content:space-between}
+.gantry-studio-import{display:inline-flex;gap:.5rem;align-items:center;cursor:pointer}
+.gantry-studio-import input{max-width:180px}
+.gantry-studio-take{display:grid;gap:.6rem;padding:1rem;margin:.75rem 0;border:1px solid var(--border-color,rgba(140,160,190,.25));border-radius:12px}
+.gantry-studio-take audio{width:100%}
+.gantry-studio-playback{width:100%;max-height:320px;background:#101a29;border-radius:8px}
+@media(max-width:720px){.gantry-studio-console{grid-template-columns:1fr}.gantry-studio-preview{min-height:190px}.gantry-studio-library-heading{align-items:flex-start;flex-direction:column}}
