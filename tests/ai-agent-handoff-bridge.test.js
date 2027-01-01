@@ -125,7 +125,8 @@ test('reads repository file contents from a requested ref', async () => {
 });
 
 test('decodes GitHub base64 file content containing wrapped whitespace', async () => {
-  const wrapped = Buffer.from('hello from Aria').toString('base64').replace(/.{4}/g, 'test('rejects writes to branches outside the Aria development prefixes', async () => {\\n');
+  const encoded = Buffer.from('hello from Aria').toString('base64');
+  const wrapped = encoded.match(/.{1,4}/g).join('\n');
   const bridge = new AIAgentHandoffBridge({
     owner: 'owner', repo: 'repo', token: 'test-token',
     fetch: fakeFetch(async () => ({ status: 200, body: {
