@@ -173,7 +173,8 @@ test('wires isolated proposal checks and reports sandbox readiness', async () =>
       sandboxRequest = request;
       return { passed: true, summary: 'Syntax and unit tests passed.', checks: ['syntax', 'unit'] };
     },
-    agentDirectory: [{ agentId: 'grok-reviewer', enabled: true }]
+    providerStatuses: [{ id: 'grok', label: 'Grok', status: 'configured', credentialPresent: true }],
+    agentDirectory: [{ agentId: 'grok-reviewer', providerId: 'grok', enabled: true }]
   });
   assert.equal(runtime.status().proposalChecks.status, 'trusted_sandbox_executor_configured');
   const staged = runtime.stageAgentPatch({
