@@ -86,7 +86,7 @@ function validateCivilizationProject(input) {
     return problem("Project review metadata must be an object.");
   }
 
-  const humanReviewRequired = review.humanReviewRequired !== false;
+  const humanReviewRequired = true;
   const professionalApproval = review.professionalApproval === true;
 
   return {
