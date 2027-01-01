@@ -2,6 +2,7 @@ import { createTimerController, prepareTimerAlerts } from "./timer.js";
 import { bindBluetoothPanel, bluetoothPanelHtml } from "./bluetooth.js";
 import { bindMakerPanels, makerPanelsHtml } from "./maker-tools.js";
 import { isAuthFailure, redirectToSignIn } from "./session-redirect.js";
+import { bindTasksRemindersPanel } from "./personal-ai-tasks.js";
 
 const TOKEN_KEY = "gv_session_token";
 
@@ -140,6 +141,7 @@ export async function renderPersonalAI(app, profile = {}) {
       <nav class="gantry-tabs" aria-label="GANTRY sections">
         <button type="button" data-gantry-tab="chat" class="active">Assistant</button>
         <button type="button" data-gantry-tab="timer">Timer</button>
+        <button type="button" data-gantry-tab="tasks">Tasks & Reminders</button>
         <button type="button" data-gantry-tab="bluetooth">Bluetooth</button>
         <button type="button" data-gantry-tab="phone">Phone</button>
         <button type="button" data-gantry-tab="music">Music Center</button>
@@ -324,6 +326,51 @@ export async function renderPersonalAI(app, profile = {}) {
           </p>
         </main>
 
+        <main class="gantry-chat" id="gantryTasksPanel" hidden aria-label="Tasks and reminders">
+          <div class="gantry-chat-heading">
+            <h2>Tasks & Reminders</h2>
+            <p>Organize your work and save reminder schedules in your Personal AI account.</p>
+          </div>
+          <section class="gantry-panel">
+            <h3>Create a task</h3>
+            <form id="gantryTaskForm">
+              <label for="gantryTaskTitle">Task</label>
+              <input id="gantryTaskTitle" name="title" maxlength="160" required placeholder="What needs to get done?">
+              <label for="gantryTaskDetails">Details</label>
+              <textarea id="gantryTaskDetails" name="details" maxlength="2000" rows="3" placeholder="Optional details"></textarea>
+              <label for="gantryTaskPriority">Priority</label>
+              <select id="gantryTaskPriority" name="priority">
+                <option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option>
+              </select>
+              <label for="gantryTaskDueAt">Due date and time (optional)</label>
+              <input id="gantryTaskDueAt" name="dueAt" type="datetime-local">
+              <button type="submit">Save task</button>
+            </form>
+          </section>
+          <section class="gantry-panel">
+            <h3>Your tasks</h3>
+            <div id="gantryTaskList" aria-live="polite"><p class="gantry-small">Loading tasks…</p></div>
+          </section>
+          <section class="gantry-panel">
+            <h3>Create a reminder</h3>
+            <form id="gantryReminderForm">
+              <label for="gantryReminderTitle">Reminder</label>
+              <input id="gantryReminderTitle" name="title" maxlength="160" required placeholder="What should GANTRY remind you about?">
+              <label for="gantryReminderAt">Date and time</label>
+              <input id="gantryReminderAt" name="remindAt" type="datetime-local" required>
+              <label for="gantryReminderTask">Link to a task (optional)</label>
+              <select id="gantryReminderTask" name="taskId"><option value="">No linked task</option></select>
+              <button type="submit">Save reminder</button>
+            </form>
+          </section>
+          <section class="gantry-panel">
+            <h3>Your reminders</h3>
+            <div id="gantryReminderList" aria-live="polite"><p class="gantry-small">Loading reminders…</p></div>
+          </section>
+          <p id="gantryTasksStatus" class="gantry-small" role="status" aria-live="polite">Loading your tasks and reminders…</p>
+          <button id="gantryTasksRefresh" type="button">Refresh tasks and reminders</button>
+          <p class="gantry-small">Important: reminder schedules are saved to your account, but this version does not deliver notifications or guarantee an alert. Notification delivery will be added and tested separately.</p>
+        </main>
         <main class="gantry-chat" id="gantryTimerPanel" hidden>
           <div class="gantry-chat-heading">
             <h2>Timer</h2>
@@ -419,6 +466,7 @@ export async function renderPersonalAI(app, profile = {}) {
   function showTab(tab) {
     const chat = document.querySelector("#gantryChatPanel");
     const timer = document.querySelector("#gantryTimerPanel");
+    const tasks = document.querySelector("#gantryTasksPanel");
     const bluetooth = document.querySelector("#gantryBluetoothHost");
     const tools = document.querySelector(".gantry-sidebar");
     const world = document.querySelector("#gantryWorldPanel");
@@ -436,6 +484,7 @@ export async function renderPersonalAI(app, profile = {}) {
     });
     chat.hidden = tab !== "chat";
     timer.hidden = tab !== "timer";
+    if (tasks) tasks.hidden = tab !== "tasks";
     if (bluetooth) bluetooth.hidden = tab !== "bluetooth";
     Object.entries(extra).forEach(([name, panel]) => {
       if (panel) panel.hidden = tab !== name;
@@ -918,6 +967,7 @@ export async function renderPersonalAI(app, profile = {}) {
   document.querySelector("#gantryStopwatchLap").addEventListener("click", () => timerController.lapStopwatch());
   document.querySelector("#gantryStopwatchReset").addEventListener("click", () => timerController.resetStopwatch());
 
+  bindTasksRemindersPanel();
   bindBluetoothPanel();
   await bindMakerPanels();
   prepareTimerAlerts().then(result => {
