@@ -47,6 +47,7 @@ async function invoke(handler, { limiter = (_req, _res, next) => next(), authori
   let payload;
   let ended = false;
   const res = {
+    setHeader() { return this; },
     status(code) { statusCode = code; return this; },
     json(value) { payload = value; return this; },
     end() { ended = true; return this; }
@@ -206,7 +207,7 @@ test('MCP handoff is processed by Aria autonomy worker and returns its real runt
   });
   const handlerApp = { post(_path, _limiter, handler) { this.handler = handler; } };
   registerAriaMcpRoute(handlerApp, {
-    authenticateToken: token => token === 'valid'
+    authenticateToken: token => token === VALID_TOKEN
       ? { userId: 17, scopes: ['aria:tasks:submit', 'aria:tasks:read'] } : null,
     ariaRuntime: aria
   });
