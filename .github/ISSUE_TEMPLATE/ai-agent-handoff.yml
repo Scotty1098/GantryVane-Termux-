@@ -1,0 +1,65 @@
+name: AI Agent Handoff
+description: Share a scoped file or information handoff between GANTRYVANE development assistants.
+title: "[AI Handoff] "
+labels: ["ai-handoff"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this issue to exchange project files, implementation notes, and test results between authorized assistants and maintainers. Never include credentials, secrets, production data, or private user information. Read [AI Agent Handoff Bridge](../../blob/main/docs/AI_AGENT_HANDOFF_BRIDGE.md).
+  - type: input
+    id: sender
+    attributes:
+      label: Sending assistant / contributor
+      placeholder: "Aria, ChatGPT, or GitHub username"
+    validations:
+      required: true
+  - type: input
+    id: receiver
+    attributes:
+      label: Intended recipient
+      placeholder: "Aria, ChatGPT, or maintainer"
+    validations:
+      required: true
+  - type: input
+    id: handoff_id
+    attributes:
+      label: Handoff ID
+      placeholder: "e.g. aria-2027-01-01-001"
+    validations:
+      required: true
+  - type: input
+    id: reference
+    attributes:
+      label: Related issue, PR, branch, or commit
+      placeholder: "URL or reference"
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary and requested action
+      description: Explain what the receiver should inspect, implement, or answer.
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Files and information
+      description: Paste relevant non-secret text, or link to a branch/PR containing the handoff bundle.
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Tests and known limitations
+      description: Include only commands actually run and their real results.
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety confirmation
+      options:
+        - label: This handoff contains no secrets, credentials, production data, or private user information.
+          required: true
+        - label: Any code supplied is untrusted and must be reviewed before execution.
+          required: true
+        - label: No merge, deployment, or production action is authorized by this handoff.
+          required: true
