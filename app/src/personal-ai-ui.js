@@ -386,6 +386,7 @@ export async function renderPersonalAI(app, profile = {}) {
   const languageInput = document.querySelector("#gantryLanguage");
 
   let conversationId = null;
+  let editingWorkspaceNoteId = null;
   let sending = false;
   let voiceReplies = localStorage.getItem("gv_voice_replies") !== "off";
   let wakeEnabled = false;
@@ -663,8 +664,9 @@ export async function renderPersonalAI(app, profile = {}) {
         body.textContent = note.body;
         const open = document.createElement("button");
         open.type = "button";
-        open.textContent = "Open in editor";
+        open.textContent = "Edit saved item";
         open.addEventListener("click", () => {
+          editingWorkspaceNoteId = note.id;
           document.querySelector("#gantryWorkspaceTitle").value = note.title;
           document.querySelector("#gantryWorkspaceBody").value = note.body;
           document.querySelector("#gantryWorkspaceTitle").focus();
@@ -994,13 +996,17 @@ export async function renderPersonalAI(app, profile = {}) {
     event.preventDefault();
     const message = document.querySelector("#gantryWorkspaceStatus");
     try {
-      await api("/api/personal-ai/notes", {
-        method: "POST",
-        body: JSON.stringify({
-          title: document.querySelector("#gantryWorkspaceTitle").value,
-          body: document.querySelector("#gantryWorkspaceBody").value
-        })
+      const notePayload = {
+        title: document.querySelector("#gantryWorkspaceTitle").value,
+        body: document.querySelector("#gantryWorkspaceBody").value
+      };
+      await api(editingWorkspaceNoteId
+        ? "/api/personal-ai/notes/" + editingWorkspaceNoteId
+        : "/api/personal-ai/notes", {
+        method: editingWorkspaceNoteId ? "PUT" : "POST",
+        body: JSON.stringify(notePayload)
       });
+      editingWorkspaceNoteId = null;
       event.target.reset();
       message.textContent = "Saved securely to your personal workspace.";
       await Promise.all([refreshNotes(), refreshWorkspace()]);
