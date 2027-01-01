@@ -152,6 +152,39 @@ export function CampusConceptPreview({ project }: { project: CampusProject }) {
           <polygon points="238,39 282,39 459,143 437,158 260,55 83,158 61,143" fill="#424e56" stroke="#78858a" strokeWidth="1" />
           <polygon points="238,39 282,39 282,279 238,279" fill="#424e56" stroke="#78858a" strokeWidth="1" opacity=".95" />
           <path d="M260 26 L260 286 M46 150 L474 150" stroke="#d8e0d5" strokeDasharray="3 8" opacity=".5" />
+          {constructionStage >= 0 && <g fill="none" stroke="#f1d38b" strokeWidth="2" strokeDasharray="5 4" opacity=".95">
+            <polygon points="90,150 260,52 430,150 260,252" />
+            <path d="M115 165 L260 82 L405 165" />
+          </g>}
+          {constructionStage >= 1 && <g fill="#d8c39b" stroke="#f7e5c4" strokeWidth="1.2" opacity=".9">
+            {blocks.map((block, index) => {
+              const x = 70 + (50 + (block.x - 50) * footprintScale) * 3.6
+              const y = 45 + block.y * 2.2
+              const w = block.w * footprintScale * 3.6
+              const d = block.d * 2.2
+              return <polygon key={'foundation-' + index} points={`${x},${y} ${x + w},${y + w * .42} ${x + w - d * .42},${y + w * .42 + d * .58} ${x - d * .42},${y + d * .58}`} />
+            })}
+          </g>}
+          {constructionStage >= 2 && constructionStage < 5 && <g stroke="#f3d58c" strokeWidth="2.5" fill="none">
+            <path d="M90 118 L90 44 L175 44 M90 58 L165 58 M165 44 L165 58" />
+            <path d="M90 44 L75 54 M90 44 L105 54" />
+            <path d="M435 95 L435 36 L365 36 M435 50 L375 50" />
+          </g>}
+          {constructionStage >= 3 && <g fill="none" stroke="#d7edf5" strokeWidth="2" strokeDasharray="3 3" opacity=".9">
+            <path d="M118 145 L118 119 L165 92 L165 118 M350 205 L350 177 L397 150 L397 177" />
+          </g>}
+          {constructionStage >= 4 && <g fill="none" strokeWidth="3" strokeLinecap="round">
+            <path d="M135 192 L210 148 L260 176 L330 136" stroke="#70d6df" />
+            <path d="M185 220 L245 186 L310 224 L374 188" stroke="#e6b76f" />
+          </g>}
+          {constructionStage >= 5 && <g fill="#a9d98b" stroke="#f4ffe8" strokeWidth="2">
+            <circle cx="132" cy="120" r="7"/><circle cx="260" cy="152" r="7"/><circle cx="385" cy="178" r="7"/>
+            <path d="M128 120 l3 3 6 -7 M256 152 l3 3 6 -7 M381 178 l3 3 6 -7" stroke="#244435" fill="none" strokeWidth="2"/>
+          </g>}
+          <g>
+            <rect x="340" y="12" width="165" height="25" rx="7" fill="#102632" opacity=".9" />
+            <text x="422" y="29" textAnchor="middle" fill="#e5f2f5" fontSize="10" fontWeight="700">{constructionStage < 0 ? 'CONCEPT OVERVIEW' : 'SIMULATION · STAGE ' + (constructionStage + 1)}</text>
+          </g>
           {blocks.map((block, index) => <CampusBlock key={`${block.label}-${index}`} block={{ ...block, x: 50 + (block.x - 50) * footprintScale, w: block.w * footprintScale, h: block.h * heightScale }} selected={selectedBlock === block.label + '-' + index} onSelect={() => setSelectedBlock(block.label + '-' + index)} />)}
           <g fill="#b5d68d" stroke="#e1efce" strokeWidth="1">
             <circle cx="105" cy="111" r="6"/><circle cx="405" cy="215" r="7"/><circle cx="354" cy="75" r="5"/><circle cx="166" cy="239" r="6"/>
