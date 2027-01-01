@@ -441,3 +441,18 @@ a { color: #00e5ff; }
 .gantry-studio-take audio{width:100%}
 .gantry-studio-playback{width:100%;max-height:320px;background:#101a29;border-radius:8px}
 @media(max-width:720px){.gantry-studio-console{grid-template-columns:1fr}.gantry-studio-preview{min-height:190px}.gantry-studio-library-heading{align-items:flex-start;flex-direction:column}}
+
+
+/* GANTRY Creative Studio editing desk */
+.gantry-edit-desk{display:grid;gap:1rem;margin-top:1.25rem;padding:1rem;border:1px solid var(--border-color,rgba(140,160,190,.25));border-radius:14px}
+.gantry-edit-toolbar,.gantry-edit-track-head{display:flex;gap:.65rem;align-items:end;justify-content:space-between;flex-wrap:wrap}
+.gantry-edit-toolbar label,.gantry-edit-fields label{display:grid;gap:.35rem;min-width:130px;flex:1}
+.gantry-edit-preview-wrap{display:grid;gap:.4rem;padding:.7rem;background:#0b1220;border-radius:12px}
+#gantryEditCanvas{display:block;width:100%;max-height:520px;object-fit:contain;background:#101827;border-radius:8px}
+.gantry-edit-track{display:grid;gap:.75rem;padding:.9rem;margin:.7rem 0;border:1px solid var(--border-color,rgba(140,160,190,.25));border-radius:12px}
+.gantry-edit-track-title{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.gantry-edit-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.65rem}
+.gantry-edit-fields input,.gantry-edit-fields select{width:100%;min-width:0}
+.gantry-edit-clip-bar{height:28px;min-width:12%;max-width:100%;padding:.35rem .6rem;border-radius:6px;background:linear-gradient(90deg,#356a9c,#6a9ac6);color:white;font-size:.75rem;font-weight:700;overflow:hidden;white-space:nowrap}
+.gantry-edit-capabilities{display:grid;gap:.3rem;padding:.8rem;border-radius:10px;background:rgba(120,140,170,.08);font-size:.86rem}
+@media(max-width:650px){.gantry-edit-desk{padding:.7rem}.gantry-edit-toolbar>*{width:100%}.gantry-edit-track-title{align-items:flex-start;flex-direction:column}}
