@@ -319,6 +319,20 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
       const crossStreet = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.09, depth * 0.76), districtRoadMat)
       crossStreet.position.set(centerX * 0.48, 0.13, centerZ * 0.48)
       town.add(crossStreet)
+
+      // A readable local street grid gives each outer district an urban block structure.
+      // Roads remain visual simulation geometry and do not imply real-world routing.
+      const blockSpan = Math.min(width, depth) * district.radius * 1.55
+      for (let street = -2; street <= 2; street += 1) {
+        const offset = street * blockSpan * 0.2
+        const eastWest = new THREE.Mesh(new THREE.BoxGeometry(blockSpan, 0.075, 1.45), districtRoadMat)
+        eastWest.position.set(centerX + offset, 0.115, centerZ)
+        town.add(eastWest)
+        const northSouth = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.075, blockSpan), districtRoadMat)
+        northSouth.position.set(centerX, 0.115, centerZ + offset)
+        town.add(northSouth)
+      }
+
       for (let index = 0; index < 28; index += 1) {
         const angle = seeded(districtIndex, index, 51) * Math.PI * 2
         const radius = (0.28 + seeded(districtIndex, index, 52) * 0.72) * Math.min(width, depth) * district.radius
