@@ -43,6 +43,14 @@ export function BlueprintStudio() {
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const [previewId, setPreviewId] = useState('')
+  const [projectSearch, setProjectSearch] = useState('')
+  const [projectFilter, setProjectFilter] = useState<'all' | ProjectType>('all')
+
+  const visibleProjects = projects.filter((project) => {
+    const query = projectSearch.trim().toLowerCase()
+    const matchesText = !query || [project.title, project.summary, project.location.district, project.location.region].some((value) => value.toLowerCase().includes(query))
+    return matchesText && (projectFilter === 'all' || project.type === projectFilter)
+  })
 
   const refresh = async () => {
     const result = await api<{ projects: Project[] }>('/api/civilization/projects')
@@ -110,8 +118,20 @@ export function BlueprintStudio() {
         {status && <p role="status">{status}</p>}
       </section>
       <section className="panel stack">
-        <h2 style={{ margin: 0 }}>Saved civilization projects</h2>
-        {projects.length === 0 ? <p className="muted">No saved projects yet. Create the first concept above.</p> : projects.map((project) => (
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
+          <h2 style={{ margin: 0 }}>Saved civilization projects</h2>
+          <span className="muted">{visibleProjects.length} of {projects.length} projects</span>
+        </div>
+        {projects.length > 0 && <>
+          <label className="field">Search project library<input value={projectSearch} onChange={(event) => setProjectSearch(event.target.value)} placeholder="Search title, brief, district, or region" /></label>
+          <label className="field">Filter by project category
+            <select value={projectFilter} onChange={(event) => setProjectFilter(event.target.value as 'all' | ProjectType)}>
+              <option value="all">All categories</option>
+              {TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </select>
+          </label>
+        </>}
+        {projects.length === 0 ? <p className="muted">No saved projects yet. Create the first concept above.</p> : visibleProjects.length === 0 ? <p className="muted">No projects match this search and category. Clear the search or choose All categories.</p> : visibleProjects.map((project) => (
           <article className="card stack" key={project.id}>
             <strong>{project.title}</strong>
             <span className="muted">{TYPES.find((item) => item.value === project.type)?.label || project.type} · {project.status}</span>
