@@ -414,7 +414,13 @@ async function startServer(options = {}) {
         aiProvider: services.aiProvider,
         aiModel: services.aiModel,
         contactsEncryption: services.contactsEncryption,
-        aria: ariaServerRuntime.status()
+        aria: {
+          status: ariaServerRuntime.status().autonomy.status,
+          health: ariaServerRuntime.status().autonomy.health || null,
+          openai: ariaServerRuntime.status().openaiRuntime.status,
+          model: ariaServerRuntime.status().openaiRuntime.model,
+          registeredSpecialists: ariaServerRuntime.status().agentRoutes.length
+        }
       }
     });
   });
