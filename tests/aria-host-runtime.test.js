@@ -44,7 +44,7 @@ test('composes communication and GitHub tools in the injected host runtime', () 
     isWriteApproved: async () => false
   });
 
-  assert.equal(registrations.length, 12);
+  assert.equal(registrations.length, 13);
   const status = runtime.status();
   assert.equal(status.communication.status, 'registered');
   assert.equal(status.communication.tools.length, 6);
@@ -353,4 +353,26 @@ test('exposes only host-registered capabilities and enforces authorization at in
   assert.equal(allowed.ok, true);
   assert.deepEqual(allowed.result, { query: 'test' });
   assert.equal(ran, true);
+});
+
+test('registers Aria task planner and returns dependency-aware approval summary', async () => {
+  const registrations = [];
+  const runtime = createAriaHostRuntime({
+    registerTool: definition => registrations.push(definition),
+    agentBridge: agentBridgeStub(),
+    messageStore: storeStub()
+  });
+  const planner = registrations.find(item => item.name === 'aria_plan_task');
+  assert.ok(planner);
+  const result = await planner.handler({
+    goal: 'Prepare a safe release',
+    steps: [
+      { id: 'inspect', title: 'Inspect changes', description: 'Review the proposed changes.' },
+      { id: 'test', title: 'Run tests', description: 'Run the full test suite.', dependsOn: ['inspect'] },
+      { id: 'release', title: 'Release', description: 'Deploy the approved release.', dependsOn: ['test'], risk: 'high' }
+    ]
+  });
+  assert.deepEqual(result.summary.runnableStepIds, ['inspect']);
+  assert.deepEqual(result.summary.approvalRequiredStepIds, ['release']);
+  assert.deepEqual(result.summary.blockedStepIds, ['test', 'release']);
 });
