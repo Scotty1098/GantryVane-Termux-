@@ -296,7 +296,9 @@ function createAriaHostRuntime({
     approveAndApplyChange: changeReviewGate.approveAndApply,
     rejectChange: changeReviewGate.reject,
     getChangeProposal: changeReviewGate.get,
-    listAgentRoutes: taskDispatcher.listRoutes
+    listAgentRoutes: taskDispatcher.listRoutes,
+    listCapabilities: capabilityRegistry.list,
+    invokeCapability: capabilityRegistry.invoke
   });
 }
 
