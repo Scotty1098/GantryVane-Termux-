@@ -1,4 +1,5 @@
 import { vrCompatibility } from '../../../shared/device-support.mjs'
+import { detectAIWorldDeviceSupport } from '../../../shared/ai-world-device-support.mjs'
 import catalog from '../../../shared/knowledge-catalog.json'
 
 type Comfort = { snapTurn: boolean; vignette: boolean; immersive?: boolean }
@@ -53,6 +54,8 @@ function hashQuery() {
 export async function enterWorldVr(host: HTMLElement, comfort: Comfort) {
   const THREE = await import('three')
   const compat = vrCompatibility()
+  const deviceSupport = detectAIWorldDeviceSupport()
+  const supportMessage = compat.message + ' ' + deviceSupport.message
   const scene = new THREE.Scene()
   const hemi = new THREE.HemisphereLight(0xffffff, 0x334422, 1.05)
   scene.add(hemi)
@@ -114,7 +117,7 @@ export async function enterWorldVr(host: HTMLElement, comfort: Comfort) {
   } catch {
     host.replaceChildren()
     const fail = document.createElement('p')
-    fail.textContent = 'This browser could not start a 3D view. ' + compat.message
+    fail.textContent = 'This browser could not start a 3D view. ' + supportMessage
     host.appendChild(fail)
     return { stop: () => host.replaceChildren(), mode: 'unsupported', message: fail.textContent }
   }
@@ -132,7 +135,7 @@ export async function enterWorldVr(host: HTMLElement, comfort: Comfort) {
   hud.innerHTML = `
     <strong>AI World · Innovation Quarter</strong>
     <p class="world-note">Buildable technology, with knowledge districts for Earth, space, math, code, and respectful study. Residents are simulated AI, not conscious beings.</p>
-    <p id="worldStatus">${compat.message}</p>
+    <p id="worldStatus">${supportMessage}</p>
     <div class="world-row">
       <button type="button" id="worldThird">Third person</button>
       <button type="button" id="worldShareEra">Share era with room</button>
@@ -497,5 +500,5 @@ export async function enterWorldVr(host: HTMLElement, comfort: Comfort) {
     host.replaceChildren()
   }
   hud.querySelector('#exitWorldVr')?.addEventListener('click', stop)
-  return { stop, mode: stereo ? 'stereo' : 'webxr', message: compat.message, selfId }
+  return { stop, mode: stereo ? 'stereo' : 'webxr', message: supportMessage, deviceSupport, selfId }
 }
