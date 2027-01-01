@@ -119,12 +119,13 @@ test('reclaims a claimed task after its lease expires', () => {
   assert.equal(first.status, 'claimed');
   const row = db.rows.get('msg-lease-1');
   row.claimed_at = new Date(Date.now() - 5000).toISOString();
+  const expiredClaimedAt = row.claimed_at;
   const pending = store.listInbox('chatgpt', { status: 'pending' });
   assert.equal(pending.length, 1);
   assert.equal(pending[0].id, 'msg-lease-1');
   const recovered = store.claim('msg-lease-1', 'chatgpt');
   assert.equal(recovered.status, 'claimed');
-  assert.ok(recovered.claimedAt > row.created_at);
+  assert.ok(recovered.claimedAt > expiredClaimedAt);
 });
 
 test('rejects unsafe claim lease configuration', () => {
