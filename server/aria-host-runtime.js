@@ -72,6 +72,20 @@ function createAriaHostRuntime({
     registerTool(definition);
   };
 
+  for (const capability of capabilityRegistry.list()) {
+    const toolName = 'aria_capability_' + capability.id.replace(/[^a-z0-9_]/g, '_');
+    hostRegisterTool({
+      name: toolName,
+      description: capability.label + (capability.description ? ': ' + capability.description : ''),
+      inputSchema: capability.inputSchema,
+      handler: async (input, context = {}) => capabilityRegistry.invoke(capability.id, input, {
+        userId: context.userId || null,
+        agentId: context.agentId || agentId,
+        taskId: context.taskId || null
+      })
+    });
+  }
+
   const communication = registerAgentCommunicationTools({
     registerTool: hostRegisterTool,
     bridge: agentBridge,
