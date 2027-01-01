@@ -35,6 +35,7 @@ function createAriaHostRuntime({
   agentDirectory = [],
   compareAgentResults = null,
   executeApprovedChange = null,
+  runChangeChecks = null,
   auditChangeReview = () => {}
 } = {}) {
   if (typeof registerTool !== 'function') {
@@ -78,6 +79,7 @@ function createAriaHostRuntime({
 
   const changeReviewGate = createAriaChangeReviewGate({
     executeApprovedChange,
+    runProposalChecks: runChangeChecks,
     audit: auditChangeReview,
     authorizedAgentIds: agentDirectory.filter(item => item && item.enabled === true).map(item => item.agentId)
   });
@@ -160,6 +162,7 @@ function createAriaHostRuntime({
     recordChangeReview: changeReviewGate.recordReview,
     detectChangeConflicts: changeReviewGate.detectConflicts,
     compareChangeProposals: changeReviewGate.compareProposals,
+    runChangeChecks: changeReviewGate.runChecks,
     prepareChangeApproval: changeReviewGate.prepareApproval,
     approveAndApplyChange: changeReviewGate.approveAndApply,
     rejectChange: changeReviewGate.reject,
