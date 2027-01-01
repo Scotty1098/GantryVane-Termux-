@@ -141,7 +141,7 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
     const task = typeof req.body.task === "string" ? req.body.task.trim() : "";
     if (!task || task.length > 4000) return res.status(400).json({ success: false, error: "Task must be 1-4000 characters" });
     db.run("INSERT INTO personal_ai_collaboration_tasks (user_id, task, status) VALUES (?, ?, 'running')", [req.user.id, task]);
-    const created = queryOne("SELECT id FROM personal_ai_collaboration_tasks WHERE user_id = ? ORDER BY id DESC LIMIT 1", [req.user.id]);
+    const created = queryOne("SELECT last_insert_rowid() AS id", []);
     const taskId = created.id;
     audit(taskId, req.user.id, "task_created", { characterCount: task.length });
     const result = await runCollaboration(task);
