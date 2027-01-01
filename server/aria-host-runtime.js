@@ -66,6 +66,7 @@ function createAriaHostRuntime({
   const resolvedProviderStatuses = providerStatuses || resolveAriaProviderStatuses();
   const taskDispatcher = createAriaTaskDispatcher({
     bridge: agentBridge,
+    messageStore,
     agentDirectory,
     providerStatuses: resolvedProviderStatuses
   });
@@ -135,6 +136,7 @@ function createAriaHostRuntime({
     status,
     stop,
     dispatchTask: taskDispatcher.dispatch,
+    collectTaskResults: taskDispatcher.collectResults,
     listAgentRoutes: taskDispatcher.listRoutes
   });
 }
