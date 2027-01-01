@@ -11,6 +11,18 @@ function now() {
   return Date.now();
 }
 
+function withResearchTransaction(db, work) {
+  db.run("BEGIN");
+  try {
+    const result = work();
+    db.run("COMMIT");
+    return result;
+  } catch (error) {
+    try { db.run("ROLLBACK"); } catch {}
+    throw error;
+  }
+}
+
 function registerWorldApi(app, { db, save, queryOne, authenticate }) {
   app.get("/api/ai/status", (req, res) => {
     const config = resolveAIConfig();
@@ -58,6 +70,235 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
         reply: classified.userMessage + " You can still explore AI World and use the math engine."
       });
     }
+  });
+
+  // Private research records: each record is scoped to its authenticated owner.
+  app.get("/api/research/records", authenticate, (req, res) => {
+    const rows = queryAll(db, "SELECT r.id, r.record_type, r.title, r.payload_json, r.created_at, r.updated_at, COALESCE(v.version_number, 1) AS version_number FROM world_research_records r LEFT JOIN (SELECT record_id, user_id, MAX(version_number) AS version_number FROM world_research_versions GROUP BY record_id, user_id) v ON v.record_id = r.id AND v.user_id = r.user_id WHERE r.user_id = ? ORDER BY r.updated_at DESC LIMIT 200", [req.user.id]);
+    res.json({ records: rows.map(row => ({ id: row.id, type: row.record_type, title: row.title, payload: JSON.parse(row.payload_json || "{}"), version: row.version_number, createdAt: row.created_at, updatedAt: row.updated_at })) });
+  });
+
+  app.post("/api/research/records", authenticate, (req, res) => {
+    const type = typeof req.body.type === "string" ? req.body.type.trim() : "";
+    const title = typeof req.body.title === "string" ? req.body.title.trim().slice(0, 160) : "";
+    const payload = req.body.payload;
+    if (!["experiment", "instrument_run", "field_record"].includes(type) || !title || !payload || typeof payload !== "object" || Array.isArray(payload)) {
+      return res.status(400).json({ error: "A supported research record type, title, and object payload are required." });
+    }
+    const payloadJson = JSON.stringify(payload);
+    if (Buffer.byteLength(payloadJson, "utf8") > 50000) return res.status(413).json({ error: "Research record exceeds the 50 KB limit." });
+    const id = newId("research");
+    const stamp = now();
+    withResearchTransaction(db, () => {
+      db.run("INSERT INTO world_research_records (id, user_id, record_type, title, payload_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [id, req.user.id, type, title, payloadJson, stamp, stamp]);
+      db.run("INSERT INTO world_research_versions (id, record_id, user_id, version_number, title, payload_json, change_note, created_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?)", [newId("researchver"), id, req.user.id, title, payloadJson, "Initial record", stamp]);
+      db.run("INSERT INTO audit_log (user_id, action, details) VALUES (?, ?, ?)", [req.user.id, "research_record_created", "Created " + type + " record " + id]);
+    });
+    save();
+    res.status(201).json({ success: true, record: { id, type, title, payload, createdAt: stamp, updatedAt: stamp } });
+  });
+
+  app.patch("/api/research/records/:id", authenticate, (req, res) => {
+    const existing = queryOne("SELECT id, updated_at FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    if (!existing) return res.status(404).json({ error: "Research record not found." });
+    if (req.body.expectedUpdatedAt !== undefined && Number(req.body.expectedUpdatedAt) !== Number(existing.updated_at)) {
+      return res.status(409).json({ error: "Research record changed since it was loaded. Refresh it before saving.", currentUpdatedAt: existing.updated_at });
+    }
+    const title = typeof req.body.title === "string" ? req.body.title.trim().slice(0, 160) : "";
+    const payload = req.body.payload;
+    if (!title || !payload || typeof payload !== "object" || Array.isArray(payload)) return res.status(400).json({ error: "A title and object payload are required." });
+    const payloadJson = JSON.stringify(payload);
+    if (Buffer.byteLength(payloadJson, "utf8") > 50000) return res.status(413).json({ error: "Research record exceeds the 50 KB limit." });
+    const stamp = Math.max(now(), Number(existing.updated_at || 0) + 1);
+    const latest = queryOne("SELECT MAX(version_number) AS version_number FROM world_research_versions WHERE record_id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    const nextVersion = Number(latest && latest.version_number || 1) + 1;
+    try {
+      withResearchTransaction(db, () => {
+        db.run("UPDATE world_research_records SET title = ?, payload_json = ?, updated_at = ? WHERE id = ? AND user_id = ? AND updated_at = ?", [title, payloadJson, stamp, req.params.id, req.user.id, existing.updated_at]);
+      const saved = queryOne("SELECT updated_at FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+      if (!saved || Number(saved.updated_at) !== stamp) throw Object.assign(new Error("Research record changed while saving. Refresh it before retrying."), { status: 409 });
+      db.run("INSERT INTO world_research_versions (id, record_id, user_id, version_number, title, payload_json, change_note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [newId("researchver"), req.params.id, req.user.id, nextVersion, title, payloadJson, typeof req.body.changeNote === "string" ? req.body.changeNote.trim().slice(0, 240) : "Updated record", stamp]);
+      db.run("INSERT INTO audit_log (user_id, action, details) VALUES (?, ?, ?)", [req.user.id, "research_record_updated", "Updated record " + req.params.id]);
+      });
+      save();
+      res.json({ success: true, id: req.params.id, title, version: nextVersion, updatedAt: stamp });
+    } catch (error) {
+      if (error && error.status === 409) return res.status(409).json({ error: error.message });
+      throw error;
+    }
+  });
+
+  app.get("/api/research/records/:id/versions", authenticate, (req, res) => {
+    const owned = queryOne("SELECT id FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    if (!owned) return res.status(404).json({ error: "Research record not found." });
+    const versions = queryAll(db, "SELECT id, version_number, title, payload_json, change_note, created_at FROM world_research_versions WHERE record_id = ? AND user_id = ? ORDER BY version_number DESC LIMIT 100", [req.params.id, req.user.id]);
+    res.json({ versions: versions.map(row => ({ id: row.id, version: row.version_number, title: row.title, payload: JSON.parse(row.payload_json || "{}"), changeNote: row.change_note, createdAt: row.created_at })) });
+  });
+
+  app.post("/api/research/records/:id/versions/:versionId/restore", authenticate, (req, res) => {
+    const owned = queryOne("SELECT id FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    if (!owned) return res.status(404).json({ error: "Research record not found." });
+    const target = queryOne("SELECT title, payload_json FROM world_research_versions WHERE id = ? AND record_id = ? AND user_id = ?", [req.params.versionId, req.params.id, req.user.id]);
+    if (!target) return res.status(404).json({ error: "Research version not found." });
+    const latest = queryOne("SELECT MAX(version_number) AS version_number FROM world_research_versions WHERE record_id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    const nextVersion = Number(latest && latest.version_number || 0) + 1;
+    const current = queryOne("SELECT updated_at FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    const stamp = Math.max(now(), Number(current && current.updated_at || 0) + 1);
+    try {
+      withResearchTransaction(db, () => {
+        db.run("UPDATE world_research_records SET title = ?, payload_json = ?, updated_at = ? WHERE id = ? AND user_id = ? AND updated_at = ?", [target.title, target.payload_json, stamp, req.params.id, req.user.id, current.updated_at]);
+        const saved = queryOne("SELECT updated_at FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+        if (!saved || Number(saved.updated_at) !== stamp) throw Object.assign(new Error("Research record changed while restoring. Refresh it before retrying."), { status: 409 });
+        db.run("INSERT INTO world_research_versions (id, record_id, user_id, version_number, title, payload_json, change_note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [newId("researchver"), req.params.id, req.user.id, nextVersion, target.title, target.payload_json, "Restored prior version " + req.params.versionId, stamp]);
+        db.run("INSERT INTO audit_log (user_id, action, details) VALUES (?, ?, ?)", [req.user.id, "research_record_restored", "Restored version " + req.params.versionId + " for record " + req.params.id]);
+      });
+      save();
+      res.json({ success: true, id: req.params.id, restoredFrom: req.params.versionId, newVersion: nextVersion });
+    } catch (error) {
+      if (error && error.status === 409) return res.status(409).json({ error: error.message });
+      throw error;
+    }
+  });
+
+  app.delete("/api/research/records/:id", authenticate, (req, res) => {
+    const existing = queryOne("SELECT id FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    if (!existing) return res.status(404).json({ error: "Research record not found." });
+    withResearchTransaction(db, () => {
+      db.run("DELETE FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+      db.run("INSERT INTO audit_log (user_id, action, details) VALUES (?, ?, ?)", [req.user.id, "research_record_deleted", "Deleted record " + req.params.id]);
+    });
+    save();
+    res.json({ success: true });
+  });
+
+
+
+  app.get("/api/world/travel-profile", authenticate, (req, res) => {
+    const profile = queryOne("SELECT display_name, avatar_data_url, current_country, updated_at FROM world_travel_profiles WHERE user_id = ?", [req.user.id]);
+    res.json({ profile: profile ? { displayName: profile.display_name, avatar: profile.avatar_data_url, country: profile.current_country, updatedAt: profile.updated_at } : { displayName: "", avatar: "", country: "", updatedAt: 0 } });
+  });
+
+  app.put("/api/world/travel-profile", authenticate, (req, res) => {
+    const displayName = typeof req.body.displayName === "string" ? req.body.displayName.trim().slice(0, 48) : "";
+    const avatar = typeof req.body.avatar === "string" ? req.body.avatar : "";
+    const country = typeof req.body.country === "string" ? req.body.country.trim().slice(0, 100) : "";
+    if (avatar && (!/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(avatar) || avatar.length > 1800000)) {
+      return res.status(400).json({ error: "Avatar must be a supported image under approximately 1.3 MB." });
+    }
+    if (displayName.length > 48) return res.status(400).json({ error: "Display name is too long." });
+    const stamp = now();
+    db.run("INSERT INTO world_travel_profiles (user_id, display_name, avatar_data_url, current_country, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET display_name = excluded.display_name, avatar_data_url = excluded.avatar_data_url, current_country = CASE WHEN excluded.current_country = '' THEN world_travel_profiles.current_country ELSE excluded.current_country END, updated_at = excluded.updated_at", [req.user.id, displayName, avatar, country, stamp]);
+    save();
+    res.json({ success: true, profile: { displayName, avatar, country, updatedAt: stamp } });
+  });
+
+  // Account-private AI travel assignments. The server executes each assignment with the configured AI provider.
+  app.get("/api/world/ai-assignments", authenticate, (req, res) => {
+    const rows = queryAll(db, "SELECT id, agent_name, country, focus, status, report_text, error_text, created_at, updated_at FROM world_ai_assignments WHERE user_id = ? ORDER BY created_at DESC LIMIT 30", [req.user.id]);
+    res.json({ assignments: rows.map(row => ({ id: row.id, name: row.agent_name, country: row.country, focus: row.focus, status: row.status, report: row.report_text, error: row.error_text, createdAt: row.created_at, updatedAt: row.updated_at })) });
+  });
+
+  app.post("/api/world/ai-assignments", authenticate, async (req, res) => {
+    const country = typeof req.body.country === "string" ? req.body.country.trim().slice(0, 100) : "";
+    const focus = typeof req.body.focus === "string" ? req.body.focus.trim().slice(0, 180) : "";
+    if (!country || !focus) return res.status(400).json({ error: "A destination country and work focus are required." });
+    if (!isAIConfigured()) return res.status(503).json({ error: "Autonomous AI work is unavailable because no server AI provider is configured." });
+    const id = newId("worldagent");
+    const stamp = now();
+    const agentName = "GANTRY Research AI " + id.slice(-5).toUpperCase();
+    db.run("INSERT INTO world_ai_assignments (id, user_id, agent_name, country, focus, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'working', ?, ?)", [id, req.user.id, agentName, country, focus, stamp, stamp]);
+    save();
+    res.status(202).json({ assignment: { id, name: agentName, country, focus, status: "working", report: "", createdAt: stamp, updatedAt: stamp } });
+
+    // Work continues server-side after the request returns; results are private to the requesting account.
+    void (async () => {
+      try {
+        const report = await completeChat({
+          instructions: "You are a GANTRY autonomous research assistant operating inside a technology-advancement environment. Perform a concise, useful desk-research work cycle for the assigned country and focus. Never claim to have physically travelled, contacted people, accessed private systems, conducted experiments, or verified live facts unless tools actually did so. Clearly label general knowledge, uncertainty, and recommended next steps. Do not impersonate or speak for governments, companies, or institutions.",
+          input: [{ role: "user", content: "Work independently on this assignment. Destination country: " + country + ". Focus: " + focus + ". Produce a structured progress report with: objective, country context, useful findings, evidence limitations, and next actions." }]
+        });
+        if (!report) throw new Error("The AI provider returned an empty report.");
+        db.run("UPDATE world_ai_assignments SET status = 'completed', report_text = ?, updated_at = ? WHERE id = ? AND user_id = ?", [report.slice(0, 12000), now(), id, req.user.id]);
+        save();
+      } catch (error) {
+        const message = error && error.status === 503 ? "AI provider unavailable." : (error && error.message ? String(error.message).slice(0, 400) : "AI work failed.");
+        db.run("UPDATE world_ai_assignments SET status = 'failed', error_text = ?, updated_at = ? WHERE id = ? AND user_id = ?", [message, now(), id, req.user.id]);
+        save();
+      }
+    })();
+  });
+
+
+  // Private device inventory and AI-assisted diagnostics. Hardware commands are never executed here.
+  app.get("/api/devices", authenticate, (req, res) => {
+    const devices = queryAll(db, "SELECT * FROM world_devices WHERE user_id = ? ORDER BY updated_at DESC", [req.user.id]);
+    res.json({ devices: devices.map((row) => ({ id: row.id, name: row.name, deviceType: row.device_type, manufacturer: row.manufacturer, model: row.model, location: row.location, protocol: row.protocol, connectionState: row.connection_state, safetyClass: row.safety_class, metadata: JSON.parse(row.metadata_json || "{}"), createdAt: row.created_at, updatedAt: row.updated_at })) });
+  });
+  app.post("/api/devices", authenticate, (req, res) => {
+    const name = typeof req.body.name === "string" ? req.body.name.trim().slice(0, 100) : "";
+    const deviceType = typeof req.body.deviceType === "string" ? req.body.deviceType.trim() : "";
+    const allowedTypes = new Set(["industrial_robot", "warehouse_robot", "conveyor", "plc", "cnc", "sensor", "tesla_vehicle", "personal_ai_device", "other"]);
+    if (!name || !allowedTypes.has(deviceType)) return res.status(400).json({ error: "A device name and supported device type are required." });
+    const id = newId("device"); const stamp = now();
+    const manufacturer = typeof req.body.manufacturer === "string" ? req.body.manufacturer.trim().slice(0, 100) : "";
+    const model = typeof req.body.model === "string" ? req.body.model.trim().slice(0, 100) : "";
+    const location = typeof req.body.location === "string" ? req.body.location.trim().slice(0, 120) : "";
+    const protocols = ["manual", "simulation", "vendor_api", "edge_gateway", "opcua", "mqtt", "ros2"];
+    const protocol = protocols.includes(req.body.protocol) ? req.body.protocol : "manual";
+    const metadata = req.body.metadata && typeof req.body.metadata === "object" && !Array.isArray(req.body.metadata) ? JSON.stringify(req.body.metadata).slice(0, 4000) : "{}";
+    const connectionState = protocol === "simulation" ? "simulated" : "unconfigured";
+    db.run("INSERT INTO world_devices (id,user_id,name,device_type,manufacturer,model,location,protocol,connection_state,safety_class,metadata_json,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", [id, req.user.id, name, deviceType, manufacturer, model, location, protocol, connectionState, "review_required", metadata, stamp, stamp]);
+    save();
+    res.status(201).json({ device: { id, name, deviceType, manufacturer, model, location, protocol, connectionState, safetyClass: "review_required", metadata: JSON.parse(metadata), createdAt: stamp, updatedAt: stamp } });
+  });
+  app.get("/api/devices/:id/work-orders", authenticate, (req, res) => {
+    const device = queryOne("SELECT id FROM world_devices WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    if (!device) return res.status(404).json({ error: "Device not found." });
+    const rows = queryAll(db, "SELECT * FROM world_device_work_orders WHERE device_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 100", [req.params.id, req.user.id]);
+    res.json({ workOrders: rows.map((row) => ({ id: row.id, kind: row.kind, symptom: row.symptom, status: row.status, diagnosis: row.diagnosis, proposedCode: row.proposed_code, approvalState: row.approval_state, createdAt: row.created_at, updatedAt: row.updated_at })) });
+  });
+  app.post("/api/devices/:id/diagnose", authenticate, async (req, res) => {
+    const device = queryOne("SELECT * FROM world_devices WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    if (!device) return res.status(404).json({ error: "Device not found." });
+    const symptom = typeof req.body.symptom === "string" ? req.body.symptom.trim().slice(0, 3000) : "";
+    if (!symptom) return res.status(400).json({ error: "Describe the symptom or fault evidence." });
+    const kind = req.body.generateCode === true ? "diagnosis_and_code_proposal" : "diagnosis";
+    const id = newId("work"); const stamp = now();
+    db.run("INSERT INTO world_device_work_orders (id,device_id,user_id,kind,symptom,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)", [id, device.id, req.user.id, kind, symptom, "queued", stamp, stamp]);
+    save();
+    res.status(202).json({ workOrder: { id, kind, symptom, status: "queued", approvalState: "not_requested", createdAt: stamp } });
+    void (async () => {
+      try {
+        if (!isAIConfigured()) throw new Error("AI provider unavailable. Configure a server-side AI provider to generate diagnostic reports.");
+        const instructions = [
+          "You are GANTRY Industrial Systems Analyst. Analyse only the supplied user-provided description; no live device telemetry has been connected.",
+          "Do not claim to have accessed the machine, measured signals, or confirmed a fault. Separate observed inputs, hypotheses, confidence, missing evidence, and safe verification steps.",
+          "Treat robots, vehicles, conveyors, PLCs, CNC equipment and machinery as safety-critical. Never provide instructions that bypass interlocks, emergency stops, guarding, safety PLCs, speed/force limits, authentication, or manufacturer protections.",
+          "If code is requested, provide a review-only draft with assumptions, test cases, rollback plan and required qualified human/vendor review. Never execute or deploy code or commands.",
+          "Device: " + device.name + "; type: " + device.device_type + "; manufacturer: " + device.manufacturer + "; model: " + device.model + "; protocol: " + device.protocol + ".",
+          "Reported symptom/evidence: " + symptom,
+          "Return sections: triage and safe-state guidance; likely causes ranked with confidence; missing evidence; non-invasive checks; repair path; code proposal if requested; test and rollback plan; explicit human approval gates."
+        ].join("\n");
+        const report = await completeChat({ instructions, input: [{ role: "user", content: kind === "diagnosis_and_code_proposal" ? "Diagnose this issue and draft code only if a software change is genuinely appropriate. Do not execute it." : "Diagnose this issue and recommend safe checks." }] });
+        if (!report) throw new Error("AI provider returned an empty report.");
+        const fence = String.fromCharCode(96).repeat(3);
+        const start = report.indexOf(fence);
+        const end = start >= 0 ? report.indexOf(fence, start + 3) : -1;
+        const proposedCode = start >= 0 && end > start ? report.slice(start + 3, end).replace(/^[a-zA-Z0-9_+-]*\n/, "").slice(0, 12000) : "";
+        db.run("UPDATE world_device_work_orders SET status='review_required',diagnosis=?,proposed_code=?,updated_at=? WHERE id=? AND user_id=?", [report.slice(0, 18000), proposedCode, now(), id, req.user.id]);
+        save();
+      } catch (error) {
+        db.run("UPDATE world_device_work_orders SET status='failed',diagnosis=?,updated_at=? WHERE id=? AND user_id=?", [error && error.message ? String(error.message).slice(0, 1000) : "Diagnostic failed.", now(), id, req.user.id]);
+        save();
+      }
+    })();
+  });
+  app.post("/api/devices/:id/work-orders/:workId/request-approval", authenticate, (req, res) => {
+    const order = queryOne("SELECT id FROM world_device_work_orders WHERE id = ? AND device_id = ? AND user_id = ?", [req.params.workId, req.params.id, req.user.id]);
+    if (!order) return res.status(404).json({ error: "Work order not found." });
+    db.run("UPDATE world_device_work_orders SET approval_state='pending_human_review',updated_at=? WHERE id=? AND user_id=?", [now(), req.params.workId, req.user.id]);
+    save();
+    res.json({ success: true, approvalState: "pending_human_review", message: "Recorded for human review only. No device command or code was executed." });
   });
 
   app.get("/api/notes", authenticate, (req, res) => {

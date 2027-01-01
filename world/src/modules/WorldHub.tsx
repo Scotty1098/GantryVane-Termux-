@@ -7,6 +7,7 @@ import { findPii } from '../lib/pii'
 import { GPS_LABEL, bearingDeg, compass, exportGpx, formatLatLon, haversineKm, interpolateGreatCircle, type GpsWaypoint } from '../lib/gps'
 import { buildEarthTexture, drawGlobe, hitCountry, screenToLatLon, sunPosition } from '../lib/globe'
 import { SPACE_BODIES } from '../lib/space'
+import { PLANET_DESTINATIONS } from '../lib/planetDestinations'
 import { TILES, TILE_LABEL, TILE_REACTIONS, blocked, findPath, landmarks, type TileId } from '../lib/world'
 import {
   JOBS,   PET_SPECIES, SAFETY_ACTIONS, SAFETY_BANNER, SAFETY_EMERGENCY, STARTER_PIN, chooseJobs, classicVillageTiles, createStarterVillage, ecoCampusTiles,
@@ -76,9 +77,17 @@ import { VillageScene3D, type SelectedWorldObject } from './VillageScene3D'
 import { WorldDeviceSupport, type WorldXRSession } from './WorldDeviceSupport'
 import { WorldPrinterSupport } from './WorldPrinterSupport'
 import { SolarSystem3D } from './SolarSystem3D'
+import { PathfinderShip3D } from './PathfinderShip3D'
+import { PathfinderInterior3D } from './PathfinderInterior3D'
+import { PlanetSurface3D } from './PlanetSurface3D'
+import { RecruitingStation } from './RecruitingStation'
+import { CountryResearchAtlas } from './CountryResearchAtlas'
+import { GlobalMobilityHub } from './GlobalMobilityHub'
+import { SpaceIndustryStations } from './SpaceIndustryStations'
+import { DeviceOperationsCenter } from './DeviceOperationsCenter'
 
 type ViewId = 'village' | 'region' | 'globe' | 'space'
-type SpaceTab = 'solar' | 'other'
+type SpaceTab = 'solar' | 'other' | 'galaxies' | 'ship' | 'systems'
 
 function download(filename: string, text: string, type: string) {
   const blob = new Blob([text], { type })
@@ -93,6 +102,16 @@ function download(filename: string, text: string, type: string) {
 function openKnowledge(tab: string) {
   localStorage.setItem('fl-knowledge-tab', JSON.stringify(tab))
   window.location.hash = '#/knowledge'
+}
+
+function researchStorageKey(suffix: string) {
+  const token = localStorage.getItem('gv_session_token') || 'anonymous'
+  let hash = 2166136261
+  for (let index = 0; index < token.length; index += 1) {
+    hash ^= token.charCodeAt(index)
+    hash = Math.imul(hash, 16777619)
+  }
+  return `gv-research-${(hash >>> 0).toString(36)}-${suffix}`
 }
 
 export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
@@ -138,6 +157,176 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
     return 'village'
   })
   const [spaceTab, setSpaceTab] = useState<SpaceTab>(() => (readSectionParam() === 'other' ? 'other' : 'solar'))
+  const [selectedGalaxyId, setSelectedGalaxyId] = useState('milky-way')
+  const [pathfinderDeck, setPathfinderDeck] = useState('Bridge')
+  const [selectedPlanetDestination, setSelectedPlanetDestination] = useState('europa')
+  const [planetSurveySite, setPlanetSurveySite] = useState('Landing Zone Alpha')
+  const [planetScanCount, setPlanetScanCount] = useState(0)
+  const [researchInstrument, setResearchInstrument] = useState('Imaging spectrometer')
+  const [researchHypothesis, setResearchHypothesis] = useState('')
+  const [experimentNotes, setExperimentNotes] = useState('')
+  const [experimentRuns, setExperimentRuns] = useState<Array<{id:string;title:string;hypothesis:string;notes:string;destination:string;instrument:string;readingIds:string[];metadata?:{method:string;controlledVariables:Record<string,string>;environment:string;softwareVersion:string;dataProvenance:string;instrumentSnapshots:Array<{id:string;instrument:string;site:string;metadata:unknown}>};at:string}>>(() => loadJson(researchStorageKey('experiment-runs'), []))
+  useEffect(() => { if (researchAccountRef.current === researchStorageKey('account')) saveJson(researchStorageKey('experiment-runs'), experimentRuns) }, [experimentRuns])
+  const saveResearchExperiment = (destination: (typeof PLANET_DESTINATIONS)[number]) => {
+    const related=instrumentReadings.filter((item)=>item.destination===destination.name)
+    if(!related.length){setStatus('Run an instrument interface test before saving an experiment record.');return}
+    const linkedRuns=related.slice(0,5).map((item)=>({id:item.id,instrument:item.instrument,site:item.site,metadata:item.metadata??null}))
+    const record={id:uid('experiment'),title:`${researchInstrument} · ${destination.name}`,hypothesis:researchHypothesis.trim(),notes:experimentNotes.trim(),destination:destination.name,instrument:researchInstrument,readingIds:linkedRuns.map((item)=>item.id),metadata:{method:'GANTRY research interface experiment record; linked instrument runs are software-generated interface tests',controlledVariables:{destination:destination.name,surveySite:planetSurveySite,instrumentProfile:researchInstrument},environment:'Synthetic software test environment; no physical instrument acquisition',softwareVersion:'GANTRY AI World research workbench · interface-test profile 1',dataProvenance:'Experiment record contains user-authored hypothesis and notes plus linked synthetic interface-test data; not a scientific observation',instrumentSnapshots:linkedRuns},at:new Date().toISOString()}
+    setExperimentRuns((current)=>[record,...current].slice(0,100))
+    void persistSharedResearchRecord('experiment',record.title,record as unknown as Record<string,unknown>)
+    setFieldCard(`Experiment record saved: ${record.title}. ${record.hypothesis||'No hypothesis supplied.'} Linked synthetic runs: ${record.readingIds.length}.`)
+    setStatus('Research experiment record saved in this browser.')
+    recordEvent('Research','Experiment Record',`Saved ${record.title} with ${record.readingIds.length} linked synthetic instrument runs.`)
+  }
+  const [instrumentReadings, setInstrumentReadings] = useState<Array<{id:string;instrument:string;destination:string;site:string;channels:Array<{label:string;value:number;unit:string}>;metadata?:{instrumentProfile:string;instrumentConfiguration:{profileRevision:string;channelDefinitions:Array<{label:string;unit:string}>;deterministicSeed:number};softwareVersion:string;testConditions:{destination:string;surveySite:string;environment:string;generationMethod:string};calibrationStatus:string;dataProvenance:string};at:string}>>(() => loadJson(researchStorageKey('instrument-readings'), []))
+  useEffect(() => { if (researchAccountRef.current === researchStorageKey('account')) saveJson(researchStorageKey('instrument-readings'), instrumentReadings) }, [instrumentReadings])
+  const runInstrumentTraining = (destination: (typeof PLANET_DESTINATIONS)[number]) => {
+    const definitions:Record<string,Array<{label:string;unit:string;base:number;spread:number}>> = {
+      'Imaging spectrometer':[{label:'Visible band response',unit:'relative units',base:0.62,spread:0.18},{label:'Near-infrared response',unit:'relative units',base:0.38,spread:0.2},{label:'Thermal channel',unit:'relative units',base:0.27,spread:0.16}],
+      'Ground-penetrating radar':[{label:'Shallow reflection',unit:'relative amplitude',base:0.48,spread:0.2},{label:'Subsurface interface',unit:'relative amplitude',base:0.31,spread:0.18},{label:'Signal attenuation',unit:'relative factor',base:0.54,spread:0.15}],
+      'Environmental package':[{label:'Temperature channel',unit:'illustrative °C',base:-85,spread:24},{label:'Pressure channel',unit:'illustrative kPa',base:0.7,spread:0.6},{label:'Radiation channel',unit:'relative index',base:0.45,spread:0.3}],
+    }
+    const seed=[...destination.id,...planetSurveySite,...researchInstrument].reduce((sum,char)=>sum+char.charCodeAt(0),0)
+    const channels=(definitions[researchInstrument]??definitions['Imaging spectrometer']).map((item,index)=>({label:item.label,unit:item.unit,value:Number((item.base+Math.sin(seed*(index+1)*.17)*item.spread).toFixed(2))}))
+    const metadata = {
+      instrumentProfile: researchInstrument,
+      instrumentConfiguration: { profileRevision: 'training-profile-1', channelDefinitions: (definitions[researchInstrument]??definitions['Imaging spectrometer']).map(({label,unit})=>({label,unit})), deterministicSeed: seed },
+      softwareVersion: 'GANTRY AI World research workbench · interface-test profile 1',
+      testConditions: { destination: destination.name, surveySite: planetSurveySite, environment: 'Synthetic software test environment', generationMethod: 'Deterministic illustrative values; not sensor acquisition' },
+      calibrationStatus: 'Not calibrated — software interface test only',
+      dataProvenance: 'Synthetic training data generated by the GANTRY research interface; not physical measurements or scientific observations',
+    }
+    const record={id:uid('instrument'),instrument:researchInstrument,destination:destination.name,site:planetSurveySite,channels,metadata,at:new Date().toISOString()}
+    setInstrumentReadings((current)=>[record,...current].slice(0,100))
+    void persistSharedResearchRecord('instrument_run',`${researchInstrument} · ${destination.name}`,record as unknown as Record<string,unknown>)
+    setFieldCard(`Instrument training run: ${researchInstrument} · ${destination.name} · ${planetSurveySite}. Values are synthetic interface-test data, not observations.`)
+    setStatus(`Synthetic ${researchInstrument} training run saved.`)
+    recordEvent('Research','Instrument Training',`Saved synthetic ${researchInstrument} channel values for ${destination.name} at ${planetSurveySite}.`)
+  }
+  const [scienceRecords, setScienceRecords] = useState<Array<{id:string;destination:string;site:string;kind:'scan'|'sample';detail:string;at:string}>>(() => loadJson(researchStorageKey('field-records'), []))
+  const [sharedResearchRecords, setSharedResearchRecords] = useState<Array<{id:string;type:string;title:string;payload:Record<string,unknown>;version?:number;createdAt:number;updatedAt:number}>>([])
+  const [researchSyncStatus, setResearchSyncStatus] = useState('Sign in to sync research records securely to your GANTRY account.')
+  const [reviewRecordId, setReviewRecordId] = useState('')
+  const [reviewVersions, setReviewVersions] = useState<Array<{id:string;version:number;title:string;payload:Record<string,unknown>;changeNote:string;createdAt:number}>>([])
+  const [reviewStatus, setReviewStatus] = useState('')
+  const loadResearchVersions = async (recordId:string) => {
+    const token=localStorage.getItem('gv_session_token')
+    if(!token){setReviewStatus('Sign in to review account-synced versions.');return}
+    try {
+      const response=await fetch(`/api/research/records/${encodeURIComponent(recordId)}/versions`,{headers:{Authorization:`Bearer ${token}`}})
+      const data=await response.json()
+      if(!response.ok)throw new Error(data.error||'Could not load version history.')
+      setReviewRecordId(recordId)
+      setReviewVersions(data.versions||[])
+      setReviewStatus(`Loaded ${(data.versions||[]).length} saved versions.`)
+    } catch(error) {setReviewStatus(error instanceof Error?error.message:'Version history unavailable.')}
+  }
+  const restoreResearchVersion = async (versionId:string) => {
+    const token=localStorage.getItem('gv_session_token')
+    if(!token||!reviewRecordId)return
+    try {
+      const response=await fetch(`/api/research/records/${encodeURIComponent(reviewRecordId)}/versions/${encodeURIComponent(versionId)}/restore`,{method:'POST',headers:{Authorization:`Bearer ${token}`}})
+      const data=await response.json()
+      if(!response.ok)throw new Error(data.error||'Could not restore version.')
+      setReviewStatus(`Restored as new version ${data.newVersion}; earlier versions remain available.`)
+      await loadResearchVersions(reviewRecordId)
+      const recordsResponse=await fetch('/api/research/records',{headers:{Authorization:`Bearer ${token}`}})
+      const recordsData=await recordsResponse.json()
+      if(recordsResponse.ok)setSharedResearchRecords(recordsData.records||[])
+    } catch(error) {setReviewStatus(error instanceof Error?error.message:'Version restore failed.')}
+  }
+  const persistSharedResearchRecord = async (type:'experiment'|'instrument_run'|'field_record', title:string, payload:Record<string,unknown>) => {
+    const token=localStorage.getItem('gv_session_token')
+    if(!token){setResearchSyncStatus('Not signed in: this record remains saved only in this browser.');return}
+    try {
+      const response=await fetch('/api/research/records',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({type,title,payload})})
+      const data=await response.json()
+      if(!response.ok) throw new Error(data.error||'Research sync failed.')
+      setSharedResearchRecords((current)=>[data.record,...current].slice(0,200))
+      if(type==='instrument_run')setInstrumentReadings((current)=>[payload as unknown as typeof current[number],...current.filter((item)=>item.id!==payload.id)].slice(0,100))
+      if(type==='field_record')setScienceRecords((current)=>[payload as unknown as typeof current[number],...current.filter((item)=>item.id!==payload.id)].slice(0,100))
+      if(type==='experiment')setExperimentRuns((current)=>[payload as unknown as typeof current[number],...current.filter((item)=>item.id!==payload.id)].slice(0,100))
+      setResearchSyncStatus('Synced to your authenticated GANTRY account.')
+    } catch(error) { setResearchSyncStatus(error instanceof Error?error.message:'Research sync unavailable; local record retained.') }
+  }
+  const researchAccountRef = useRef(researchStorageKey('account'))
+  useEffect(() => {
+    let active = true
+    let lastToken = localStorage.getItem('gv_session_token') || ''
+    const loadAccountRecords = async (token: string) => {
+      if (!token) {
+        setSharedResearchRecords([])
+        setReviewRecordId('')
+        setReviewVersions([])
+        setReviewStatus('')
+        setInstrumentReadings(loadJson(researchStorageKey('instrument-readings'), []))
+        setScienceRecords(loadJson(researchStorageKey('field-records'), []))
+        setExperimentRuns(loadJson(researchStorageKey('experiment-runs'), []))
+        setResearchSyncStatus('Not signed in: research records are stored separately in this browser.')
+        return
+      }
+      try {
+        const response = await fetch('/api/research/records', { headers: { Authorization: `Bearer ${token}` } })
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error || 'Could not load shared records.')
+        if (!active || token !== (localStorage.getItem('gv_session_token') || '')) return
+        const records = data.records || []
+        setSharedResearchRecords(records)
+        setInstrumentReadings(records.filter((item: {type:string}) => item.type === 'instrument_run').map((item: {payload:Record<string,unknown>}) => item.payload as unknown as typeof instrumentReadings[number]))
+        setScienceRecords(records.filter((item: {type:string}) => item.type === 'field_record').map((item: {payload:Record<string,unknown>}) => item.payload as unknown as typeof scienceRecords[number]))
+        setExperimentRuns(records.filter((item: {type:string}) => item.type === 'experiment').map((item: {payload:Record<string,unknown>}) => item.payload as unknown as typeof experimentRuns[number]))
+        setResearchSyncStatus('Connected: private research records loaded from your authenticated GANTRY account.')
+      } catch (error) {
+        if (active && token === (localStorage.getItem('gv_session_token') || '')) setResearchSyncStatus(error instanceof Error ? error.message : 'Research sync unavailable.')
+      }
+    }
+    void loadAccountRecords(lastToken)
+    const checkSession = () => {
+      const nextToken = localStorage.getItem('gv_session_token') || ''
+      if (nextToken === lastToken) return
+      lastToken = nextToken
+      researchAccountRef.current = researchStorageKey('account')
+      setSharedResearchRecords([])
+      setReviewRecordId('')
+      setReviewVersions([])
+      setReviewStatus('')
+      setInstrumentReadings([])
+      setScienceRecords([])
+      setExperimentRuns([])
+      void loadAccountRecords(nextToken)
+    }
+    window.addEventListener('storage', checkSession)
+    const interval = window.setInterval(checkSession, 750)
+    return () => {
+      active = false
+      window.removeEventListener('storage', checkSession)
+      window.clearInterval(interval)
+    }
+  }, [])
+  useEffect(() => { if (researchAccountRef.current === researchStorageKey('account')) saveJson(researchStorageKey('field-records'), scienceRecords) }, [scienceRecords])
+  const collectResearchSample = (destination: (typeof PLANET_DESTINATIONS)[number]) => {
+    const sampleTypes: Record<string,string> = { europa:'Surface ice analogue', titan:'Organic-rich surface analogue', enceladus:'Ice and plume-particle analogue', io:'Volcanic material analogue', ganymede:'Icy regolith analogue', callisto:'Impact-regolith analogue', triton:'Nitrogen-ice analogue', phobos:'Rocky regolith analogue', deimos:'Rocky regolith analogue' }
+    const detail = sampleTypes[destination.id] ?? 'Surface material analogue'
+    const record = { id:uid('science'), destination:destination.name, site:planetSurveySite, kind:'sample' as const, detail, at:new Date().toISOString() }
+    setScienceRecords((current)=>[record,...current].slice(0,100))
+    void persistSharedResearchRecord('field_record',`Sample · ${destination.name}`,record as unknown as Record<string,unknown>)
+    setFieldCard(`Research sample catalogued: ${detail} at ${destination.name} · ${planetSurveySite}. This is a simulated training record, not a physical sample or instrument measurement.`)
+    setStatus(`Research sample record saved: ${destination.name}.`)
+    recordEvent('Research','Sample Catalogue',`Catalogued ${detail} at ${destination.name}, ${planetSurveySite} (simulated training record).`)
+  }
+  const [pathfinderMission, setPathfinderMission] = useState<string | null>(null)
+  const [pathfinderMissionPhase, setPathfinderMissionPhase] = useState<'idle' | 'briefed' | 'underway' | 'completed'>('idle')
+  const [pathfinderElapsed, setPathfinderElapsed] = useState(0)
+  useEffect(() => {
+    if (pathfinderMissionPhase !== 'underway') return
+    const started = Date.now() - pathfinderElapsed * 1000
+    const timer = window.setInterval(() => setPathfinderElapsed(Math.floor((Date.now() - started) / 1000)), 1000)
+    return () => window.clearInterval(timer)
+  }, [pathfinderMissionPhase])
+  const formatMissionClock = (seconds:number) => `${String(Math.floor(seconds/3600)).padStart(2,'0')}:${String(Math.floor((seconds%3600)/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`
+  const [pathfinderMissionHistory, setPathfinderMissionHistory] = useState<Array<{id:string; mission:string; phase:string; at:string}>>(() => loadJson('gv-pathfinder-mission-history', []))
+  const logPathfinderMission = (mission: string, phase: string) => setPathfinderMissionHistory((current) => [{id:uid('mission'),mission,phase,at:new Date().toISOString()},...current].slice(0,12))
+  useEffect(() => { saveJson('gv-pathfinder-mission-history', pathfinderMissionHistory) }, [pathfinderMissionHistory])
   const [tool, setTool] = useState<TileId | 'erase'>('solar')
   const [landscapeBrush, setLandscapeBrush] = useState<LandscapeBrush | DesertBrush | ''>('')
   const [mode, setMode] = useState<'build' | 'explore' | 'follow'>('explore')
@@ -246,6 +435,14 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const [townDraft, setTownDraft] = useState(world.townName || world.name)
   const [bubble, setBubble] = useState(world.greeting)
   const [chat, setChat] = useState('')
+  const [gantryGuideOpen, setGantryGuideOpen] = useState(true)
+  const [showRecruiting, setShowRecruiting] = useState(false)
+  const [showCountryAtlas, setShowCountryAtlas] = useState(false)
+  const [showMobilityHub, setShowMobilityHub] = useState(false)
+  const [showIndustryStations, setShowIndustryStations] = useState(false)
+  const [showDeviceOperations, setShowDeviceOperations] = useState(false)
+  const [gantryGuideMessage, setGantryGuideMessage] = useState('')
+  const [gantryGuideReply, setGantryGuideReply] = useState('Welcome. I am GANTRY, your guide. I can help you explore, work, build, and travel between Earth and space.')
   const [status, setStatus] = useState('')
   const [continent, setContinent] = useState<'All' | Continent>('All')
   const [income, setIncome] = useState<'All' | IncomeGroup>('All')
@@ -1399,7 +1596,81 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   }, [vrOpen, vrSnap, vrVignette, vrImmersive])
 
   return (
-    <div className="stack world-hub">
+    <div className="stack world-hub gantry-universe">
+      <style>{`
+        .gantry-universe { position:relative; min-height:100vh; width:100%; max-width:none; margin:0; padding:0 0 2rem; background:radial-gradient(ellipse at 50% 0%,#102b49 0%,#050b16 58%); color:#eef5ff; overflow-x:hidden; }
+        .gantry-universe .universe-bar { position:sticky; top:0; z-index:50; display:grid; grid-template-columns:minmax(190px,1.15fr) auto minmax(150px,.8fr); align-items:center; gap:.8rem; padding:.55rem 1rem; background:rgba(2,7,15,.97); border-bottom:1px solid rgba(74,169,255,.55); box-shadow:0 5px 24px #0009; backdrop-filter:blur(18px); }
+        .gantry-universe .universe-brand { display:flex; align-items:center; gap:.7rem; font-weight:850; letter-spacing:.12em; color:#f2f8ff; white-space:nowrap; }
+        .gantry-universe .universe-brand:before { content:'◉'; display:grid; place-items:center; width:40px; height:40px; border:1px solid #7dd3fc; border-radius:50%; color:#7dd3fc; font-size:1.45rem; box-shadow:0 0 16px #168de977,inset 0 0 12px #168de944; }
+        .gantry-universe .universe-switch { display:flex; align-items:stretch; justify-content:center; gap:.2rem; flex-wrap:wrap; }
+        .gantry-universe .universe-switch button { border:1px solid transparent; border-radius:9px; background:transparent; color:#dcecff; padding:.58rem .68rem; font-size:.83rem; font-weight:650; }
+        .gantry-universe .universe-switch button:hover,.gantry-universe .universe-switch button.active { background:linear-gradient(180deg,#123c60,#0b2038); border-color:#38a9f5; box-shadow:0 0 15px #168de955; color:#fff; }
+        .gantry-universe .universe-switch button:nth-child(3),.gantry-universe .universe-switch button:nth-child(4),.gantry-universe .universe-switch button:nth-child(5),.gantry-universe .universe-switch button:nth-child(6) { display:inline-flex; }
+        .gantry-universe .gantry-guide { position:fixed; left:1rem; bottom:4.6rem; z-index:45; width:min(390px,calc(100vw - 2rem)); border:1px solid rgba(109,190,255,.7); border-radius:18px; background:linear-gradient(145deg,rgba(7,22,40,.97),rgba(3,10,21,.97)); box-shadow:0 14px 55px #000b,0 0 22px #168de933; padding:1rem; }
+        .gantry-universe .gantry-guide-head { display:flex; align-items:center; gap:.8rem; }
+        .gantry-universe .gantry-avatar { flex:0 0 54px; width:54px; height:54px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#e6fbff 0 5%,#7dd3fc 13%,#1675ad 43%,#081d3b 72%); box-shadow:0 0 20px #38bdf899,inset 0 0 12px #d9f4ff; border:1px solid #a5e6ff; }
+        .gantry-universe .gantry-guide p { margin:.65rem 0; color:#d2e5f8; font-size:.92rem; }
+        .gantry-universe .gantry-guide input { width:100%; min-width:0; }
+        .gantry-universe .gantry-guide-actions { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.6rem; }
+        .gantry-universe .gantry-guide-actions button { font-size:.82rem; }
+        .gantry-universe .gps-hud { position:sticky; bottom:0; z-index:35; display:flex; gap:.6rem; align-items:center; flex-wrap:nowrap; overflow-x:auto; padding:.7rem .85rem; border:1px solid #24527a; border-radius:13px; background:rgba(2,9,19,.96); box-shadow:0 -8px 28px #0008; }
+        .gantry-universe .gps-hud span { flex:0 0 auto; padding:.3rem .55rem; border:1px solid #254b6d; border-radius:999px; color:#dcecff; font-size:.76rem; }
+        .gantry-universe .world-map-wrap { min-height:65vh; border:1px solid #24527a; border-radius:15px; overflow:hidden; box-shadow:0 14px 40px #0008; }
+        .gantry-universe .world-map-wrap canvas { display:block; width:100%; min-height:55vh; }
+        @media(max-width:850px) { .gantry-universe .universe-bar { grid-template-columns:1fr; justify-items:center; gap:.35rem; } .gantry-universe .universe-brand { justify-self:start; } .gantry-universe .universe-switch { justify-content:flex-start; width:100%; overflow-x:auto; flex-wrap:nowrap; } .gantry-universe .universe-switch button { flex:0 0 auto; } .gantry-universe .gantry-guide { left:.5rem; bottom:4.3rem; width:min(350px,calc(100vw - 1rem)); } }
+      `}</style>
+      <header className="universe-bar">
+        <div className="universe-brand"><span>GANTRYVANE</span><small style={{ display:'block', fontSize:'.58rem', letterSpacing:'.42em', color:'#8fb7d8' }}>AI WORLD</small></div>
+        <nav className="universe-switch" aria-label="Universe navigation">
+          <button className={view !== 'space' ? 'active' : ''} onClick={() => setView('village')}>⌂ AI World</button>
+          <button className={view === 'space' && spaceTab === 'solar' ? 'active' : ''} onClick={() => { setView('space'); setSpaceTab('solar') }}>◉ Space</button>
+          <button className={view === 'space' && spaceTab === 'galaxies' ? 'active' : ''} onClick={() => { setView('space'); setSpaceTab('galaxies') }}>✧ Galactic Atlas</button>
+          <button onClick={() => { setView('village'); setShowJobs(true); window.location.hash = '#/world?section=jobs' }}>▣ Jobs</button>
+          <button onClick={() => { setView('village'); setGantryGuideReply('Choose a workshop in the world to begin building and learning.') }}>⚙ Workshops</button>
+          <button onClick={() => { setView('village'); window.location.hash = '#/world?section=research' }}>⌕ Research</button>
+          <button onClick={() => { setView('village'); setMode('build') }}>↗ Build</button>
+          <button onClick={() => setGantryGuideOpen((open) => !open)}>{gantryGuideOpen ? 'Hide GANTRY' : 'Meet GANTRY'}</button>
+          <button className={showRecruiting ? 'active' : ''} onClick={() => { setShowRecruiting((open) => !open); setGantryGuideOpen(true); setGantryGuideReply('Welcome to GANTRY Recruiting. I will guide the Personal AI onboarding process.'); }}>✦ Recruiting</button>
+          <button className={showCountryAtlas ? 'active' : ''} onClick={() => { setShowCountryAtlas((open) => !open); setShowMobilityHub(false); setGantryGuideOpen(false); }}>◎ Countries</button>
+          <button className={showMobilityHub ? 'active' : ''} onClick={() => { setShowMobilityHub((open) => !open); setShowIndustryStations(false); setShowCountryAtlas(false); setShowRecruiting(false); setGantryGuideOpen(false); }}>✈ Travel & AI</button>
+          <button className={showIndustryStations ? 'active' : ''} onClick={() => { setShowIndustryStations((open) => !open); setShowDeviceOperations(false); setShowMobilityHub(false); setShowCountryAtlas(false); setShowRecruiting(false); setView('space'); setGantryGuideOpen(false); }}>🚀 NASA & SpaceX</button>
+          <button className={showDeviceOperations ? 'active' : ''} onClick={() => { setShowDeviceOperations((open) => !open); setShowIndustryStations(false); setShowMobilityHub(false); setShowCountryAtlas(false); setShowRecruiting(false); setGantryGuideOpen(false); }}>⚙ Robots & Machines</button>
+        </nav>
+      </header>
+      {showRecruiting && <div style={{ padding: '1rem', maxWidth: 1180, margin: '0 auto', width: '100%' }}><RecruitingStation /></div>}
+      {showCountryAtlas && <div style={{ padding: '1rem', maxWidth: 1320, margin: '0 auto', width: '100%' }}><CountryResearchAtlas /></div>}
+      {showMobilityHub && <div style={{ padding: '1rem', maxWidth: 1400, margin: '0 auto', width: '100%' }}><GlobalMobilityHub /></div>}
+      {showIndustryStations && <div style={{ padding: '1rem', maxWidth: 1440, margin: '0 auto', width: '100%' }}><SpaceIndustryStations /></div>}
+      {showDeviceOperations && <div style={{ padding: '1rem', maxWidth: 1480, margin: '0 auto', width: '100%' }}><DeviceOperationsCenter /></div>}
+      {gantryGuideOpen && (
+        <aside className="gantry-guide" aria-label="GANTRY AI guide">
+          <div className="gantry-guide-head">
+            <div className="gantry-avatar" role="img" aria-label="GANTRY holographic AI avatar" />
+            <div><strong>GANTRY</strong><div className="muted">Your AI guide · {view === 'space' ? 'Space' : 'Earth'} sector</div></div>
+            <button className="ghost" aria-label="Close GANTRY guide" onClick={() => setGantryGuideOpen(false)}>×</button>
+          </div>
+          <p>{gantryGuideReply}</p>
+          <form onSubmit={(event) => {
+            event.preventDefault()
+            const message = gantryGuideMessage.trim()
+            if (!message || findPii(message).length) {
+              setGantryGuideReply('Please enter a short request without personal or sensitive information.')
+              return
+            }
+            setGantryGuideReply(localReply('general', message))
+            setGantryGuideMessage('')
+          }}>
+            <input value={gantryGuideMessage} onChange={(event) => setGantryGuideMessage(event.target.value)} placeholder="Ask GANTRY for guidance…" aria-label="Message GANTRY" />
+            <button className="primary" type="submit">Talk to GANTRY</button>
+          </form>
+          <div className="gantry-guide-actions">
+            <button className="tab" onClick={() => { setView('village'); setMode('explore'); setGantryGuideReply('I will guide your Earth exploration. Select a building or destination and I can help explain the available activities.') }}>Explore Earth</button>
+            <button className="tab" onClick={() => { setView('space'); setGantryGuideReply('Space sector selected. Choose the solar system or another world to begin exploring.') }}>Go to Space</button>
+            <button className="tab" onClick={() => { setView('village'); setShowJobs(true); window.location.hash = '#/world?section=jobs'; setGantryGuideReply('I opened the world jobs area. Choose an available role to review its duties and simulation actions.') }}>Find Work</button>
+          </div>
+          <small className="muted">Guide and local simulation assistant. Connected services and real-world actions require separate authorization.</small>
+        </aside>
+      )}
       {vrOpen && (
         <div className="vr-overlay">
           <div className="vr-comfort">
@@ -2426,6 +2697,9 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
           <div className="row">
             <button className={`tab ${spaceTab === 'solar' ? 'active' : ''}`} onClick={() => setSpaceTab('solar')}>Solar System</button>
             <button className={`tab ${spaceTab === 'other' ? 'active' : ''}`} onClick={() => setSpaceTab('other')}>Other Worlds</button>
+            <button className={`tab ${spaceTab === 'galaxies' ? 'active' : ''}`} onClick={() => setSpaceTab('galaxies')}>Galaxy Atlas</button>
+            <button className={`tab ${spaceTab === 'ship' ? 'active' : ''}`} onClick={() => setSpaceTab('ship')}>GANTRY Ship & Crew</button>
+            <button className={`tab ${spaceTab === 'systems' ? 'active' : ''}`} onClick={() => setSpaceTab('systems')}>Star Systems</button>
           </div>
           {spaceTab === 'solar' && (
             <>
@@ -2450,6 +2724,84 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
                     if (body.id === 'earth') setStatus(`Earth card: Open Globe View or Enter ${world.townName || world.name}.`)
                   }}>{body.name}</button>
                 ))}
+              </div>
+              <div className="card stack">
+                <h3 style={{margin:0}}>Planetary moons · exploration catalogue</h3>
+                <p className="muted">Real, confirmed Solar System moons. Distances are approximate orbital distances from the parent planet's centre. Objectives are fictional GANTRY gameplay tasks, not current mission plans.</p>
+                <div className="row">
+                  {PLANET_DESTINATIONS.map((destination)=><button key={destination.id} className={selectedPlanetDestination===destination.id?'chip active':'chip'} onClick={()=>setSelectedPlanetDestination(destination.id)}>{destination.name}</button>)}
+                </div>
+                {(() => {
+                  const destination=PLANET_DESTINATIONS.find((item)=>item.id===selectedPlanetDestination)??PLANET_DESTINATIONS[0]
+                  return <article className="card stack" style={{border:'1px solid #328bc4'}}>
+                    <div className="row" style={{justifyContent:'space-between',alignItems:'center'}}><strong>{destination.name}</strong><span className="chip active">{destination.status} world</span></div>
+                    <span className="muted">{destination.kind} · Orbits {destination.parent} · {destination.distance}</span>
+                    <p style={{margin:0}}>{destination.environment}</p>
+                    <div><strong>Science context</strong><p style={{margin:'.25rem 0 0'}}>{destination.science}</p></div>
+                    <div><strong>Simulated mission objective</strong><p style={{margin:'.25rem 0 0'}}>{destination.objective}</p></div>
+                    <div className="stack">
+                      <strong>Research field environment · illustrative 3D simulation</strong>
+                      <p className="muted">An interactive training environment for testing remote survey workflows. Terrain is procedurally generated and is not a real terrain map, validated landing-site recommendation, or agency data product. Drag to inspect and scroll to zoom.</p>
+                      <div className="row">
+                        {['Landing Zone Alpha','Ridge Survey','Crater Traverse'].map((site)=><button key={site} className={planetSurveySite===site?'chip active':'chip'} onClick={()=>setPlanetSurveySite(site)}>{site}</button>)}
+                      </div>
+                      <PlanetSurface3D destinationId={destination.id} site={planetSurveySite}/>
+                      <div className="row" style={{justifyContent:'space-between',alignItems:'center'}}>
+                        <span className="muted">Training scans recorded: {planetScanCount}</span>
+                        <button className="tab" onClick={()=>{setPlanetScanCount((count)=>count+1);const detail=`Training scan at ${destination.name} · ${planetSurveySite}. No real instrument data was collected.`;const scanRecord={id:uid('science'),destination:destination.name,site:planetSurveySite,kind:'scan' as const,detail,at:new Date().toISOString()};setScienceRecords((current)=>[scanRecord,...current].slice(0,100));void persistSharedResearchRecord('field_record',`Scan · ${destination.name}`,scanRecord as unknown as Record<string,unknown>);setFieldCard(detail);setStatus(`Training scan record saved: ${destination.name} · ${planetSurveySite}.`);recordEvent('Research','Field Scan',detail)}}>Run training scan</button>
+                        <button className="tab" onClick={()=>collectResearchSample(destination)}>Catalogue sample</button>
+                      </div>
+                      <div className="card stack">
+                        <strong>Research instrument workbench</strong>
+                        <p className="muted">Select an instrument interface and run a synthetic test to exercise data capture, storage, and review. These values are generated locally for software testing; they are not measured, calibrated, or scientifically valid.</p>
+                        <div className="row">
+                          {['Imaging spectrometer','Ground-penetrating radar','Environmental package'].map((instrument)=><button key={instrument} className={researchInstrument===instrument?'chip active':'chip'} onClick={()=>setResearchInstrument(instrument)}>{instrument}</button>)}
+                        </div>
+                        <button className="tab" onClick={()=>runInstrumentTraining(destination)}>Run instrument interface test</button>
+                        <strong>Latest synthetic readings</strong>
+                        {instrumentReadings.filter((item)=>item.destination===destination.name).slice(0,1).map((reading)=><div key={reading.id} className="stack"><span>{reading.instrument} · {reading.site}</span>{reading.channels.map((channel)=><div key={channel.label} className="row" style={{justifyContent:'space-between'}}><span>{channel.label}</span><strong>{channel.value} {channel.unit}</strong></div>)}<span className="muted">{new Date(reading.at).toLocaleString()}</span>{reading.metadata&&<div className="card stack"><strong>Reproducibility metadata</strong><span className="muted">Software: {reading.metadata.softwareVersion}</span><span className="muted">Calibration: {reading.metadata.calibrationStatus}</span><span className="muted">Configuration: {reading.metadata.instrumentConfiguration.profileRevision} · seed {reading.metadata.instrumentConfiguration.deterministicSeed}</span><span className="muted">Conditions: {reading.metadata.testConditions.environment} · {reading.metadata.testConditions.destination} · {reading.metadata.testConditions.surveySite}</span><span className="muted">{reading.metadata.dataProvenance}</span></div>}</div>)}
+                        {!instrumentReadings.some((item)=>item.destination===destination.name)&&<span className="muted">No instrument interface tests recorded for this destination.</span>}
+                      </div>
+                      <div className="card stack">
+                        <strong>Authenticated research workspace</strong>
+                        <span className="muted">{researchSyncStatus}</span>
+                        <span className="muted">Shared records available to this account: {sharedResearchRecords.length}. Each account can access only its own records through the authenticated API.</span>
+                        <strong>Version review and recovery</strong>
+                        <p className="muted">Inspect saved snapshots and restore an earlier version. Restoring creates a new version; it does not erase the history.</p>
+                        {sharedResearchRecords.slice(0,12).map((record)=><div className="row" key={record.id} style={{justifyContent:'space-between',alignItems:'center',gap:8}}>
+                          <span>{record.title} · {record.type} · v{record.version??1}</span>
+                          <button className="chip" onClick={()=>void loadResearchVersions(record.id)}>Review versions</button>
+                        </div>)}
+                        {reviewRecordId&&<div className="card stack">
+                          <strong>Version history</strong>
+                          <span className="muted">{reviewStatus}</span>
+                          {reviewVersions.map((version)=><div className="row" key={version.id} style={{justifyContent:'space-between',alignItems:'center',gap:8}}>
+                            <span>v{version.version} · {version.title}<small className="muted"> {version.changeNote} · {new Date(version.createdAt).toLocaleString()}</small></span>
+                            <button className="chip" onClick={()=>void restoreResearchVersion(version.id)}>Restore</button>
+                          </div>)}
+                          {!reviewVersions.length&&<span className="muted">No version snapshots found for this record.</span>}
+                        </div>}
+                        {!reviewRecordId&&reviewStatus&&<span className="muted">{reviewStatus}</span>}
+                        <strong>Experiment notebook</strong>
+                        <p className="muted">Write a testable hypothesis and record context before saving an experiment linked to recent instrument interface runs.</p>
+                        <label>Research hypothesis<textarea value={researchHypothesis} onChange={(event)=>setResearchHypothesis(event.target.value)} placeholder="What relationship or signal are you testing?" rows={2}/></label>
+                        <label>Method and notes<textarea value={experimentNotes} onChange={(event)=>setExperimentNotes(event.target.value)} placeholder="Record setup, assumptions, variables, and limitations." rows={3}/></label>
+                        <button className="tab" onClick={()=>saveResearchExperiment(destination)}>Save experiment record</button>
+                        <strong>Saved experiments · {experimentRuns.filter((item)=>item.destination===destination.name).length}</strong>
+                        {experimentRuns.filter((item)=>item.destination===destination.name).slice(0,5).map((item)=><div className="card stack" key={item.id}><strong>{item.title}</strong><span>{item.hypothesis||'No hypothesis entered.'}</span>{item.notes&&<span className="muted">{item.notes}</span>}<span className="muted">{item.readingIds.length} linked synthetic runs · {new Date(item.at).toLocaleString()}</span>{item.metadata&&<div className="muted"><span>Method: {item.metadata.method}</span><span>Environment: {item.metadata.environment}</span><span>Software: {item.metadata.softwareVersion}</span><span>Provenance: {item.metadata.dataProvenance}</span><span>Instrument snapshots: {item.metadata.instrumentSnapshots.length} captured</span></div>}</div>)}
+                        {!experimentRuns.some((item)=>item.destination===destination.name)&&<span className="muted">No experiment records saved for this destination.</span>}
+                        <span className="muted">Notebook entries are local browser records and are not independently validated research results.</span>
+                      </div>
+                      <div className="card stack">
+                        <strong>Research record · {scienceRecords.filter((item)=>item.destination===destination.name).length} entries for {destination.name}</strong>
+                        {scienceRecords.filter((item)=>item.destination===destination.name).slice(0,4).map((item)=><div key={item.id} className="row" style={{justifyContent:'space-between'}}><span>{item.kind==='sample'?'Sample':'Scan'} · {item.detail}</span><span className="muted">{new Date(item.at).toLocaleString()}</span></div>)}
+                        {!scienceRecords.some((item)=>item.destination===destination.name)&&<span className="muted">No local training records yet.</span>}
+                        <span className="muted">Records are stored in this browser only; they are not verified scientific observations.</span>
+                      </div>
+                    </div>
+                    <button className="primary" onClick={()=>{const mission=`Research survey: ${destination.name}`;setPathfinderMission(mission);setPathfinderElapsed(0);setPathfinderMissionPhase('briefed');logPathfinderMission(mission,'Briefed');setSpaceTab('ship');setGantryGuideOpen(true);setGantryGuideReply(`Research briefing prepared for ${destination.name}, orbiting ${destination.parent}. Scientific context: ${destination.science} Research objective: ${destination.objective} This is a simulated training workflow; no real spacecraft or instruments are involved.`);setStatus(`Research briefing prepared: ${mission}.`);recordEvent('Research','Mission Briefing',`Prepared a simulated research workflow for ${destination.name}.`)}}>Prepare research workflow</button>
+                  </article>
+                })()}
               </div>
               <label className="row"><input type="checkbox" checked={world.scifi} onChange={(event) => persist({ ...world, scifi: event.target.checked })} /> Sci-Fi Possibilities (fictional)</label>
               {world.scifi && (
@@ -2496,6 +2848,213 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
               </div>
               {world.probes.map((probe) => <div className="card" key={probe.id}>{probe.name} · {probe.zone} · {probe.note}</div>)}
             </>
+          )}
+          {spaceTab === 'systems' && (
+            <section className="stack" aria-label="Nearby star systems atlas">
+              <div className="banner"><strong>Nearby Star Systems</strong> · Real astronomical destinations in our local stellar neighborhood.</div>
+              <p className="muted">Distances are approximate and measured from the Sun. This educational navigation view is schematic, not a scale map. Voyage durations are simulated gameplay.</p>
+              <div className="card stack">
+                <h3 style={{ margin:0 }}>Local stellar neighborhood</h3>
+                <svg viewBox="0 0 720 330" role="img" aria-label="Schematic map of nearby star systems" style={{ width:'100%', height:'auto', borderRadius:12, background:'radial-gradient(ellipse at center,#102b4a,#030812 75%)' }}>
+                  {Array.from({length:90},(_,i)=><circle key={i} cx={(i*97+13)%700+10} cy={(i*53+19)%310+10} r={i%9===0?1.6:.7} fill="#cce6ff" opacity=".65"/>)}
+                  <circle cx="350" cy="165" r="8" fill="#ffd36a"/><text x="365" y="169" fill="#fff1c2" fontSize="13">Sol · Sun</text>
+                  {[
+                    {x:250,y:110,name:'Alpha Centauri'},
+                    {x:230,y:220,name:"Barnard's Star"},
+                    {x:500,y:80,name:'Sirius'},
+                    {x:515,y:230,name:'Tau Ceti'},
+                    {x:345,y:55,name:'Proxima Centauri'}
+                  ].map((star)=><g key={star.name}><path d={`M350 165 L${star.x} ${star.y}`} stroke="#3c8bc2" strokeDasharray="4 6" opacity=".65"/><circle cx={star.x} cy={star.y} r="5" fill="#8dd8ff" stroke="#e5f7ff" strokeWidth="1.5"/><text x={star.x+9} y={star.y-8} fill="#e7f3ff" fontSize="12">{star.name}</text></g>)}
+                </svg>
+              </div>
+              <div className="grid" style={{ gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))', gap:'.7rem' }}>
+                {[
+                  {id:'proxima-centauri',name:'Proxima Centauri',distance:'about 4.24 light-years',kind:'Red dwarf · Alpha Centauri system',note:'The nearest known star to the Sun. Proxima has known exoplanets, including Proxima b.'},
+                  {id:'alpha-centauri',name:'Alpha Centauri',distance:'about 4.37 light-years',kind:'Triple-star system',note:'A nearby system containing Alpha Centauri A, Alpha Centauri B, and Proxima Centauri.'},
+                  {id:'barnards-star',name:"Barnard's Star",distance:'about 5.96 light-years',kind:'Red dwarf',note:'A nearby fast-moving red dwarf star.'},
+                  {id:'sirius',name:'Sirius',distance:'about 8.6 light-years',kind:'Binary star system',note:'The brightest star in Earth’s night sky, consisting of Sirius A and white dwarf Sirius B.'},
+                  {id:'tau-ceti',name:'Tau Ceti',distance:'about 11.9 light-years',kind:'Sun-like star',note:'A nearby Sun-like star studied in searches for planets and planetary system characteristics.'}
+                ].map((star)=>(
+                  <article className="card stack" key={star.id}>
+                    <strong>{star.name}</strong>
+                    <span className="muted">{star.kind} · {star.distance}</span>
+                    <p style={{ margin:0 }}>{star.note}</p>
+                    <button className="primary" onClick={()=>{
+                      const note=`Simulated voyage destination: ${star.name} (${star.distance}). ${star.note}`
+                      addGps({name:star.name,domain:'Space',country:'',continent:'',lat:null,lon:null,body:star.id,note,legKm:0})
+                      setFieldCard(note)
+                      setGantryGuideReply(`Pathfinder navigation locked on ${star.name}. The destination is added to the exploration waypoint log. This is a simulated voyage.`)
+                      setGantryGuideOpen(true)
+                      setStatus(`Star system selected: ${star.name}. Simulated navigation only.`)
+                      recordEvent('Space','Star Systems',`Selected ${star.name} as a simulated voyage destination.`)
+                    }}>Set Pathfinder Destination</button>
+                  </article>
+                ))}
+              </div>
+              <div className="banner warn">Catalog entries describe real astronomical systems. The plotted positions are illustrative and are not precise 3D coordinates.</div>
+            </section>
+          )}
+          {spaceTab === 'ship' && (
+            <section className="stack" aria-label="GANTRY ship and crew">
+              <div className="banner"><strong>GANTRY COMMAND VESSEL · GV PATHFINDER</strong> · Dedicated exploration ship and resident crew.</div>
+              <div className="card stack" style={{ background:'radial-gradient(ellipse at 70% 30%,#163e61,#071323 68%)', border:'1px solid #328bc4' }}>
+                <div className="row" style={{ justifyContent:'space-between', alignItems:'center' }}>
+                  <div><h2 style={{ margin:'0 0 .3rem' }}>GV-01 PATHFINDER</h2><span className="muted">Deep-space exploration and research vessel · Fictional GANTRY fleet</span></div>
+                  <span className="chip active">Commanded by GANTRY</span>
+                </div>
+                <PathfinderShip3D />
+                <div className="row">
+                  <span className="chip">Range: Deep space</span><span className="chip">Crew capacity: 12</span><span className="chip">AI-assisted navigation</span><span className="chip">Science laboratory</span>
+                </div>
+              </div>
+              <div className="card stack">
+                <h3 style={{ margin:0 }}>Explore the Pathfinder · Ship Decks</h3>
+                <p className="muted">Select a deck to inspect its spaces and request a crew briefing. These are interactive ship-layout prototypes; fully walkable 3D interiors are a later build milestone.</p>
+                <div className="row">
+                  {[
+                    {name:'Bridge',desc:'Flight control, navigation, command stations, and GANTRY’s command interface.',crew:'GANTRY and ARIA'},
+                    {name:'Engineering',desc:'Reactor monitoring, propulsion diagnostics, power distribution, and repair bays.',crew:'ATLAS'},
+                    {name:'Science Lab',desc:'Astronomy workstations, sample analysis, exoplanet research, and observation data.',crew:'NOVA'},
+                    {name:'Medical Bay',desc:'Crew care, emergency triage simulations, and health-monitoring stations.',crew:'SAGE'},
+                    {name:'Observation Deck',desc:'Panoramic viewing windows, star charts, and deep-space observation.',crew:'ORBIT'},
+                    {name:'Crew Quarters',desc:'Rest areas, shared recreation, personal spaces, and crew readiness.',crew:'All Pathfinder crew'}
+                  ].map((deck)=>(
+                    <button key={deck.name} className={pathfinderDeck===deck.name?'chip active':'chip'} onClick={()=>setPathfinderDeck(deck.name)}>{deck.name}</button>
+                  ))}
+                </div>
+                {(() => {
+                  const decks=[
+                    {name:'Bridge',desc:'Flight control, navigation, command stations, and GANTRY’s command interface.',crew:'GANTRY and ARIA',stations:['Navigation console','Mission operations','Communications array']},
+                    {name:'Engineering',desc:'Reactor monitoring, propulsion diagnostics, power distribution, and repair bays.',crew:'ATLAS',stations:['Power systems','Propulsion diagnostics','Life-support controls']},
+                    {name:'Science Lab',desc:'Astronomy workstations, sample analysis, exoplanet research, and observation data.',crew:'NOVA',stations:['Spectral analysis','Planetary geology','Exoplanet research']},
+                    {name:'Medical Bay',desc:'Crew care, emergency triage simulations, and health-monitoring stations.',crew:'SAGE',stations:['Medical scanner','Emergency supplies','Crew wellness station']},
+                    {name:'Observation Deck',desc:'Panoramic viewing windows, star charts, and deep-space observation.',crew:'ORBIT',stations:['Telescope console','Deep-space sensor feed','Star map table']},
+                    {name:'Crew Quarters',desc:'Rest areas, shared recreation, personal spaces, and crew readiness.',crew:'All Pathfinder crew',stations:['Crew cabins','Recreation lounge','Briefing room']}
+                  ]
+                  const deck=decks.find(item=>item.name===pathfinderDeck)??decks[0]
+                  return <article className="card stack" style={{border:'1px solid #328bc4',background:'linear-gradient(145deg,#0d2741,#07111f)'}}>
+                    <div className="row" style={{justifyContent:'space-between',alignItems:'center'}}><strong>{deck.name}</strong><span className="chip">Assigned crew: {deck.crew}</span></div>
+                    <p style={{margin:0}}>{deck.desc}</p>
+                    <PathfinderInterior3D deck={deck.name} />
+                    <p className="muted">Drag the 3D room preview to look around. Station controls below open crew briefings.</p>
+                    <div className="grid" style={{gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:'.55rem'}}>
+                      {deck.stations.map((station,index)=><button className="tab" key={station} onClick={()=>{setGantryGuideOpen(true);setGantryGuideReply(`Pathfinder ${deck.name}: ${station} selected. ${deck.crew} will provide a simulated briefing. No real spacecraft systems are being controlled.`);setStatus(`Opened ${station} on the Pathfinder.`)}}><span style={{display:'block',fontSize:'1.35rem',color:'#7dd3fc'}}>{['◈','⌁','✧'][index]}</span>{station}</button>)}
+                    </div>
+                    <button className="primary" onClick={()=>{setGantryGuideOpen(true);setGantryGuideReply(`Welcome to the ${deck.name}. ${deck.crew} are assigned here. I can explain the stations and prepare a simulated ship activity.`)}}>Request {deck.crew} briefing</button>
+                  </article>
+                })()}
+              </div>
+              <div className="card stack">
+                <h3 style={{ margin:0 }}>Bridge · Command Deck</h3>
+                <p className="muted">GANTRY is the ship's resident AI commander and guide. Crew members are in-world AI characters; their duties and conversations are simulated until connected to approved live AI services.</p>
+                <div className="row">
+                  <button className="primary" onClick={() => { setGantryGuideOpen(true); setGantryGuideReply('Welcome aboard the GV-01 Pathfinder. I am in command. I can brief you on our ship, crew, science systems, and available exploration missions.') }}>Talk to GANTRY · Captain</button>
+                  <button className="ghost" onClick={() => { setStatus('Pathfinder systems check completed in the simulation.'); recordEvent('Space','Pathfinder','Ran a simulated ship systems check.') }}>Run Systems Check</button>
+                </div>
+              </div>
+              <div className="stack">
+                <h3 style={{ margin:0 }}>Pathfinder Crew</h3>
+                <div className="grid" style={{ gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))', gap:'.7rem' }}>
+                  {[
+                    {name:'ARIA',role:'Pilot & Flight Operations',detail:'Navigation, orbital maneuvers, and flight planning.',icon:'✦'},
+                    {name:'ATLAS',role:'Chief Engineer',detail:'Power, propulsion, life support, and ship maintenance.',icon:'⚙'},
+                    {name:'NOVA',role:'Science Officer',detail:'Astronomy, planetary science, exoplanets, and discoveries.',icon:'✧'},
+                    {name:'SAGE',role:'Medical & Crew Wellbeing',detail:'Crew health simulations, emergency protocols, and habitat safety.',icon:'✚'},
+                    {name:'ORBIT',role:'Communications & Sensor Officer',detail:'Deep-space signals, mapping, probes, and mission telemetry.',icon:'⌁'},
+                  ].map((member) => (
+                    <article className="card stack" key={member.name}>
+                      <div className="row" style={{ alignItems:'center' }}><span style={{ display:'grid',placeItems:'center',width:42,height:42,borderRadius:'50%',background:'#123b5b',border:'1px solid #55bfff',color:'#bdeaff',fontSize:'1.3rem' }}>{member.icon}</span><div><strong>{member.name}</strong><div className="muted">{member.role}</div></div></div>
+                      <p style={{ margin:0 }}>{member.detail}</p>
+                      <button className="tab" onClick={() => { setGantryGuideOpen(true); setGantryGuideReply(`${member.name}, ${member.role}: ${member.detail} I am ready for an in-world crew briefing.`); setStatus(`Opened ${member.name}'s simulated crew briefing.`) }}>Request Crew Briefing</button>
+                    </article>
+                  ))}
+                </div>
+              </div>
+              <div className="card stack">
+                <h3 style={{ margin:0 }}>Mission Control</h3>
+                <p className="muted">Choose a simulated mission. This records an in-world mission selection; it does not control a real spacecraft.</p>
+                <div className="row">
+                  {['Survey the Moon','Mars Reconnaissance','Map Nearby Star Systems','Deep-Space Galaxy Survey'].map((mission) => (
+                    <button className={pathfinderMission===mission?'chip active':'chip'} key={mission} onClick={() => { setPathfinderMission(mission); setPathfinderElapsed(0); setPathfinderMissionPhase('briefed'); logPathfinderMission(mission,'Briefed'); setGantryGuideOpen(true); setGantryGuideReply(`Mission briefing prepared: ${mission}. ARIA will review navigation, ATLAS will check propulsion, NOVA will prepare science objectives, SAGE will review crew safety, and ORBIT will configure sensors. This is a simulated mission.`); setStatus(`Mission briefed: ${mission}.`); recordEvent('Space','Pathfinder Mission',`Prepared briefing for ${mission}.`) }}>{mission}</button>
+                  ))}
+                </div>
+                <div className="card stack" style={{border:'1px solid #328bc4'}}>
+                  <div className="row" style={{justifyContent:'space-between',alignItems:'center'}}>
+                    <strong>Mission lifecycle</strong>
+                    <span className="chip active">{pathfinderMissionPhase==='idle'?'No mission selected':pathfinderMissionPhase==='briefed'?'Briefed · Ready for launch':pathfinderMissionPhase==='underway'?'Underway · Simulation running':'Completed · Simulation'}</span>
+                  </div>
+                  <p className="muted">{pathfinderMission ? `Current mission: ${pathfinderMission}. Crew assignments and mission progress are simulated locally; no real spacecraft is controlled.` : 'Select a mission above to create a crew briefing and prepare the Pathfinder.'}</p>
+                  <div className="grid" style={{gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:'.6rem'}}>
+                    <div className="card"><span className="muted">Mission clock</span><strong style={{fontSize:'1.35rem',fontVariantNumeric:'tabular-nums'}}>{formatMissionClock(pathfinderElapsed)}</strong><span className="muted">Simulation time</span></div>
+                    <div className="card"><span className="muted">Navigation</span><strong>{pathfinderMissionPhase==='underway'?'Tracking':'Standby'}</strong><span className="muted">ARIA · simulated</span></div>
+                    <div className="card"><span className="muted">Engineering</span><strong>{pathfinderMissionPhase==='underway'?'Nominal':'Standby'}</strong><span className="muted">ATLAS · simulated</span></div>
+                    <div className="card"><span className="muted">Science sensors</span><strong>{pathfinderMissionPhase==='underway'?'Scanning':'Standby'}</strong><span className="muted">NOVA / ORBIT · simulated</span></div>
+                  </div>
+                  <div className="row">
+                    <button className="primary" disabled={!pathfinderMission || pathfinderMissionPhase!=='briefed'} onClick={()=>{setPathfinderElapsed(0);setPathfinderMissionPhase('underway');logPathfinderMission(pathfinderMission ?? 'Unknown mission','Underway');setStatus(`Simulated mission underway: ${pathfinderMission}.`);setGantryGuideOpen(true);setGantryGuideReply(`Pathfinder mission underway: ${pathfinderMission}. Crew stations are active in the simulation. I will report mission milestones here.`);recordEvent('Space','Pathfinder Mission',`Started simulated mission: ${pathfinderMission}.`)}}>Begin simulated mission</button>
+                    <button className="tab" disabled={!pathfinderMission || pathfinderMissionPhase!=='underway'} onClick={()=>{setPathfinderMissionPhase('completed');logPathfinderMission(pathfinderMission ?? 'Unknown mission','Completed');setStatus(`Simulated mission completed: ${pathfinderMission}.`);setGantryGuideOpen(true);setGantryGuideReply(`Mission complete: ${pathfinderMission}. This is a simulated completion report. Crew systems are standing by for the next assignment.`);recordEvent('Space','Pathfinder Mission',`Completed simulated mission: ${pathfinderMission}.`)}}>Complete mission</button>
+                    <button className="ghost" disabled={!pathfinderMission} onClick={()=>{setPathfinderMission(null);setPathfinderElapsed(0);setPathfinderMissionPhase('idle');setStatus('Pathfinder mission cleared.')}}>Clear mission</button>
+                  </div>
+                </div>
+                <div className="stack">
+                  <strong>Recent mission log · saved on this device</strong>
+                  {pathfinderMissionHistory.length ? pathfinderMissionHistory.slice(0,5).map((entry)=><div className="row" key={entry.id} style={{justifyContent:'space-between',gap:'.5rem'}}><span>{entry.mission}</span><span className="chip">{entry.phase}</span><span className="muted">{new Date(entry.at).toLocaleString()}</span></div>) : <p className="muted">No mission activity recorded yet.</p>}
+                  {pathfinderMissionHistory.length>0 && <button className="ghost" onClick={()=>setPathfinderMissionHistory([])}>Clear mission history</button>}
+                </div>
+              </div>
+            </section>
+          )}
+          {spaceTab === 'galaxies' && (
+            <section className="stack" aria-label="Galaxy atlas">
+              <div className="banner"><strong>GANTRY Galactic Atlas</strong> · Map nearby galaxies and chart deep-space destinations.</div>
+              <p className="muted">Schematic educational sky map, not a live telescope survey. Distances are approximate. Intergalactic travel is simulated gameplay, not a real spacecraft capability.</p>
+              <div className="card stack">
+                <strong>Nearby galaxies · schematic map</strong>
+                <svg viewBox="0 0 720 390" role="img" aria-label="Schematic map of the Milky Way and nearby galaxies" style={{ width: '100%', height: 'auto', background: 'radial-gradient(ellipse at center,#142b49,#050a14 72%)', borderRadius: 14 }}>
+                  {Array.from({length:85},(_,i)=><circle key={i} cx={(i*83+29)%700+10} cy={(i*47+13)%370+10} r={i%7===0?1.7:.8} fill="#dbeafe" opacity={i%4===0?.9:.48}/>)}
+                  <path d="M105 198 C170 120 260 115 340 192 C270 275 170 278 105 198Z" fill="none" stroke="#60a5fa" strokeWidth="2" opacity=".7"/>
+                  {[
+                    ['milky-way',220,195,'Milky Way'],['large-magellanic-cloud',130,300,'Large Magellanic Cloud'],['small-magellanic-cloud',70,330,'Small Magellanic Cloud'],['andromeda',505,105,'Andromeda'],['triangulum',565,165,'Triangulum'],['whirlpool',625,280,'Whirlpool'],['sombrero',440,315,'Sombrero']
+                  ].map(([id,x,y,label])=><g key={String(id)} onClick={()=>setSelectedGalaxyId(String(id))} style={{cursor:'pointer'}}>
+                    <circle cx={Number(x)} cy={Number(y)} r={selectedGalaxyId===id?19:13} fill={selectedGalaxyId===id?'#38bdf866':'#60a5fa33'} stroke={selectedGalaxyId===id?'#fde68a':'#93c5fd'} strokeWidth="2"/>
+                    <circle cx={Number(x)} cy={Number(y)} r="3" fill="#fff"/><text x={Number(x)+14} y={Number(y)-12} fill="#eaf4ff" fontSize="12">{String(label)}</text>
+                  </g>)}
+                </svg>
+                <div className="row">
+                  {[
+                    ['milky-way','Milky Way','Spiral galaxy','Home galaxy','Our Solar System is located in the Milky Way.'],
+                    ['large-magellanic-cloud','Large Magellanic Cloud','Satellite irregular galaxy','about 163,000 light-years','A satellite galaxy of the Milky Way.'],
+                    ['small-magellanic-cloud','Small Magellanic Cloud','Satellite dwarf galaxy','about 200,000 light-years','A nearby dwarf galaxy interacting with the Milky Way.'],
+                    ['andromeda','Andromeda Galaxy (M31)','Spiral galaxy','about 2.5 million light-years','The nearest large spiral galaxy to the Milky Way.'],
+                    ['triangulum','Triangulum Galaxy (M33)','Spiral galaxy','about 2.7 million light-years','A member of the Local Group.'],
+                    ['whirlpool','Whirlpool Galaxy (M51)','Interacting spiral galaxies','about 31 million light-years','A famous interacting galaxy pair.'],
+                    ['sombrero','Sombrero Galaxy (M104)','Unbarred spiral galaxy','about 29 million light-years','A bright galaxy with a prominent dust lane.']
+                  ].map(([id,name])=><button key={id} className={selectedGalaxyId===id?'chip active':'chip'} onClick={()=>setSelectedGalaxyId(id)}>{name}</button>)}
+                </div>
+              </div>
+              {(() => {
+                const data=[
+                  {id:'milky-way',name:'Milky Way',kind:'Spiral galaxy',distance:'Home galaxy',note:'Our Solar System is located in the Milky Way.'},
+                  {id:'large-magellanic-cloud',name:'Large Magellanic Cloud',kind:'Satellite irregular galaxy',distance:'about 163,000 light-years',note:'A satellite galaxy of the Milky Way.'},
+                  {id:'small-magellanic-cloud',name:'Small Magellanic Cloud',kind:'Satellite dwarf galaxy',distance:'about 200,000 light-years',note:'A nearby dwarf galaxy interacting with the Milky Way.'},
+                  {id:'andromeda',name:'Andromeda Galaxy (M31)',kind:'Spiral galaxy',distance:'about 2.5 million light-years',note:'The nearest large spiral galaxy to the Milky Way.'},
+                  {id:'triangulum',name:'Triangulum Galaxy (M33)',kind:'Spiral galaxy',distance:'about 2.7 million light-years',note:'A member of the Local Group.'},
+                  {id:'whirlpool',name:'Whirlpool Galaxy (M51)',kind:'Interacting spiral galaxies',distance:'about 31 million light-years',note:'A famous interacting galaxy pair.'},
+                  {id:'sombrero',name:'Sombrero Galaxy (M104)',kind:'Unbarred spiral galaxy',distance:'about 29 million light-years',note:'A bright galaxy with a prominent dust lane.'}
+                ]
+                const selected=data.find(g=>g.id===selectedGalaxyId)??data[0]
+                return <article className="card stack"><strong>{selected.name}</strong><span>{selected.kind} · {selected.distance}</span><p>{selected.note}</p>
+                  <button className="primary" onClick={()=>{
+                    const note=`Simulated navigation destination: ${selected.name} (${selected.distance}). ${selected.note}`
+                    addGps({name:selected.name,domain:'Space',country:'',continent:'',lat:null,lon:null,body:selected.id,note,legKm:0})
+                    setFieldCard(note); setGantryGuideReply(`Destination selected: ${selected.name}. I can guide your simulated voyage and help map discoveries.`)
+                    recordEvent('Space','Galaxy Atlas',`Selected simulated voyage destination ${selected.name}.`)
+                    setStatus(`Galaxy destination selected: ${selected.name}. This is a simulated voyage.`)
+                  }}>Set voyage destination</button>
+                </article>
+              })()}
+              <div className="banner warn">Users can chart destinations and save waypoints in the simulation. Real intergalactic travel is not currently possible with known technology.</div>
+            </section>
           )}
           {spaceTab === 'other' && alien && (
             <>
