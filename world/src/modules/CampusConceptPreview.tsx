@@ -152,9 +152,9 @@ const CONSTRUCTION_STAGES = [
   { name: 'Testing and review', detail: 'The simulated project enters inspection checkpoints and a human professional review gate.' },
 ]
 
-export function CampusConceptPreview({ project }: { project: CampusProject }) {
+export function CampusConceptPreview({ project, initialStage = -1, onStageChange }: { project: CampusProject; initialStage?: number; onStageChange?: (stage: number) => void }) {
   const [selectedBlock, setSelectedBlock] = useState('')
-  const [constructionStage, setConstructionStage] = useState(-1)
+  const [constructionStage, setConstructionStage] = useState(initialStage)
   const blocks = project.type === 'healthcare' ? HEALTHCARE_BLOCKS : TYPE_BLOCKS[project.type] ?? GENERAL_BLOCKS
   const width = project.dimensions.width ?? 0
   const depth = project.dimensions.depth ?? 0
@@ -285,8 +285,8 @@ export function CampusConceptPreview({ project }: { project: CampusProject }) {
         </div>
         <p className="muted">{constructionStage < 0 ? 'Start the simulation to review the conceptual site preparation phase.' : CONSTRUCTION_STAGES[constructionStage].detail}</p>
         <div className="row" style={{ flexWrap: 'wrap' }}>
-          <button className="primary" onClick={() => setConstructionStage((stage) => Math.min(CONSTRUCTION_STAGES.length - 1, stage + 1))} disabled={constructionStage === CONSTRUCTION_STAGES.length - 1}>{constructionStage < 0 ? 'Begin simulation' : 'Advance simulation stage'}</button>
-          <button className="ghost" onClick={() => setConstructionStage(-1)} disabled={constructionStage < 0}>Reset sequence</button>
+          <button className="primary" onClick={() => { const next = Math.min(CONSTRUCTION_STAGES.length - 1, constructionStage + 1); setConstructionStage(next); onStageChange?.(next) }} disabled={constructionStage === CONSTRUCTION_STAGES.length - 1}>{constructionStage < 0 ? 'Begin simulation' : 'Advance simulation stage'}</button>
+          <button className="ghost" onClick={() => { setConstructionStage(-1); onStageChange?.(-1) }} disabled={constructionStage < 0}>Reset sequence</button>
         </div>
         {constructionStage === CONSTRUCTION_STAGES.length - 1 && <div className="banner warn">Simulation sequence complete. Real-world design, code compliance, inspections, and construction require independent review and approval by qualified professionals and authorities.</div>}
       </section>
