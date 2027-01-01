@@ -1,0 +1,46 @@
+name: Aria Bridge Tests
+
+on:
+  pull_request:
+    paths:
+      - "server/aria-*.js"
+      - "server/agent-*.js"
+      - "tests/aria-*.test.js"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/aria-bridge-tests.yml"
+  push:
+    branches:
+      - "gantry/aria-runtime-bootstrap"
+    paths:
+      - "server/aria-*.js"
+      - "server/agent-*.js"
+      - "tests/aria-*.test.js"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/aria-bridge-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aria-bridge-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Node test suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run full test suite
+        run: npm test
