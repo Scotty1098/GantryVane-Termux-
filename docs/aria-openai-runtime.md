@@ -103,7 +103,7 @@ The host exposes an authenticated Model Context Protocol endpoint at:
 https://<your-isolated-gantry-host>/mcp
 ```
 
-The endpoint supports MCP initialization, tool discovery, and tool calls over JSON-RPC HTTP. It currently exposes two account-scoped tools:
+The endpoint implements the MCP 2025-03-26 Streamable HTTP request shape for initialization, tool discovery, and tool calls over JSON-RPC HTTP. POST requests must use `Content-Type: application/json` and an `Accept` header containing both `application/json` and `text/event-stream`. Browser-originated requests are rejected unless their exact origin appears in the comma-separated `MCP_ALLOWED_ORIGINS` server environment variable; server-to-server requests without an `Origin` header are accepted. It currently exposes two account-scoped tools:
 - `aria_submit_task` submits a task to the authenticated user's Aria and returns a correlation ID.
 - `aria_get_task_result` reads results for a correlation ID belonging to that same authenticated account.
 
@@ -130,11 +130,11 @@ DELETE /api/aria/connector-tokens/<token-id>
 Authorization: Bearer <normal-gantry-session-token>
 ```
 
-The MCP endpoint authenticates the dedicated token with `Authorization: Bearer <connector-token>`. The token is separate from the user's normal login session and is restricted to the selected scopes. Tokens are not readable again after issuance.
+The MCP endpoint authenticates the dedicated token with `Authorization: Bearer <connector-token>`. Set `MCP_ALLOWED_ORIGINS` only if a trusted browser-based MCP client needs to call the endpoint; use exact HTTPS origins, comma-separated, and never use `*`. The token is separate from the user's normal login session and is restricted to the selected scopes. Tokens are not readable again after issuance.
 
 ### Connection status and limitations
 
-Adding this endpoint does not automatically connect a ChatGPT account. An MCP-capable client must be configured with the exact HTTPS endpoint and the dedicated credential, and a live initialize / tools-list / task-submit / result-read round trip must pass before the bridge is considered connected. This repository implementation is a first-party authenticated HTTP MCP transport; client compatibility and deployment configuration must still be verified against the target ChatGPT connector setup. Do not claim a connected state solely because the endpoint exists or a token was issued.
+Adding this endpoint does not automatically connect a ChatGPT account. An MCP-capable client must be configured with the exact HTTPS endpoint and the dedicated credential, and a live initialize / tools-list / task-submit / result-read round trip must pass before the bridge is considered connected. This repository implementation is an authenticated HTTP MCP transport, not yet a verified ChatGPT connection. OpenAI currently documents custom remote MCP server connections on ChatGPT web for Business and Enterprise/Edu workspaces; local Codex hosts document Streamable HTTP with bearer-token support. Confirm the target ChatGPT surface and account/workspace eligibility before attempting setup. The ChatGPT mobile app should not be assumed to support adding arbitrary remote MCP servers. Do not claim a connected state solely because the endpoint exists or a token was issued.
 
 The bridge currently provides task submission and result retrieval only. It does not expose arbitrary shell access, unrestricted GitHub writes, device access, account credentials, or production deployment controls. Aria's own model provider remains independently configured (OpenRouter in the current demo setup); this connector does not make ChatGPT a model provider inside Aria.
 
