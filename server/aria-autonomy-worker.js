@@ -60,8 +60,11 @@ function createAriaAutonomyWorker({
         const claimed = store.claim(item.id, agentId);
         if (!claimed) continue;
         try {
+          const userId = typeof claimed.from === 'string' && claimed.from.startsWith('user-')
+            ? claimed.from.slice(5) : null;
           const result = await runAgentTurn(claimed, Object.freeze({
             agentId,
+            userId,
             autonomyMode: 'background',
             toolsMustBeRegistered: true,
             requireApprovalForExternalWrites: true
