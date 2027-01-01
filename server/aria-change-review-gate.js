@@ -1,0 +1,157 @@
+'use strict';
+
+const crypto = require('crypto');
+
+const MAX_PATCH_CHARS = 1000000;
+const STATUSES = new Set(['pending_review', 'ready_for_approval', 'approved', 'rejected', 'applied']);
+
+function bounded(value, name, max) {
+  if (typeof value !== 'string' || !value.trim() || value.length > max) {
+    throw new TypeError(name + ' must be a non-empty string of at most ' + max + ' characters');
+  }
+  return value;
+}
+
+/**
+ * Stages proposed repository changes, records attributed specialist reviews,
+ * and requires an explicit founder approval before the injected write executor
+ * can run. This module does not write to GitHub by itself.
+ */
+function createAriaChangeReviewGate({ executeApprovedChange = null, audit = () => {} } = {}) {
+  if (executeApprovedChange !== null && typeof executeApprovedChange !== 'function') {
+    throw new TypeError('executeApprovedChange must be a trusted host function');
+  }
+  if (typeof audit !== 'function') throw new TypeError('audit callback is required');
+
+  const proposals = new Map();
+
+  function propose({ id, branch, path, content, message, author = 'aria' } = {}) {
+    const proposalId = id || 'change-' + crypto.randomUUID();
+    if (typeof proposalId !== 'string' || !/^[a-z][a-z0-9-]{2,100}$/.test(proposalId)) {
+      throw new TypeError('proposal id is invalid');
+    }
+    if (proposals.has(proposalId)) throw new Error('proposal already exists');
+    bounded(branch, 'branch', 200);
+    if (!/^(gantry|handoff)\/aria-[a-z0-9][a-z0-9._/-]{0,150}$/.test(branch) ||
+        branch.includes('..') || branch.includes('//') || branch.endsWith('/')) {
+      throw new TypeError('proposal branch must be an isolated Aria development branch');
+    }
+    bounded(path, 'path', 500);
+    if (path.startsWith('/') || path.split('/').some(part => !part || part === '.' || part === '..')) {
+      throw new TypeError('proposal path is invalid');
+    }
+    bounded(content, 'content', MAX_PATCH_CHARS);
+    bounded(message, 'message', 200);
+    bounded(author, 'author', 100);
+    const proposal = {
+      id: proposalId, branch, path, content, message, author,
+      status: 'pending_review', reviews: [], createdAt: new Date().toISOString(),
+      approval: null, appliedAt: null
+    };
+    proposals.set(proposalId, proposal);
+    audit({ action: 'change_proposed', proposalId, branch, path, author });
+    return snapshot(proposal);
+  }
+
+  function snapshot(proposal) {
+    return Object.freeze({
+      id: proposal.id, branch: proposal.branch, path: proposal.path,
+      message: proposal.message, author: proposal.author, status: proposal.status,
+      reviews: Object.freeze(proposal.reviews.map(item => Object.freeze({ ...item }))),
+      createdAt: proposal.createdAt, appliedAt: proposal.appliedAt
+    });
+  }
+
+  function recordReview(proposalId, { reviewer, verdict, summary, findings = [] } = {}) {
+    const proposal = proposals.get(proposalId);
+    if (!proposal) return Object.freeze({ ok: false, status: 'proposal_not_found' });
+    if (proposal.status !== 'pending_review') {
+      return Object.freeze({ ok: false, status: 'review_closed' });
+    }
+    bounded(reviewer, 'reviewer', 100);
+    if (!['approve', 'request_changes', 'abstain'].includes(verdict)) {
+      throw new TypeError('review verdict is invalid');
+    }
+    bounded(summary, 'summary', 5000);
+    if (!Array.isArray(findings) || findings.length > 50 ||
+        findings.some(item => typeof item !== 'string' || item.length > 1000)) {
+      throw new TypeError('review findings are invalid');
+    }
+    if (proposal.reviews.some(item => item.reviewer === reviewer)) {
+      throw new Error('reviewer has already reviewed this proposal');
+    }
+    proposal.reviews.push({ reviewer, verdict, summary, findings: [...findings], createdAt: new Date().toISOString() });
+    audit({ action: 'change_review_recorded', proposalId, reviewer, verdict });
+    return Object.freeze({ ok: true, proposal: snapshot(proposal) });
+  }
+
+  function prepareApproval(proposalId, { requiredReviewers = 2 } = {}) {
+    const proposal = proposals.get(proposalId);
+    if (!proposal) return Object.freeze({ ok: false, status: 'proposal_not_found' });
+    if (!Number.isInteger(requiredReviewers) || requiredReviewers < 1 || requiredReviewers > 12) {
+      throw new TypeError('requiredReviewers must be between 1 and 12');
+    }
+    const substantive = proposal.reviews.filter(item => item.verdict !== 'abstain');
+    const changesRequested = substantive.some(item => item.verdict === 'request_changes');
+    const approvals = substantive.filter(item => item.verdict === 'approve');
+    if (changesRequested || approvals.length < requiredReviewers) {
+      return Object.freeze({
+        ok: false,
+        status: changesRequested ? 'changes_requested' : 'reviews_incomplete',
+        approvals: approvals.length,
+        requiredReviewers
+      });
+    }
+    proposal.status = 'ready_for_approval';
+    audit({ action: 'change_ready_for_founder_approval', proposalId });
+    return Object.freeze({ ok: true, proposal: snapshot(proposal) });
+  }
+
+  async function approveAndApply(proposalId, { approvedBy, explicitApproval = false } = {}) {
+    const proposal = proposals.get(proposalId);
+    if (!proposal) return Object.freeze({ ok: false, status: 'proposal_not_found' });
+    if (proposal.status !== 'ready_for_approval') {
+      return Object.freeze({ ok: false, status: 'not_ready_for_approval' });
+    }
+    if (explicitApproval !== true) {
+      return Object.freeze({ ok: false, status: 'explicit_founder_approval_required' });
+    }
+    bounded(approvedBy, 'approvedBy', 100);
+    if (!executeApprovedChange) {
+      return Object.freeze({ ok: false, status: 'trusted_write_executor_unavailable' });
+    }
+    proposal.status = 'approved';
+    proposal.approval = { approvedBy, approvedAt: new Date().toISOString() };
+    audit({ action: 'change_founder_approved', proposalId, approvedBy });
+    const result = await executeApprovedChange(Object.freeze({
+      branch: proposal.branch, path: proposal.path, content: proposal.content,
+      message: proposal.message, proposalId, approvedBy
+    }));
+    proposal.status = 'applied';
+    proposal.appliedAt = new Date().toISOString();
+    audit({ action: 'change_applied', proposalId, approvedBy });
+    return Object.freeze({ ok: true, status: 'applied', result, proposal: snapshot(proposal) });
+  }
+
+  function reject(proposalId, { rejectedBy, reason } = {}) {
+    const proposal = proposals.get(proposalId);
+    if (!proposal) return Object.freeze({ ok: false, status: 'proposal_not_found' });
+    if (!['pending_review', 'ready_for_approval'].includes(proposal.status)) {
+      return Object.freeze({ ok: false, status: 'proposal_closed' });
+    }
+    bounded(rejectedBy, 'rejectedBy', 100);
+    bounded(reason, 'reason', 2000);
+    proposal.status = 'rejected';
+    audit({ action: 'change_rejected', proposalId, rejectedBy });
+    return Object.freeze({ ok: true, proposal: snapshot(proposal) });
+  }
+
+  function get(proposalId) {
+    const proposal = proposals.get(proposalId);
+    return proposal ? snapshot(proposal) : null;
+  }
+
+  return Object.freeze({ propose, recordReview, prepareApproval, approveAndApply, reject, get });
+}
+
+module.exports = { createAriaChangeReviewGate, MAX_PATCH_CHARS, STATUSES };
