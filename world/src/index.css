@@ -848,3 +848,32 @@ body { background:radial-gradient(ellipse at 76% 0%,rgba(24,74,96,.18),transpare
 .world-printer-form .primary { min-height: 42px; }
 .world-device-footnote { font-size: 0.82rem; line-height: 1.5; }
 @media (max-width: 600px) { .world-printer-form { grid-template-columns: 1fr; } }
+
+
+/* GANTRYVANE browser-first website navigation */
+.website-shell { display: block; min-height: 100vh; }
+.website-shell > .sidebar, .website-shell > .bottom-nav { display: none !important; }
+.website-shell > .main { width: 100%; min-width: 0; }
+.website-nav {
+  position: sticky; top: 0; z-index: 30; display: flex; align-items: center;
+  justify-content: space-between; gap: 18px; padding: 12px clamp(16px, 3vw, 42px);
+  border-bottom: 1px solid rgba(94, 161, 190, .25);
+  background: rgba(5, 15, 27, .94); backdrop-filter: blur(18px);
+}
+.website-brand { display: flex; align-items: center; gap: 10px; min-width: max-content; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.website-brand > span:last-child { display: grid; gap: 2px; }
+.website-brand strong { font-size: 13px; letter-spacing: .12em; }
+.website-brand small { color: #8ea9bd; font-size: 9px; letter-spacing: .13em; }
+.website-nav-links { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.website-nav-links button, .website-account { min-height: 38px; padding: 8px 13px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #c8d9e5; font: inherit; cursor: pointer; }
+.website-nav-links button:hover, .website-nav-links button.active { border-color: rgba(65, 190, 220, .35); background: rgba(25, 111, 139, .18); color: #fff; }
+.website-account { border-color: rgba(65, 190, 220, .45); color: #e8f8ff; }
+.website-shell .topbar { padding: 22px clamp(16px, 3vw, 42px); }
+.website-shell .content { padding: 0 clamp(16px, 3vw, 42px) 28px; }
+.website-shell .footer { margin: 24px clamp(16px, 3vw, 42px); }
+@media (max-width: 760px) {
+  .website-nav { align-items: flex-start; flex-wrap: wrap; gap: 8px; }
+  .website-nav-links { order: 3; width: 100%; justify-content: flex-start; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; }
+  .website-nav-links button { flex: 0 0 auto; }
+  .website-account { margin-left: auto; }
+}
