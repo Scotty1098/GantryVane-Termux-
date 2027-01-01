@@ -27,8 +27,10 @@ test('registers messaging, inbox, capability discovery and invocation tools', as
   assert.equal(tools.length, 6);
   assert.deepEqual(result.registered, AGENT_TOOL_DEFINITIONS.map(item => item.name));
   const send = tools.find(item => item.name === 'agent.send_message');
-  const sent = await send.handler({ to: 'chatgpt', kind: 'task', body: 'Please review this.' });
+  const sent = await send.handler({ from: 'grok', to: 'chatgpt', kind: 'task', body: 'Please review this.' });
   assert.equal(sent.ok, true);
+  const recipientInbox = bridge.readInbox('chatgpt');
+  assert.equal(recipientInbox[0].from, 'aria');
   const read = tools.find(item => item.name === 'agent.read_inbox');
   assert.equal((await read.handler({})).messages.length, 0);
   const describe = tools.find(item => item.name === 'agent.list_capabilities');
