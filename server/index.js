@@ -63,6 +63,7 @@ const {
   createAriaConnectorTokenService,
   ALLOWED_SCOPES
 } = require("./aria-connector-tokens");
+const { registerAriaMcpRoute } = require("./aria-mcp-transport");
 
 const DEFAULT_AI_WORLD_URL = "/world/";
 
@@ -216,6 +217,8 @@ async function startServer(options = {}) {
       next();
     };
   }
+
+  registerAriaMcpRoute(app, { authenticateToken: ariaConnectorTokens.authenticate, ariaRuntime: ariaServerRuntime });
 
   function createLoginSession(userId) {
     const token = createSessionToken();
