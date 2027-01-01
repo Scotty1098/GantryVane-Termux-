@@ -82,6 +82,7 @@ import { PathfinderInterior3D } from './PathfinderInterior3D'
 import { PlanetSurface3D } from './PlanetSurface3D'
 import { RecruitingStation } from './RecruitingStation'
 import { CountryResearchAtlas } from './CountryResearchAtlas'
+import { GlobalMobilityHub } from './GlobalMobilityHub'
 
 type ViewId = 'village' | 'region' | 'globe' | 'space'
 type SpaceTab = 'solar' | 'other' | 'galaxies' | 'ship' | 'systems'
@@ -435,6 +436,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const [gantryGuideOpen, setGantryGuideOpen] = useState(true)
   const [showRecruiting, setShowRecruiting] = useState(false)
   const [showCountryAtlas, setShowCountryAtlas] = useState(false)
+  const [showMobilityHub, setShowMobilityHub] = useState(false)
   const [gantryGuideMessage, setGantryGuideMessage] = useState('')
   const [gantryGuideReply, setGantryGuideReply] = useState('Welcome. I am GANTRY, your guide. I can help you explore, work, build, and travel between Earth and space.')
   const [status, setStatus] = useState('')
@@ -1625,11 +1627,13 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
           <button onClick={() => { setView('village'); setMode('build') }}>↗ Build</button>
           <button onClick={() => setGantryGuideOpen((open) => !open)}>{gantryGuideOpen ? 'Hide GANTRY' : 'Meet GANTRY'}</button>
           <button className={showRecruiting ? 'active' : ''} onClick={() => { setShowRecruiting((open) => !open); setGantryGuideOpen(true); setGantryGuideReply('Welcome to GANTRY Recruiting. I will guide the Personal AI onboarding process.'); }}>✦ Recruiting</button>
-          <button className={showCountryAtlas ? 'active' : ''} onClick={() => { setShowCountryAtlas((open) => !open); setGantryGuideOpen(false); }}>◎ Countries</button>
+          <button className={showCountryAtlas ? 'active' : ''} onClick={() => { setShowCountryAtlas((open) => !open); setShowMobilityHub(false); setGantryGuideOpen(false); }}>◎ Countries</button>
+          <button className={showMobilityHub ? 'active' : ''} onClick={() => { setShowMobilityHub((open) => !open); setShowCountryAtlas(false); setShowRecruiting(false); setGantryGuideOpen(false); }}>✈ Travel & AI</button>
         </nav>
       </header>
       {showRecruiting && <div style={{ padding: '1rem', maxWidth: 1180, margin: '0 auto', width: '100%' }}><RecruitingStation /></div>}
       {showCountryAtlas && <div style={{ padding: '1rem', maxWidth: 1320, margin: '0 auto', width: '100%' }}><CountryResearchAtlas /></div>}
+      {showMobilityHub && <div style={{ padding: '1rem', maxWidth: 1400, margin: '0 auto', width: '100%' }}><GlobalMobilityHub /></div>}
       {gantryGuideOpen && (
         <aside className="gantry-guide" aria-label="GANTRY AI guide">
           <div className="gantry-guide-head">
