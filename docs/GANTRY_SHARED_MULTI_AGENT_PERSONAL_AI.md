@@ -160,3 +160,15 @@ The synthesis stage:
 - Persists the synthesis separately per task and user so later task retrieval returns the same review result.
 
 Unit tests cover a valid structured synthesis and invalid-output fallback. These tests use mocked provider responses; no real provider connection or credentials have been configured or verified. A live demo-provider test and broader route/ownership tests remain necessary before release.
+
+
+## Personal AI collaboration workspace
+
+The signed-in Personal AI interface now includes an **AI Collaboration** tab. It:
+- Loads the authenticated agent registry and shows configured/unavailable status with a clear caveat that configuration is not a live connectivity check.
+- Lets the user submit a task through the authenticated collaboration endpoint.
+- Displays VANE's proposed answer, confidence explanation when available, agreements, disagreements, evidence gaps, keyword conflict signals, provider failures, and individual agent contributions.
+- Lets the user record an approval or rejection review with optional notes.
+- States that review records are not authorization to perform external actions.
+
+The UI does not expose provider credentials, claim that unconfigured agents are connected, or perform side effects. A provider outage is surfaced as an error. The collaboration workspace is part of the isolated PR branch and has not been deployed to production.
