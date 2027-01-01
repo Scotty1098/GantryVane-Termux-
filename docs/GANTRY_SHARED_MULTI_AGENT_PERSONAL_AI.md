@@ -134,3 +134,8 @@ The collaboration API now returns a deterministic synthesis envelope alongside t
 - Task retrieval rebuilds the same synthesis from that user's stored agent runs.
 
 This is an attributed combined response, not yet an AI-generated reconciliation. A later synthesis stage should use a configured reviewer/synthesis agent to identify agreements, contradictions, evidence gaps, and confidence, with tests and clear attribution.
+
+
+## Task creation concurrency safeguard
+
+Collaboration task creation now uses a single `INSERT ... RETURNING id` operation and captures the ID returned by that insert. This replaces the previous follow-up lookup of the most recently inserted ID, which could associate concurrent requests with the wrong task. A SQLite test covers distinct IDs for sequential inserts; the PostgreSQL adapter path still requires a live demo-database integration test before release.
