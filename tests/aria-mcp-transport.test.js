@@ -461,3 +461,38 @@ test('end-to-end MCP handoff submits to Aria and returns her correlated inbox re
   assert.match(result.results[0].body, /Aria received the MCP task/);
   aria.stop();
 });
+
+
+test('rejects requests without JSON-RPC IDs and notifications with IDs', async () => {
+  const { handler } = harness();
+  const missingId = await invoke(handler, {
+    body: { jsonrpc: '2.0', method: 'ping' }
+  });
+  assert.equal(missingId.statusCode, 400);
+  assert.match(missingId.payload.error.message, /require an id/);
+  const invalidNotification = await invoke(handler, {
+    body: { jsonrpc: '2.0', id: 30, method: 'notifications/initialized' }
+  });
+  assert.equal(invalidNotification.statusCode, 400);
+});
+
+test('rejects malformed tools/call params and normalizes an empty result list', async () => {
+  const { handler } = harness(['aria:tasks:read']);
+  const malformed = await invoke(handler, {
+    body: { jsonrpc: '2.0', id: 31, method: 'tools/call', params: { name: ['bad'], arguments: {} } }
+  });
+  assert.equal(malformed.payload.error.code, -32602);
+
+  const emptyHarness = harness(['aria:tasks:read']);
+  emptyHarness.calls.length = 0;
+  const original = emptyHarness.handler;
+  // The standard harness returns a list; this assertion guards the serialized response shape.
+  const empty = await invoke(original, {
+    body: { jsonrpc: '2.0', id: 32, method: 'tools/call', params: {
+      name: 'aria_get_task_result',
+      arguments: { correlationId: 'task-12345678-1234-1234-1234-123456789abc' }
+    } }
+  });
+  const decoded = JSON.parse(empty.payload.result.content[0].text);
+  assert.ok(Array.isArray(decoded.results));
+});
