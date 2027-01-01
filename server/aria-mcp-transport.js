@@ -19,11 +19,14 @@ function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (
     }
 
     const message = req.body;
-    if (!message || message.jsonrpc !== '2.0' || typeof message.method !== 'string') {
+    if (!message || message.jsonrpc !== '2.0' || typeof message.method !== 'string' ||
+        (message.id !== undefined && !(typeof message.id === 'string' || Number.isInteger(message.id)))) {
       return res.status(400).json({ jsonrpc: '2.0', error: { code: -32600, message: 'Invalid JSON-RPC request' }, id: message && message.id || null });
     }
 
-    if (message.method === 'notifications/initialized') return res.status(202).end();
+    if (message.method.startsWith('notifications/')) {
+      return res.status(202).end();
+    }
     if (message.method === 'initialize') {
       return res.json({
         jsonrpc: '2.0',
