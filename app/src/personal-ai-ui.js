@@ -154,9 +154,21 @@ export async function renderPersonalAI(app, profile = {}) {
         <h2>GANTRY Music</h2>
         <p>Choose a music service and search for a song, artist, album, or playlist. GANTRY opens the official service so playback stays under your account and its licensing rules.</p>
         <form id="gantryMusicSearchForm" class="gantry-input-area">
-          <input id="gantryMusicQuery" type="search" maxlength="180" placeholder="What would you like to listen to?" aria-label="Music search">
-          <button type="submit">Find music</button>
+          <input id="gantryMusicQuery" type="search" maxlength="180" placeholder="Search songs, artists, albums, or playlists" aria-label="Music search">
+          <button type="submit">Search Spotify</button>
         </form>
+        <div class="gantry-panel">
+          <strong>Your music library</strong>
+          <p>Play audio files stored on this device. Your files stay on your device; GANTRY does not upload them.</p>
+          <label for="gantryMusicFiles">Add audio files</label>
+          <input id="gantryMusicFiles" type="file" accept="audio/*" multiple>
+          <div id="gantryMusicPlayer" hidden>
+            <p id="gantryMusicTrack" class="gantry-small" aria-live="polite">Choose a track</p>
+            <audio id="gantryMusicAudio" controls preload="metadata" style="width:100%"></audio>
+            <div id="gantryMusicPlaylist" class="gantry-music-playlist" aria-label="Music playlist"></div>
+          </div>
+          <p id="gantryMusicLibraryStatus" class="gantry-small" aria-live="polite">No local tracks loaded.</p>
+        </div>
         <div class="gantry-music-services">
           <article class="gantry-panel">
             <strong>Spotify</strong>
@@ -861,6 +873,55 @@ export async function renderPersonalAI(app, profile = {}) {
     } catch (error) {
       draftStatus.textContent = error.message || "Could not copy the draft. Please copy it manually.";
     }
+  });
+
+  const musicFilesInput = document.querySelector("#gantryMusicFiles");
+  const musicAudio = document.querySelector("#gantryMusicAudio");
+  const musicPlayer = document.querySelector("#gantryMusicPlayer");
+  const musicTrackLabel = document.querySelector("#gantryMusicTrack");
+  const musicPlaylist = document.querySelector("#gantryMusicPlaylist");
+  const musicLibraryStatus = document.querySelector("#gantryMusicLibraryStatus");
+  let localMusicTracks = [];
+  let activeMusicIndex = -1;
+
+  function playLocalTrack(index) {
+    const track = localMusicTracks[index];
+    if (!track) return;
+    activeMusicIndex = index;
+    musicAudio.src = track.url;
+    musicTrackLabel.textContent = track.name;
+    musicPlayer.hidden = false;
+    musicPlaylist.querySelectorAll("button").forEach((button, i) => {
+      button.classList.toggle("active", i === index);
+      button.setAttribute("aria-current", i === index ? "true" : "false");
+    });
+    musicAudio.play().catch(() => {
+      musicLibraryStatus.textContent = "Press Play to start this track.";
+    });
+  }
+
+  musicFilesInput.addEventListener("change", () => {
+    localMusicTracks.forEach(track => URL.revokeObjectURL(track.url));
+    localMusicTracks = Array.from(musicFilesInput.files || [])
+      .filter(file => file.type.startsWith("audio/"))
+      .map(file => ({ name: file.name, url: URL.createObjectURL(file) }));
+    musicPlaylist.replaceChildren();
+    localMusicTracks.forEach((track, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = track.name;
+      button.addEventListener("click", () => playLocalTrack(index));
+      musicPlaylist.appendChild(button);
+    });
+    musicLibraryStatus.textContent = localMusicTracks.length
+      ? localMusicTracks.length + " track(s) ready on this device."
+      : "No supported audio files selected.";
+    if (localMusicTracks.length) playLocalTrack(0);
+    else musicPlayer.hidden = true;
+  });
+
+  musicAudio.addEventListener("ended", () => {
+    if (activeMusicIndex + 1 < localMusicTracks.length) playLocalTrack(activeMusicIndex + 1);
   });
 
   document.querySelector("#gantryMusicSearchForm").addEventListener("submit", event => {
