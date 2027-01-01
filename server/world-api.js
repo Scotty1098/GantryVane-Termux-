@@ -228,6 +228,79 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
     })();
   });
 
+
+  // Private device inventory and AI-assisted diagnostics. Hardware commands are never executed here.
+  app.get("/api/devices", authenticate, (req, res) => {
+    const devices = queryAll(db, "SELECT * FROM world_devices WHERE user_id = ? ORDER BY updated_at DESC", [req.user.id]);
+    res.json({ devices: devices.map((row) => ({ id: row.id, name: row.name, deviceType: row.device_type, manufacturer: row.manufacturer, model: row.model, location: row.location, protocol: row.protocol, connectionState: row.connection_state, safetyClass: row.safety_class, metadata: JSON.parse(row.metadata_json || "{}"), createdAt: row.created_at, updatedAt: row.updated_at })) });
+  });
+  app.post("/api/devices", authenticate, (req, res) => {
+    const name = typeof req.body.name === "string" ? req.body.name.trim().slice(0, 100) : "";
+    const deviceType = typeof req.body.deviceType === "string" ? req.body.deviceType.trim() : "";
+    const allowedTypes = new Set(["industrial_robot", "warehouse_robot", "conveyor", "plc", "cnc", "sensor", "tesla_vehicle", "personal_ai_device", "other"]);
+    if (!name || !allowedTypes.has(deviceType)) return res.status(400).json({ error: "A device name and supported device type are required." });
+    const id = newId("device"); const stamp = now();
+    const manufacturer = typeof req.body.manufacturer === "string" ? req.body.manufacturer.trim().slice(0, 100) : "";
+    const model = typeof req.body.model === "string" ? req.body.model.trim().slice(0, 100) : "";
+    const location = typeof req.body.location === "string" ? req.body.location.trim().slice(0, 120) : "";
+    const protocols = ["manual", "simulation", "vendor_api", "edge_gateway", "opcua", "mqtt", "ros2"];
+    const protocol = protocols.includes(req.body.protocol) ? req.body.protocol : "manual";
+    const metadata = req.body.metadata && typeof req.body.metadata === "object" && !Array.isArray(req.body.metadata) ? JSON.stringify(req.body.metadata).slice(0, 4000) : "{}";
+    const connectionState = protocol === "simulation" ? "simulated" : "unconfigured";
+    db.run("INSERT INTO world_devices (id,user_id,name,device_type,manufacturer,model,location,protocol,connection_state,safety_class,metadata_json,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", [id, req.user.id, name, deviceType, manufacturer, model, location, protocol, connectionState, "review_required", metadata, stamp, stamp]);
+    save();
+    res.status(201).json({ device: { id, name, deviceType, manufacturer, model, location, protocol, connectionState, safetyClass: "review_required", metadata: JSON.parse(metadata), createdAt: stamp, updatedAt: stamp } });
+  });
+  app.get("/api/devices/:id/work-orders", authenticate, (req, res) => {
+    const device = queryOne("SELECT id FROM world_devices WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    if (!device) return res.status(404).json({ error: "Device not found." });
+    const rows = queryAll(db, "SELECT * FROM world_device_work_orders WHERE device_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 100", [req.params.id, req.user.id]);
+    res.json({ workOrders: rows.map((row) => ({ id: row.id, kind: row.kind, symptom: row.symptom, status: row.status, diagnosis: row.diagnosis, proposedCode: row.proposed_code, approvalState: row.approval_state, createdAt: row.created_at, updatedAt: row.updated_at })) });
+  });
+  app.post("/api/devices/:id/diagnose", authenticate, async (req, res) => {
+    const device = queryOne("SELECT * FROM world_devices WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    if (!device) return res.status(404).json({ error: "Device not found." });
+    const symptom = typeof req.body.symptom === "string" ? req.body.symptom.trim().slice(0, 3000) : "";
+    if (!symptom) return res.status(400).json({ error: "Describe the symptom or fault evidence." });
+    const kind = req.body.generateCode === true ? "diagnosis_and_code_proposal" : "diagnosis";
+    const id = newId("work"); const stamp = now();
+    db.run("INSERT INTO world_device_work_orders (id,device_id,user_id,kind,symptom,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)", [id, device.id, req.user.id, kind, symptom, "queued", stamp, stamp]);
+    save();
+    res.status(202).json({ workOrder: { id, kind, symptom, status: "queued", approvalState: "not_requested", createdAt: stamp } });
+    void (async () => {
+      try {
+        if (!isAIConfigured()) throw new Error("AI provider unavailable. Configure a server-side AI provider to generate diagnostic reports.");
+        const instructions = [
+          "You are GANTRY Industrial Systems Analyst. Analyse only the supplied user-provided description; no live device telemetry has been connected.",
+          "Do not claim to have accessed the machine, measured signals, or confirmed a fault. Separate observed inputs, hypotheses, confidence, missing evidence, and safe verification steps.",
+          "Treat robots, vehicles, conveyors, PLCs, CNC equipment and machinery as safety-critical. Never provide instructions that bypass interlocks, emergency stops, guarding, safety PLCs, speed/force limits, authentication, or manufacturer protections.",
+          "If code is requested, provide a review-only draft with assumptions, test cases, rollback plan and required qualified human/vendor review. Never execute or deploy code or commands.",
+          "Device: " + device.name + "; type: " + device.device_type + "; manufacturer: " + device.manufacturer + "; model: " + device.model + "; protocol: " + device.protocol + ".",
+          "Reported symptom/evidence: " + symptom,
+          "Return sections: triage and safe-state guidance; likely causes ranked with confidence; missing evidence; non-invasive checks; repair path; code proposal if requested; test and rollback plan; explicit human approval gates."
+        ].join("\n");
+        const report = await completeChat({ instructions, input: [{ role: "user", content: kind === "diagnosis_and_code_proposal" ? "Diagnose this issue and draft code only if a software change is genuinely appropriate. Do not execute it." : "Diagnose this issue and recommend safe checks." }] });
+        if (!report) throw new Error("AI provider returned an empty report.");
+        const fence = String.fromCharCode(96).repeat(3);
+        const start = report.indexOf(fence);
+        const end = start >= 0 ? report.indexOf(fence, start + 3) : -1;
+        const proposedCode = start >= 0 && end > start ? report.slice(start + 3, end).replace(/^[a-zA-Z0-9_+-]*\n/, "").slice(0, 12000) : "";
+        db.run("UPDATE world_device_work_orders SET status='review_required',diagnosis=?,proposed_code=?,updated_at=? WHERE id=? AND user_id=?", [report.slice(0, 18000), proposedCode, now(), id, req.user.id]);
+        save();
+      } catch (error) {
+        db.run("UPDATE world_device_work_orders SET status='failed',diagnosis=?,updated_at=? WHERE id=? AND user_id=?", [error && error.message ? String(error.message).slice(0, 1000) : "Diagnostic failed.", now(), id, req.user.id]);
+        save();
+      }
+    })();
+  });
+  app.post("/api/devices/:id/work-orders/:workId/request-approval", authenticate, (req, res) => {
+    const order = queryOne("SELECT id FROM world_device_work_orders WHERE id = ? AND device_id = ? AND user_id = ?", [req.params.workId, req.params.id, req.user.id]);
+    if (!order) return res.status(404).json({ error: "Work order not found." });
+    db.run("UPDATE world_device_work_orders SET approval_state='pending_human_review',updated_at=? WHERE id=? AND user_id=?", [now(), req.params.workId, req.user.id]);
+    save();
+    res.json({ success: true, approvalState: "pending_human_review", message: "Recorded for human review only. No device command or code was executed." });
+  });
+
   app.get("/api/notes", authenticate, (req, res) => {
     const notes = queryAll(db, `
       SELECT id, title, body, category, created_at, updated_at
