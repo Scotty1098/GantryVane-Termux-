@@ -11,6 +11,7 @@ const { registerAriaGitHubTools } = require('./aria-github-runtime-registration'
 const { createAriaAutonomyWorker } = require('./aria-autonomy-worker');
 const { createCompatibleAgentRunner } = require('./compatible-agent-runner');
 const { resolveAriaProviderStatuses } = require('./aria-provider-registry');
+const { createAriaTaskDispatcher } = require('./aria-task-dispatcher');
 
 function createAriaHostRuntime({
   registerTool,
@@ -28,7 +29,8 @@ function createAriaHostRuntime({
   intervalMs = 5000,
   batchSize = 3,
   onEvent = () => {},
-  providerStatuses = null
+  providerStatuses = null,
+  agentDirectory = []
 } = {}) {
   if (typeof registerTool !== 'function') {
     throw new TypeError('host registerTool function is required');
@@ -60,6 +62,13 @@ function createAriaHostRuntime({
     });
     github = Object.freeze({ ...github, status: 'registered' });
   }
+
+  const resolvedProviderStatuses = providerStatuses || resolveAriaProviderStatuses();
+  const taskDispatcher = createAriaTaskDispatcher({
+    bridge: agentBridge,
+    agentDirectory,
+    providerStatuses: resolvedProviderStatuses
+  });
 
   let effectiveRunner = typeof runAgentTurn === 'function' ? runAgentTurn : null;
   let runnerSource = effectiveRunner ? 'injected_host_runner' : 'unavailable';
@@ -101,7 +110,8 @@ function createAriaHostRuntime({
   function status() {
     return Object.freeze({
       agentId,
-      providers: Object.freeze((providerStatuses || resolveAriaProviderStatuses()).map(item => Object.freeze({ ...item }))),
+      providers: Object.freeze(resolvedProviderStatuses.map(item => Object.freeze({ ...item }))),
+      agentRoutes: taskDispatcher.listRoutes(),
       communication: Object.freeze({
         status: 'registered',
         tools: communication.registered
@@ -121,7 +131,12 @@ function createAriaHostRuntime({
     return autonomy;
   }
 
-  return Object.freeze({ status, stop });
+  return Object.freeze({
+    status,
+    stop,
+    dispatchTask: taskDispatcher.dispatch,
+    listAgentRoutes: taskDispatcher.listRoutes
+  });
 }
 
 module.exports = { createAriaHostRuntime };
