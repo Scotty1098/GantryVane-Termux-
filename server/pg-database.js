@@ -1,7 +1,9 @@
 const { Worker } = require("worker_threads");
 const path = require("path");
+const { isWriteQuery } = require("./pg-retry");
 
 const BUFFER_BYTES = 8 * 1024 * 1024;
+const QUERY_TIMEOUT_MS = 20000;
 
 function translateSql(sql) {
   let text = String(sql || "").trim();
@@ -44,36 +46,81 @@ function splitStatements(sql) {
     .filter(Boolean);
 }
 
+function readPayload(lock, sab) {
+  const length = Atomics.load(lock, 1);
+  return JSON.parse(Buffer.from(new Uint8Array(sab, 8, length)).toString("utf8"));
+}
+
 function openPostgres(connectionString) {
-  const ssl = /localhost|127\.0\.0\.1/.test(connectionString) ? false : { rejectUnauthorized: false };
-  const worker = new Worker(path.join(__dirname, "pg-worker.js"), {
-    workerData: { connectionString, ssl }
-  });
+  const ssl = /localhost|127\.0\.0\.1/.test(connectionString) ? false : { rejectUnauthorized: true };
+  let worker = null;
 
-  const ready = new Promise((resolve, reject) => {
-    worker.once("message", message => {
-      if (message && message.ready) resolve();
-      else reject(new Error(message && message.error ? message.error : "Postgres worker failed to start"));
+  function spawnWorker() {
+    const readySab = new SharedArrayBuffer(8 + 4096);
+    const readyLock = new Int32Array(readySab, 0, 2);
+    const next = new Worker(path.join(__dirname, "pg-worker.js"), {
+      workerData: { connectionString, ssl, readySab }
     });
-    worker.once("error", reject);
-  });
+    next.on("error", error => {
+      console.error("Postgres worker error:", error.message);
+    });
+    const waited = Atomics.wait(readyLock, 0, 0, QUERY_TIMEOUT_MS);
+    if (waited === "timed-out") {
+      next.terminate();
+      throw new Error("Postgres worker failed to start");
+    }
+    const payload = readPayload(readyLock, readySab);
+    if (!payload.ok) {
+      next.terminate();
+      throw new Error(payload.error || "Postgres worker failed to start");
+    }
+    return next;
+  }
 
-  function querySync(sql, params = []) {
-    const translated = translateSql(sql);
-    if (translated.skip) return { rows: [], fields: [], rowCount: 0 };
+  function restartWorker() {
+    const previous = worker;
+    worker = null;
+    if (previous) {
+      try { previous.terminate(); } catch {}
+    }
+    worker = spawnWorker();
+  }
+
+  function runOnce(sql, params, options = {}) {
+    const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : QUERY_TIMEOUT_MS;
     const sab = new SharedArrayBuffer(8 + BUFFER_BYTES);
     const lock = new Int32Array(sab, 0, 2);
     worker.postMessage({
       sab,
-      sql: translated.sql,
-      params: translated.params || params
+      sql,
+      params,
+      retry: options.retry !== false
     });
-    const waited = Atomics.wait(lock, 0, 0, 20000);
-    if (waited === "timed-out") throw new Error("Postgres query timed out");
-    const length = Atomics.load(lock, 1);
-    const payload = JSON.parse(Buffer.from(new Uint8Array(sab, 8, length)).toString("utf8"));
+    const waited = Atomics.wait(lock, 0, 0, timeoutMs);
+    if (waited === "timed-out") {
+      const error = new Error("Postgres query timed out");
+      error.code = "PG_QUERY_TIMEOUT";
+      throw error;
+    }
+    const payload = readPayload(lock, sab);
     if (!payload.ok) throw new Error(payload.error || "Postgres query failed");
     return payload;
+  }
+
+  function querySync(sql, params = [], options = {}) {
+    const translated = translateSql(sql);
+    if (translated.skip) return { rows: [], fields: [], rowCount: 0 };
+    const queryParams = translated.params || params;
+    const allowRestart = options.restart !== false;
+    const allowRetry = options.retry !== false && !isWriteQuery(translated.sql);
+    try {
+      return runOnce(translated.sql, queryParams, { ...options, retry: allowRetry });
+    } catch (error) {
+      if (!error || error.code !== "PG_QUERY_TIMEOUT" || !allowRestart) throw error;
+      restartWorker();
+      if (!allowRetry) throw error;
+      return runOnce(translated.sql, queryParams, { retry: false });
+    }
   }
 
   function resultFromRows(payload) {
@@ -84,6 +131,8 @@ function openPostgres(connectionString) {
       values: payload.rows.map(row => columns.map(column => row[column]))
     }];
   }
+
+  worker = spawnWorker();
 
   const db = {
     run(sql, params = []) {
@@ -99,6 +148,14 @@ function openPostgres(connectionString) {
         last = querySync(statement, params);
       }
       return resultFromRows(last);
+    },
+    probe() {
+      const payload = querySync("SELECT 1 AS ok", [], {
+        timeoutMs: 2000,
+        retry: false,
+        restart: false
+      });
+      return resultFromRows(payload);
     },
     prepare(sql) {
       let bound = [];
@@ -126,11 +183,12 @@ function openPostgres(connectionString) {
       };
     },
     close() {
-      worker.terminate();
+      if (worker) worker.terminate();
+      worker = null;
     }
   };
 
-  return ready.then(() => db);
+  return Promise.resolve(db);
 }
 
 module.exports = { openPostgres, translateSql };

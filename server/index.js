@@ -158,6 +158,32 @@ async function startServer(options = {}) {
     legacyHeaders: false
   });
 
+  const healthLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 30,
+    standardHeaders: true,
+    legacyHeaders: false
+  });
+
+  let healthCache = { at: 0, ok: false };
+
+  function databaseHealthy() {
+    const now = Date.now();
+    if (now - healthCache.at < 8000) return healthCache.ok;
+    try {
+      if (typeof db.probe === "function") db.probe();
+      else {
+        const probe = db.exec("SELECT 1 AS ok");
+        if (!probe.length || !probe[0].values.length) throw new Error("Database check returned no rows");
+      }
+      healthCache = { at: now, ok: true };
+    } catch (error) {
+      console.error("Health check database error:", error.message);
+      healthCache = { at: now, ok: false };
+    }
+    return healthCache.ok;
+  }
+
   function queryOne(sql, params = []) {
     const statement = db.prepare(sql);
     try {
@@ -335,8 +361,18 @@ async function startServer(options = {}) {
     res.json({ ok: true });
   });
 
-  app.get("/api/health", (req, res) => {
+  app.get("/api/health", healthLimiter, (req, res) => {
     const services = optionalEnvStatus();
+    if (!databaseHealthy()) {
+      res.status(503).json({
+        success: false,
+        application: "GANTRY Personal AI",
+        status: "unavailable",
+        database: "unavailable",
+        storage: storage || "ephemeral-sqlite"
+      });
+      return;
+    }
     res.json({
       success: true,
       application: "GANTRY Personal AI",
