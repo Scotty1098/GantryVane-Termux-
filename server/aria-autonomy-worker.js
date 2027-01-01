@@ -48,14 +48,37 @@ function createAriaAutonomyWorker({
             requireApprovalForExternalWrites: true
           }));
           store.complete(item.id, 'aria');
+          const resultSummary = summarize(result);
+          if (claimed.from && typeof store.enqueue === 'function') {
+            store.enqueue({
+              from: 'aria',
+              to: claimed.from,
+              kind: 'result',
+              subject: 'Aria task completed',
+              body: resultSummary,
+              attachments: [],
+              correlationId: claimed.correlationId || item.id
+            });
+          }
           processed += 1;
-          await onEvent({ type: 'task_completed', messageId: item.id, resultSummary: summarize(result) });
+          await onEvent({ type: 'task_completed', messageId: item.id, resultSummary });
         } catch (error) {
           failures += 1;
           store.complete(item.id, 'aria', {
             failed: true,
             errorCode: safeErrorCode(error)
           });
+          if (claimed.from && typeof store.enqueue === 'function') {
+            store.enqueue({
+              from: 'aria',
+              to: claimed.from,
+              kind: 'result',
+              subject: 'Aria task failed',
+              body: 'Task could not be completed. Error code: ' + safeErrorCode(error),
+              attachments: [],
+              correlationId: claimed.correlationId || item.id
+            });
+          }
           await onEvent({ type: 'task_failed', messageId: item.id, errorCode: safeErrorCode(error) });
         }
       }
