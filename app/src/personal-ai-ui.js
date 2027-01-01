@@ -145,6 +145,7 @@ export async function renderPersonalAI(app, profile = {}) {
         <button type="button" data-gantry-tab="phone">Phone</button>
         <button type="button" data-gantry-tab="music">Music Center</button>
         <button type="button" data-gantry-tab="world">AI World</button>
+        <button type="button" data-gantry-tab="team">AI Team</button>
         <button type="button" data-gantry-tab="tools">Tools</button>
       </nav>
       <p id="gantryTimerAlert" class="gantry-timer-alert" hidden></p>
@@ -184,6 +185,23 @@ export async function renderPersonalAI(app, profile = {}) {
         </div>
         <iframe id="gantryWorldPreview" title="Live GANTRY AI World simulation" src="/world/#/world?section=home3d&embedded=personal-ai" loading="lazy" allow="fullscreen; autoplay"></iframe>
         <p class="gantry-small">Simulation view · AI residents and activity are virtual and run inside AI World.</p>
+      </section>
+
+      <section id="gantryTeamPanel" class="gantry-service-panel" hidden aria-label="AI Collaboration Team">
+        <div class="gantry-world-command-heading">
+          <div><h2>AI Collaboration Team</h2><p>Assign your AI specialists, run a shared task, and review their proposals.</p></div>
+          <span class="gantry-small">Human approval required for consequential actions</span>
+        </div>
+        <div class="gantry-panel" id="gantryCollaborationPanel">
+          <p>Choose configured specialists, submit a task, and inspect each agent's output.</p>
+          <div id="gantryCollaborationAgents" class="gantry-small" aria-live="polite">Loading AI team...</div>
+          <form id="gantryCollaborationForm">
+            <textarea id="gantryCollaborationTask" rows="4" maxlength="4000" placeholder="Describe a task for GANTRY Analyst and GANTRY Reviewer" required></textarea>
+            <button id="gantryCollaborationRun" type="submit">Run AI Team</button>
+          </form>
+          <p id="gantryCollaborationStatus" class="gantry-small" aria-live="polite"></p>
+          <div id="gantryCollaborationResult" aria-live="polite"></div>
+        </div>
       </section>
 
       <section id="gantryPhonePanel" class="gantry-service-panel" hidden aria-label="GANTRY Phone">
@@ -260,17 +278,7 @@ export async function renderPersonalAI(app, profile = {}) {
           </select>
           <input id="gantryLanguage" type="text" maxlength="80" placeholder="Target language, e.g. Spanish">
 
-          <h3>AI Collaboration Team</h3>
-          <div class="gantry-panel" id="gantryCollaborationPanel">
-            <p>Assign your AI specialists, submit a task, and review their proposals.</p>
-            <div id="gantryCollaborationAgents" class="gantry-small" aria-live="polite">Loading AI team...</div>
-            <form id="gantryCollaborationForm">
-              <textarea id="gantryCollaborationTask" rows="3" maxlength="4000" placeholder="Describe a task for GANTRY Analyst and GANTRY Reviewer" required></textarea>
-              <button id="gantryCollaborationRun" type="submit">Run AI Team</button>
-            </form>
-            <p id="gantryCollaborationStatus" class="gantry-small" aria-live="polite"></p>
-            <div id="gantryCollaborationResult" aria-live="polite"></div>
-          </div>
+
           <h3>Personal Systems</h3>
           <div class="gantry-panel">
             <strong>Personal Memory</strong>
@@ -434,6 +442,7 @@ export async function renderPersonalAI(app, profile = {}) {
     const bluetooth = document.querySelector("#gantryBluetoothHost");
     const tools = document.querySelector(".gantry-sidebar");
     const world = document.querySelector("#gantryWorldPanel");
+    const team = document.querySelector("#gantryTeamPanel");
     const phone = document.querySelector("#gantryPhonePanel");
     const music = document.querySelector("#gantryMusicPanel");
     const workshops = document.querySelector("#gantryWorkshops");
@@ -453,6 +462,7 @@ export async function renderPersonalAI(app, profile = {}) {
       if (panel) panel.hidden = tab !== name;
     });
     if (world) world.hidden = tab !== "world";
+    if (team) team.hidden = tab !== "team";
     if (phone) phone.hidden = tab !== "phone";
     if (music) music.hidden = tab !== "music";
     if (workshops) workshops.hidden = tab !== "workshops";
