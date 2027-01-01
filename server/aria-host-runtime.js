@@ -78,7 +78,8 @@ function createAriaHostRuntime({
 
   const changeReviewGate = createAriaChangeReviewGate({
     executeApprovedChange,
-    audit: auditChangeReview
+    audit: auditChangeReview,
+    authorizedAgentIds: agentDirectory.filter(item => item && item.enabled === true).map(item => item.agentId)
   });
 
   const multiAgentCoordinator = createAriaMultiAgentCoordinator({
@@ -155,6 +156,7 @@ function createAriaHostRuntime({
     dispatchMultiAgentTask: multiAgentCoordinator.dispatchRound,
     collectMultiAgentResults: multiAgentCoordinator.collectRound,
     proposeChange: changeReviewGate.propose,
+    stageAgentPatch: changeReviewGate.stageAgentPatch,
     recordChangeReview: changeReviewGate.recordReview,
     prepareChangeApproval: changeReviewGate.prepareApproval,
     approveAndApplyChange: changeReviewGate.approveAndApply,
