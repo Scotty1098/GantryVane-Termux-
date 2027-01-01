@@ -11,5 +11,5 @@ test("rejects missing, blank, oversized, and control-character names", () => {
   assert.equal(normalizeDisplayName(undefined), null);
   assert.equal(normalizeDisplayName("   "), null);
   assert.equal(normalizeDisplayName("x".repeat(81)), null);
-  assert.equal(normalizeDisplayName("Scott\\nTitus"), null);
+  assert.equal(normalizeDisplayName("Scott\nTitus"), null);
 });
