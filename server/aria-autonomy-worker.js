@@ -32,7 +32,7 @@ function createAriaAutonomyWorker({
   let failures = 0;
 
   async function tick() {
-    if (!running || inFlight) return;
+    if ((!running && !enabled) || inFlight) return;
     inFlight = true;
     lastTickAt = new Date().toISOString();
     try {
