@@ -23,7 +23,7 @@ async function withCleanAgentEnv(run) {
   }
 }
 
-test("collaboration agents do not become configured without explicit independent credentials and models", () => {
+test("collaboration agents do not become configured without explicit independent credentials and models", async () => {
   await withCleanAgentEnv(() => {
     const agents = getCollaborationAgents();
     assert.equal(agents.length, 2);
@@ -42,8 +42,8 @@ test("collaboration reports unavailable when no independent agent is configured"
   });
 });
 
-test("an agent model is required before credentials are considered usable", () => {
-  withCleanAgentEnv(() => {
+test("an agent model is required before credentials are considered usable", async () => {
+  await withCleanAgentEnv(() => {
     process.env.GANTRY_AGENT_A_API_KEY = "test-only-placeholder";
     process.env.GANTRY_AGENT_A_BASE_URL = "https://example.invalid/v1";
     const agents = getCollaborationAgents();
