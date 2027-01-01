@@ -80,7 +80,7 @@ function getRunnableSteps(plan, completedIds = []) {
   if (!plan || !Array.isArray(plan.steps)) throw new TypeError('normalized plan is required');
   const completed = new Set(completedIds);
   return Object.freeze(plan.steps
-    .filter(step => step.status === 'pending' && step.dependsOn.every(id => completed.has(id)))
+    .filter(step => step.status === 'pending' && !completed.has(step.id) && step.dependsOn.every(id => completed.has(id)))
     .map(step => step.id));
 }
 
