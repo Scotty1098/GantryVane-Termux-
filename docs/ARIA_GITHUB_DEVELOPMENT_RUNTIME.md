@@ -28,6 +28,12 @@ The binder exposes:
 
 The binder validates paths and limits writes to `gantry/aria-*` or `handoff/aria-*` branches. Draft PR requests are marked draft-only. It does not expose merge, deployment, Actions, secrets, repository administration, or production database operations.
 
+## Runtime registration adapter
+
+The host-facing registration adapter is implemented in `server/aria-github-runtime-registration.js`. A trusted host calls `registerAriaGitHubTools({ registerTool, bridge, isWriteApproved })` during agent-runtime startup. The adapter registers six structured tool definitions and routes each handler through the credential-free binder and trusted executor. Tool schemas reject undeclared properties and bound input sizes.
+
+The host must supply its own `registerTool` implementation and an already-authorized bridge instance. This module does not create a GitHub connection, discover credentials, or register itself in an external Aria deployment. The registration callback is an integration seam; live host registration still requires a real runtime and an end-to-end verification.
+
 ## Host integration requirement
 
 The binder is a tool contract, not a GitHub connection by itself. The trusted host must register these tool definitions with Aria's orchestration runtime and implement the executor using its own GitHub connection. If no executor is registered, the tools are unavailable; do not report Aria as connected.
