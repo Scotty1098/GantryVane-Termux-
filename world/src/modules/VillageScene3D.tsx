@@ -59,7 +59,15 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
     let yaw = -0.62
     let pitch = 0.82
     let distance = 60
+    let walkMode = false
+    const pressedKeys = new Set<string>()
     const placeCamera = () => {
+      if (walkMode) {
+        camera.position.copy(target)
+        const direction = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))
+        camera.lookAt(target.clone().add(direction))
+        return
+      }
       camera.position.set(
         target.x + Math.sin(yaw) * Math.cos(pitch) * distance,
         target.y + Math.sin(pitch) * distance,
@@ -67,6 +75,28 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
       )
       camera.lookAt(target)
     }
+    const isTypingTarget = (element: EventTarget | null) => element instanceof HTMLElement &&
+      (element.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName))
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isTypingTarget(event.target)) return
+      if (event.key.toLowerCase() === 'v' && !event.repeat) {
+        walkMode = !walkMode
+        if (walkMode) { target.set(0, 1.65, 0); yaw = -0.62; pitch = 0 }
+        else { target.set(0, 0, 0); pitch = 0.82; distance = 60 }
+        placeCamera()
+        return
+      }
+      const key = event.key.toLowerCase()
+      if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key)) {
+        pressedKeys.add(key)
+        if (walkMode) event.preventDefault()
+      }
+    }
+    const onKeyUp = (event: KeyboardEvent) => { pressedKeys.delete(event.key.toLowerCase()) }
+    const onBlur = () => { pressedKeys.clear() }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
 
     const hemi = new THREE.HemisphereLight(0xe6f5ff, 0x536b45, 2.1)
     scene.add(hemi)
@@ -177,6 +207,22 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
       roof.scale.set(1, 0.75, 1)
       roof.castShadow = true
       building.add(roof)
+      const entranceData = {
+        row, col, kind,
+        label: kind.replace(/[-_]/g, ' ').replace(/^./, (letter) => letter.toUpperCase()),
+      } satisfies SelectedWorldObject
+      const doorMat = new THREE.MeshStandardMaterial({ color: 0x273b48, roughness: 0.72 })
+      const door = new THREE.Mesh(new THREE.BoxGeometry(Math.min(0.72, w * 0.32), Math.min(1.35, h * 0.48), 0.09), doorMat)
+      door.position.set(0, Math.min(1.35, h * 0.48) / 2 + 0.08, d / 2 + 0.045)
+      door.userData.worldObject = entranceData
+      building.add(door)
+      const entryLight = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.12, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0x9ce9d0, emissive: 0x397f68, emissiveIntensity: 0.8 }),
+      )
+      entryLight.position.set(Math.min(0.55, w * 0.3), 1.55, d / 2 + 0.06)
+      entryLight.userData.worldObject = entranceData
+      building.add(entryLight)
       const windowMat = new THREE.MeshStandardMaterial({ color: 0x9ed5df, emissive: 0x19333a, roughness: 0.35 })
       for (const side of [-1, 1]) {
         const window = new THREE.Mesh(new THREE.BoxGeometry(highRise ? 0.24 : 0.34, highRise ? 0.28 : 0.38, 0.035), windowMat)
@@ -507,6 +553,15 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
         agent.group.rotation.y = -Math.sin(angle) * 0.45
         agent.group.position.y = 0.12 + Math.abs(Math.sin(angle * 3.2)) * 0.025
       })
+      if (walkMode && pressedKeys.size) {
+        const forward = Number(pressedKeys.has('w') || pressedKeys.has('arrowup')) - Number(pressedKeys.has('s') || pressedKeys.has('arrowdown'))
+        const strafe = Number(pressedKeys.has('d') || pressedKeys.has('arrowright')) - Number(pressedKeys.has('a') || pressedKeys.has('arrowleft'))
+        const length = Math.hypot(forward, strafe) || 1
+        const step = 7.5 * delta / length
+        target.x = Math.max(-width * 1.25, Math.min(width * 1.25, target.x + (-Math.sin(yaw) * forward + Math.cos(yaw) * strafe) * step))
+        target.z = Math.max(-depth * 1.25, Math.min(depth * 1.25, target.z + (-Math.cos(yaw) * forward - Math.sin(yaw) * strafe) * step))
+        placeCamera()
+      }
       const xrSession = renderer.xr.getSession() as unknown as { inputSources?: Array<{ handedness?: string; gamepad?: Gamepad | null }> } | null
       const xrSources = xrSession?.inputSources ?? []
       const leftXRPad = xrSources.find((source) => source.handedness === 'left')?.gamepad
@@ -568,6 +623,9 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
       renderer.domElement.removeEventListener('pointerup', up)
       renderer.domElement.removeEventListener('pointercancel', cancel)
       renderer.domElement.removeEventListener('wheel', wheel)
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh) {
           object.geometry.dispose()
@@ -599,8 +657,8 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
 
   return (
     <div className="village-3d-shell">
-      <div ref={hostRef} className="village-3d-canvas" aria-label="Interactive town and city environment with a dense urban center and surrounding neighborhoods. Drag to orbit and scroll to zoom. In VR, point a controller and press its select trigger to highlight an object; use thumbsticks to move and look." />
-      <div className="village-3d-hint">GANTRY NEW EARTH · living city preview · animated traffic and pedestrian agents · drag to orbit · pinch or scroll to zoom · gamepad and VR controls supported</div>
+      <div ref={hostRef} className="village-3d-canvas" aria-label="Interactive town and city environment. Drag to orbit and scroll to zoom; press V to toggle first-person walking, then use WASD or arrow keys. In VR, use thumbsticks to move and look." />
+      <div className="village-3d-hint">GANTRY NEW EARTH · explore the city · press V for first-person walking · WASD / arrow keys to move · drag to look · gamepad and VR controls supported</div>
     </div>
   )
 }

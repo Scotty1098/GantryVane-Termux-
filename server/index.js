@@ -56,7 +56,7 @@ const { registerWorldApi } = require("./world-api");
 const { registerWorldKnowledge } = require("./world-knowledge");
 const { attachWorldPresence } = require("./world-presence");
 
-const DEFAULT_AI_WORLD_URL = "https://golden-tundra-5c24.apps.grok.bot";
+const DEFAULT_AI_WORLD_URL = "/world/";
 
 function getAIWorldUrl() {
   const value = typeof process.env.AI_WORLD_URL === "string"

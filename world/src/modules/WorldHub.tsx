@@ -117,9 +117,14 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const [vrImmersive, setVrImmersive] = useState(false)
   const [xrSession, setXrSession] = useState<WorldXRSession | null>(null)
   const [selectedWorldObject, setSelectedWorldObject] = useState<SelectedWorldObject | null>(null)
+  const [enteredBuilding, setEnteredBuilding] = useState<SelectedWorldObject | null>(null)
   useEffect(() => {
     setSelectedWorldObject(null)
+    setEnteredBuilding(null)
   }, [world.activeSettlementId, world.tiles])
+  useEffect(() => {
+    setEnteredBuilding(null)
+  }, [selectedWorldObject?.row, selectedWorldObject?.col, selectedWorldObject?.kind])
   const [vrSnap, setVrSnap] = useState(true)
   const [vrVignette, setVrVignette] = useState(true)
   const vrHost = useRef<HTMLDivElement | null>(null)
@@ -1501,6 +1506,12 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
           </div>
           <span>World object: {selectedWorldObject.kind}</span>
           <span>Tile position: row {selectedWorldObject.row + 1}, column {selectedWorldObject.col + 1}</span>
+          <div className="row" aria-label="Building access">
+            <button className="primary" onClick={() => {
+              setEnteredBuilding(selectedWorldObject)
+              setStatus(`Entered the simulated interior of ${selectedWorldObject.label}.`)
+            }}>Enter building</button>
+          </div>
           <div className="row" aria-label="Available object actions">
             {selectedWorldObject.kind === 'school' && (
               <button className="primary" onClick={() => {
@@ -1554,6 +1565,28 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
           {!['school', 'workshop', 'market', 'restaurant', 'hall', 'terminal', 'runway', 'hangar', 'seaplane', 'bank', 'clinic', 'hospital', 'laboratory', 'lab', 'research'].includes(selectedWorldObject.kind) && (
             <p className="muted">This object is available for inspection. A dedicated simulation action is not connected yet.</p>
           )}
+        </section>
+      )}
+      {enteredBuilding && (
+        <section className="card stack" aria-label={`Interior of ${enteredBuilding.label}`}>
+          <div className="row">
+            <div>
+              <strong>{enteredBuilding.label} · Interior</strong>
+              <p className="muted">Interactive interior prototype · local AI World simulation</p>
+            </div>
+            <button className="ghost" onClick={() => setEnteredBuilding(null)}>Exit building</button>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.65rem', padding: '0.8rem', borderRadius: '14px', background: 'linear-gradient(145deg, #182a35, #0d1822)', border: '1px solid #466071' }}>
+            <div style={{ gridColumn: '1 / -1', padding: '0.8rem', minHeight: '76px', border: '1px solid #628294', borderRadius: '10px', background: 'linear-gradient(135deg, #263f4b, #1b2c37)' }}>
+              <strong> Main room</strong>
+              <p className="muted">Explore the space and interact with its stations.</p>
+            </div>
+            <button className="tab" onClick={() => setStatus(`You inspected the front desk inside ${enteredBuilding.label}.`)}>Front desk</button>
+            <button className="tab" onClick={() => setStatus(`You inspected the work area inside ${enteredBuilding.label}.`)}>Work area</button>
+            <button className="tab" onClick={() => setStatus(`You inspected the community room inside ${enteredBuilding.label}.`)}>Community room</button>
+            <button className="tab" onClick={() => setStatus(`You inspected the technology station inside ${enteredBuilding.label}.`)}>Technology station</button>
+          </div>
+          <p className="muted">This is the first interactive interior layout. Furnished 3D rooms, AI occupants, and persistent multiplayer interior state are future build steps.</p>
         </section>
       )}
       <canvas
