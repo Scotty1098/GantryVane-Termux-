@@ -295,8 +295,10 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
     save();
     const agents = allAgents.map(agent => ({
       id: agent.id, name: agent.name, role: agent.role || "specialist",
-      adapter: agent.config?.adapter || "openai-compatible",
-      status: agent.config ? "configured" : "unavailable",
+      adapter: agent.adapter || agent.config?.adapter || "unknown",
+      status: agent.status || (agent.config ? "configured_unverified" : "not_configured"),
+      configured: Boolean(agent.config),
+      liveVerified: false,
       assigned: assignedIds.has(agent.id)
     }));
     res.json({ success: true, agents, registryMode: process.env.GANTRY_AGENT_REGISTRY_JSON ? "custom" : "default" });
