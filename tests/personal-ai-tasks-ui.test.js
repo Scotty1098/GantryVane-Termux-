@@ -31,10 +31,17 @@ test("task and reminder controls cover their supported lifecycle", () => {
   assert.match(controller, /method:\s*"DELETE"/);
 });
 
-test("reminder UI does not claim notification delivery is active", () => {
+test("Android reminders can schedule and cancel local notifications without claiming browser background delivery", () => {
+  assert.match(controller, /@capacitor\/local-notifications/);
+  assert.match(controller, /checkPermissions\(\)/);
+  assert.match(controller, /requestPermissions\(\)/);
+  assert.match(controller, /LocalNotifications/);
+  assert.match(controller, /scheduleReminderNotification/);
+  assert.match(controller, /cancelReminderNotification/);
+  assert.match(controller, /gv_reminder_notifications_enabled/);
+  assert.match(ui, /Android app users can enable local reminder notifications/);
+  assert.match(ui, /background alerts are not supported there/);
   assert.match(controller, /delivery === "scheduled-record-only"/);
-  assert.match(controller, /delivery is not active yet/);
-  assert.match(ui, /does not deliver notifications or guarantee an alert/);
 });
 
 test("Personal AI exposes the multi-agent collaboration workspace", () => {
