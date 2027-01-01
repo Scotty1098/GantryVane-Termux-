@@ -79,6 +79,7 @@ import { WorldPrinterSupport } from './WorldPrinterSupport'
 import { SolarSystem3D } from './SolarSystem3D'
 import { PathfinderShip3D } from './PathfinderShip3D'
 import { PathfinderInterior3D } from './PathfinderInterior3D'
+import { PlanetSurface3D } from './PlanetSurface3D'
 
 type ViewId = 'village' | 'region' | 'globe' | 'space'
 type SpaceTab = 'solar' | 'other' | 'galaxies' | 'ship' | 'systems'
@@ -144,6 +145,8 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const [selectedGalaxyId, setSelectedGalaxyId] = useState('milky-way')
   const [pathfinderDeck, setPathfinderDeck] = useState('Bridge')
   const [selectedPlanetDestination, setSelectedPlanetDestination] = useState('europa')
+  const [planetSurveySite, setPlanetSurveySite] = useState('Landing Zone Alpha')
+  const [planetScanCount, setPlanetScanCount] = useState(0)
   const [pathfinderMission, setPathfinderMission] = useState<string | null>(null)
   const [pathfinderMissionPhase, setPathfinderMissionPhase] = useState<'idle' | 'briefed' | 'underway' | 'completed'>('idle')
   const [pathfinderElapsed, setPathfinderElapsed] = useState(0)
@@ -2554,6 +2557,18 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
                     <p style={{margin:0}}>{destination.environment}</p>
                     <div><strong>Science context</strong><p style={{margin:'.25rem 0 0'}}>{destination.science}</p></div>
                     <div><strong>Simulated mission objective</strong><p style={{margin:'.25rem 0 0'}}>{destination.objective}</p></div>
+                    <div className="stack">
+                      <strong>Surface landing zone · illustrative 3D environment</strong>
+                      <p className="muted">A fictional gameplay scene inspired by the destination's broad environment. It is not a real terrain map, landing-site recommendation, or NASA data product. Drag to look around and scroll to zoom.</p>
+                      <div className="row">
+                        {['Landing Zone Alpha','Ridge Survey','Crater Traverse'].map((site)=><button key={site} className={planetSurveySite===site?'chip active':'chip'} onClick={()=>setPlanetSurveySite(site)}>{site}</button>)}
+                      </div>
+                      <PlanetSurface3D destinationId={destination.id} site={planetSurveySite}/>
+                      <div className="row" style={{justifyContent:'space-between',alignItems:'center'}}>
+                        <span className="muted">Survey scans logged: {planetScanCount}</span>
+                        <button className="tab" onClick={()=>{setPlanetScanCount((count)=>count+1);setFieldCard(`Simulated surface scan at ${destination.name} · ${planetSurveySite}. Terrain and science observations are fictional gameplay results, not real measurements.`);setStatus(`Recorded simulated surface scan: ${destination.name} · ${planetSurveySite}.`);recordEvent('Space','Surface Survey',`Logged a simulated scan at ${destination.name}, ${planetSurveySite}.`)}}>Run surface scan</button>
+                      </div>
+                    </div>
                     <button className="primary" onClick={()=>{const mission=`Survey ${destination.name}`;setPathfinderMission(mission);setPathfinderElapsed(0);setPathfinderMissionPhase('briefed');logPathfinderMission(mission,'Briefed');setSpaceTab('ship');setGantryGuideOpen(true);setGantryGuideReply(`Pathfinder briefing prepared for ${destination.name}, orbiting ${destination.parent}. Science context: ${destination.science} Objective: ${destination.objective} This is simulated exploration gameplay.`);setStatus(`Pathfinder mission briefed: ${mission}.`);recordEvent('Space','Planetary Mission',`Prepared simulated survey of ${destination.name}.`)}}>Prepare Pathfinder mission</button>
                   </article>
                 })()}
