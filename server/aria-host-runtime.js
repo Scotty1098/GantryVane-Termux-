@@ -79,7 +79,9 @@ function createAriaHostRuntime({
     github = Object.freeze({ ...github, status: 'registered' });
   }
 
-  const resolvedProviderStatuses = providerStatuses || resolveAriaProviderStatuses();
+  const resolvedProviderStatuses = providerStatuses || resolveAriaProviderStatuses({
+    env: openaiProviderOptions && openaiProviderOptions.env ? openaiProviderOptions.env : process.env
+  });
   const taskDispatcher = createAriaTaskDispatcher({
     bridge: agentBridge,
     messageStore,
