@@ -1389,7 +1389,12 @@ async function agencyAccessPage() {
     const memberships = result.memberships || [];
 
     if (!memberships.length) {
-      message.textContent = "Your account does not currently have an active agency membership. An authorized agency administrator must invite you.";
+      message.textContent = "Your GANTRY account is active, but it does not currently have an agency membership. You can still use your own GANTRY Personal AI. An authorized agency administrator must separately invite you to an agency workspace.";
+      const personalAIButton = document.createElement("button");
+      personalAIButton.type = "button";
+      personalAIButton.textContent = "Open My Personal AI";
+      personalAIButton.addEventListener("click", () => { location.hash = "gantry"; });
+      list.appendChild(personalAIButton);
       return;
     }
 
@@ -1468,13 +1473,13 @@ function accountPage(id, mode) {
     </header>
     <button data-route="home">← Main Dashboard</button>
     <main>
-      <h2>${mode === "register" ? "Create Your Personal AI Account" : "Sign In"}</h2>
+      <h2>${mode === "register" ? "Create Your GANTRY Account & Personal AI" : "Sign In"}</h2>
       ${id === "agency" ? `
         <p class="muted">${selectedOrganization} GANTRY demo portal. Sign-in checks your existing GANTRY agency membership; it does not authenticate with or connect to the external organization.</p>
       ` : ""}
 
       ${mode === "register" && isPersonalAI ? `
-        <p>Create your own private GANTRY Personal AI account. The app is free, with no subscriptions or in-app purchases.</p>
+        <p>Create your own private GANTRY account and your own Personal AI. Every person gets an individual account, AI profile, and private conversations. Your Personal AI is separate from any government, military, law-enforcement, NASA, or SpaceX membership.</p>
         <p class="gantry-small"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
         <form id="accountForm">
           <input id="accountEmail" type="email"
