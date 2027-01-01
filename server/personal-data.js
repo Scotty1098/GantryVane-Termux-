@@ -121,10 +121,10 @@ function registerPersonalDataRoutes(app, { db, save, queryOne, authenticate }) {
       return res.status(400).json({ success: false, error: "File content must be valid base64" });
     }
 
-    if (!buffer.length || buffer.length > 400 * 1024) {
+    if (!buffer.length || buffer.length > 8 * 1024 * 1024) {
       return res.status(400).json({
         success: false,
-        error: "Files must be between 1 byte and 400 KB"
+        error: "Files must be between 1 byte and 8 MB"
       });
     }
 
