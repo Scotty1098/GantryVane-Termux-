@@ -19,10 +19,9 @@ function normalizeResearchResults(results, { maxResults = MAX_RESULTS } = {}) {
     try { url = new URL(item.url); } catch { continue; }
     if (url.protocol !== 'https:' || url.username || url.password) continue;
     const hostname = url.hostname.toLowerCase();
-    if (!hostname || hostname === 'localhost' || hostname.endsWith('.localhost') ||
-        hostname.endsWith('.local') || hostname === '127.0.0.1' || hostname === '::1' ||
-        /^10\./.test(hostname) || /^192\.168\./.test(hostname) ||
-        /^172\.(1[6-9]|2\d|3[01])\./.test(hostname)) continue;
+    const ipHost = hostname.replace(/^\[|\]$/g, '');
+    if (!hostname || net.isIP(ipHost) !== 0 || hostname === 'localhost' ||
+        hostname.endsWith('.localhost') || hostname.endsWith('.local')) continue;
     const canonical = url.toString();
     if (seen.has(canonical)) continue;
     seen.add(canonical);
