@@ -190,6 +190,9 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
       const data=await response.json()
       if(!response.ok) throw new Error(data.error||'Research sync failed.')
       setSharedResearchRecords((current)=>[data.record,...current].slice(0,200))
+      if(type==='instrument_run')setInstrumentReadings((current)=>[payload as unknown as typeof current[number],...current.filter((item)=>item.id!==payload.id)].slice(0,100))
+      if(type==='field_record')setScienceRecords((current)=>[payload as unknown as typeof current[number],...current.filter((item)=>item.id!==payload.id)].slice(0,100))
+      if(type==='experiment')setExperimentRuns((current)=>[payload as unknown as typeof current[number],...current.filter((item)=>item.id!==payload.id)].slice(0,100))
       setResearchSyncStatus('Synced to your authenticated GANTRY account.')
     } catch(error) { setResearchSyncStatus(error instanceof Error?error.message:'Research sync unavailable; local record retained.') }
   }
@@ -198,7 +201,14 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
     if(!token)return
     let active=true
     fetch('/api/research/records',{headers:{Authorization:`Bearer ${token}`}})
-      .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load shared records.');if(active){setSharedResearchRecords(data.records||[]);setResearchSyncStatus('Connected to your authenticated GANTRY research workspace.')}})
+      .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load shared records.');if(active){
+        const records=data.records||[]
+        setSharedResearchRecords(records)
+        setInstrumentReadings(records.filter((item:{type:string})=>item.type==='instrument_run').map((item:{payload:Record<string,unknown>})=>item.payload as unknown as typeof instrumentReadings[number]))
+        setScienceRecords(records.filter((item:{type:string})=>item.type==='field_record').map((item:{payload:Record<string,unknown>})=>item.payload as unknown as typeof scienceRecords[number]))
+        setExperimentRuns(records.filter((item:{type:string})=>item.type==='experiment').map((item:{payload:Record<string,unknown>})=>item.payload as unknown as typeof experimentRuns[number]))
+        setResearchSyncStatus('Connected: private research records loaded from your authenticated GANTRY account.')
+      }})
       .catch(error=>{if(active)setResearchSyncStatus(error instanceof Error?error.message:'Research sync unavailable.')})
     return()=>{active=false}
   },[])
