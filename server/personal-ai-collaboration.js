@@ -56,7 +56,7 @@ function getCollaborationAgents() {
     prompt: agent.prompt,
     config: configFromEnvironment(agent),
     adapter: agent.adapter,
-    status: agent.id === "antigravity" ? "unavailable" : configFromEnvironment(agent) ? "configured_unverified" : "not_configured"
+    status: configFromEnvironment(agent) ? "configured_unverified" : agent.id === "antigravity" ? "unavailable" : "not_configured"
   }));
 }
 
