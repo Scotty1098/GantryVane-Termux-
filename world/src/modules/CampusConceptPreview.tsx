@@ -192,6 +192,25 @@ export function CampusConceptPreview({ project }: { project: CampusProject }) {
             <path d="M315 180 L348 199 L338 205 L305 186 Z" fill="#d9e3e2" stroke="#7e9294" strokeWidth="1" />
             <path d="M312 180 L323 174 L356 193 L345 199 Z" fill="#b8d7e2" stroke="#eaf8fc" strokeWidth="1" />
           </g>
+          <g aria-label="Emergency drop-off and service access">
+            <path d="M375 162 L405 145 L427 158 L397 175 Z" fill="#7c4b42" stroke="#f0c4ad" strokeWidth="1.2" />
+            <path d="M389 157 L403 149 L417 157 L403 165 Z" fill="#f4e8d7" stroke="#fff" strokeWidth="1" />
+            <path d="M403 149 L403 165 M396 157 L410 157" stroke="#b54d45" strokeWidth="2" />
+            <path d="M399 177 L417 187 L425 182 L407 172" fill="none" stroke="#e7d8ad" strokeWidth="2" strokeDasharray="3 2" />
+            <text x="403" y="140" fill="#f4e8d7" fontSize="7" fontWeight="700" textAnchor="middle">EMERGENCY</text>
+          </g>
+          <g aria-label="Helipad concept">
+            <ellipse cx="125" cy="75" rx="24" ry="13" fill="#56636a" stroke="#dce8e9" strokeWidth="1.2" />
+            <ellipse cx="125" cy="75" rx="17" ry="8" fill="none" stroke="#f3f5e9" strokeWidth="1" />
+            <text x="125" y="79" fill="#ffffff" fontSize="10" fontWeight="700" textAnchor="middle">H</text>
+            <path d="M125 88 L125 102" stroke="#e9e6c8" strokeWidth="2" strokeDasharray="3 3" />
+            <text x="125" y="61" fill="#f4e8d7" fontSize="7" fontWeight="700" textAnchor="middle">HELIPAD</text>
+          </g>
+          <g aria-label="Pedestrian walkways" fill="none" stroke="#e5dfc5" strokeWidth="3" strokeLinecap="round" opacity=".9">
+            <path d="M205 205 L235 187 L260 202 L285 188" />
+            <path d="M285 188 L307 201 L326 190" />
+            <path d="M165 112 L184 123 L202 112" />
+          </g>
           <g fill="#78a66d" stroke="#c3dfa6" strokeWidth="1.2">
             <circle cx="75" cy="115" r="8"/><circle cx="92" cy="126" r="6"/><circle cx="430" cy="91" r="8"/>
             <circle cx="448" cy="105" r="6"/><circle cx="175" cy="255" r="7"/><circle cx="194" cy="262" r="6"/>
