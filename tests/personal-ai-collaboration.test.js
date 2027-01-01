@@ -363,13 +363,14 @@ test("a collaboration task accepts one final human review and rejects a contradi
     getHandlers[0]({ params: { id: "8" }, user: { id: 41 } }, ownDetailsResponse, () =>
       getHandlers[1]({ params: { id: "8" }, user: { id: 41 } }, ownDetailsResponse));
     assert.equal(ownDetailsResponse.statusCode, 200);
-    assert.equal(ownDetailsResponse.payload.auditTrail.length, 2);
+    assert.equal(ownDetailsResponse.payload.auditTrail.length, 3);
     assert.deepEqual(ownDetailsResponse.payload.auditTrail[0], {
       event: "task_created",
       details: { characterCount: 21 },
       createdAt: ownDetailsResponse.payload.auditTrail[0].createdAt
     });
     assert.equal(ownDetailsResponse.payload.auditTrail[1].details.agentId, "analyst");
+    assert.equal(ownDetailsResponse.payload.auditTrail[2].event, "human_review_recorded");
 
     const foreignHistoryResponse = response();
     const foreignHistoryRequest = { query: { limit: "30" }, user: { id: 42 }, testUserId: 42 };
