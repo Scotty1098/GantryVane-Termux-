@@ -24,7 +24,7 @@ test('registers messaging, inbox, capability discovery and invocation tools', as
     bridge,
     agentId: 'aria'
   });
-  assert.equal(tools.length, 4);
+  assert.equal(tools.length, 6);
   assert.deepEqual(result.registered, AGENT_TOOL_DEFINITIONS.map(item => item.name));
   const send = tools.find(item => item.name === 'agent.send_message');
   const sent = await send.handler({ to: 'chatgpt', kind: 'task', body: 'Please review this.' });
