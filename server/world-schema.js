@@ -55,6 +55,21 @@ function ensureWorldSchema(db, save) {
     );
     CREATE INDEX IF NOT EXISTS idx_research_versions_owner_record
       ON world_research_versions(user_id, record_id, version_number DESC);
+    CREATE TABLE IF NOT EXISTS world_ai_assignments (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      agent_name TEXT NOT NULL,
+      country TEXT NOT NULL,
+      focus TEXT NOT NULL,
+      status TEXT NOT NULL,
+      report_text TEXT NOT NULL DEFAULT '',
+      error_text TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_world_ai_assignments_owner_updated
+      ON world_ai_assignments(user_id, updated_at DESC);
     CREATE TABLE IF NOT EXISTS world_prefs (
       user_id INTEGER PRIMARY KEY,
       prefs_json TEXT NOT NULL DEFAULT '{}',
