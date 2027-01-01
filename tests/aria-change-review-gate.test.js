@@ -97,3 +97,26 @@ test('rejects paths outside isolated Aria development branches', () => {
     content: 'x', message: 'No'
   }), /isolated Aria/);
 });
+
+test('only registered specialist agents can stage attributed patches', () => {
+  const gate = createAriaChangeReviewGate({
+    authorizedAgentIds: ['grok-reviewer', 'gemini-analyst']
+  });
+  const denied = gate.stageAgentPatch({
+    agentId: 'unknown-agent',
+    branch: 'gantry/aria-review-demo',
+    path: 'server/example.js',
+    content: 'module.exports = false;',
+    message: 'Untrusted patch'
+  });
+  assert.equal(denied.status, 'agent_not_authorized_to_propose');
+  const accepted = gate.stageAgentPatch({
+    agentId: 'grok-reviewer',
+    branch: 'gantry/aria-review-demo',
+    path: 'server/example.js',
+    content: 'module.exports = true;',
+    message: 'Specialist patch'
+  });
+  assert.equal(accepted.ok, true);
+  assert.equal(accepted.proposal.author, 'grok-reviewer');
+});
