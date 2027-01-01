@@ -1274,16 +1274,26 @@ export async function renderPersonalAI(app, profile = {}) {
   const welcomeCaption = document.querySelector("#gantryWelcomeCaption");
   const welcomeAvatars = document.querySelector("#gantryWelcomeAvatars");
   const welcomeProgress = document.querySelector("#gantryWelcomeProgress");
-  const welcomeKey = "gv_welcome_video_seen_" + String(profile.userId || "account");
   let welcomeTimer = null;
+  let welcomeClosing = false;
 
-  function closeWelcomeVideo() {
+  async function closeWelcomeVideo() {
+    if (welcomeClosing || welcomeVideo.hidden) return;
+    welcomeClosing = true;
     if (welcomeTimer) clearInterval(welcomeTimer);
     welcomeTimer = null;
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    try {
+      await api("/api/personal-ai/onboarding/intro-complete", { method: "POST" });
+      profile.welcomeIntroSeen = true;
+      localStorage.setItem("gv_welcome_video_seen_" + String(profile.userId || "account"), "1");
+    } catch {
+      // Keep this device from replaying during a temporary network outage.
+      localStorage.setItem("gv_welcome_video_seen_" + String(profile.userId || "account"), "1");
+    }
     welcomeVideo.hidden = true;
-    localStorage.setItem(welcomeKey, "1");
     document.querySelector("#gantryOnboarding").hidden = false;
+    welcomeClosing = false;
   }
 
   async function playWelcomeVideo() {
@@ -1315,11 +1325,11 @@ export async function renderPersonalAI(app, profile = {}) {
       card.style.setProperty("--avatar-delay", (index * 120) + "ms");
     });
     const lines = [
-      "Hello. I'm " + aiName + ", your personal GANTRY AI agent. Welcome to your own private workspace.",
-      "I can help you think, write, research, code, organize your goals, translate languages, and work with your tools.",
-      roster.length > 1 ? "Your account also has " + (roster.length - 1) + " assigned AI collaborators. We can work together on tasks and show you our contributions." : "You can meet and assign additional AI collaborators from the AI Collaboration workspace when they are available.",
-      "Your conversations and personal workspace are scoped to your account. You stay in control of actions and approvals.",
-      "Whenever you're ready, say hello or tell me what you'd like to accomplish. Welcome to GANTRY."
+      "Welcome to GANTRY Personal AI. This is your private connection to your personal AI assistant and collaboration team.",
+      "Around the Earth, different AI agents bring different strengths: reasoning, independent analysis, online security, virtual environments, research, evidence review, and engineering.",
+      roster.length > 1 ? "Your account has " + (roster.length - 1) + " assigned AI collaborators ready to support your work when their integrations are available." : "Your personal AI is ready to help. Additional collaborators can be assigned from the AI Collaboration workspace when available.",
+      "Use GANTRY Personal AI to communicate, learn, research, create, and organize your work. Your account data stays scoped to your account.",
+      "Your AI team is here to support your goals. You remain in control of important decisions and approvals. Welcome to GANTRY."
     ];
     const totalMs = 26000;
     const started = Date.now();
@@ -1344,7 +1354,8 @@ export async function renderPersonalAI(app, profile = {}) {
 
   document.querySelector("#gantryWelcomeSkip").addEventListener("click", closeWelcomeVideo);
   document.querySelector("#gantryWelcomeReplay").addEventListener("click", playWelcomeVideo);
-  if (!localStorage.getItem(welcomeKey)) playWelcomeVideo();
+  const localWelcomeSeen = localStorage.getItem("gv_welcome_video_seen_" + String(profile.userId || "account")) === "1";
+  if (!profile.welcomeIntroSeen && !localWelcomeSeen) playWelcomeVideo();
 
   document.querySelector("#gantryOnboardingDone").addEventListener("click", () => {
     localStorage.setItem("gv_onboarding_done", "1");
