@@ -8,6 +8,7 @@ export type RouteId =
   | 'library'
   | 'math'
   | 'construction'
+  | 'blueprint-studio'
   | 'rockets'
   | 'space'
   | 'measurements'
