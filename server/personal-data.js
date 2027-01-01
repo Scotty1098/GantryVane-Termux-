@@ -427,7 +427,7 @@ function registerPersonalDataRoutes(app, { db, save, queryOne, authenticate }) {
       return res.status(400).json({ success: false, error: "A JSON export object is required" });
     }
 
-    let imported = { memories: 0, notes: 0, goals: 0 };
+    let imported = { memories: 0, notes: 0, goals: 0, tasks: 0, reminders: 0 };
 
     try {
       db.run("BEGIN TRANSACTION");
@@ -463,6 +463,28 @@ function registerPersonalDataRoutes(app, { db, save, queryOne, authenticate }) {
           [req.user.id, title, details || null]
         );
         imported.goals += 1;
+      }
+
+      for (const task of Array.isArray(data.tasks) ? data.tasks.slice(0, 100) : []) {
+        const title = typeof task.title === "string" ? task.title.trim() : "";
+        const details = typeof task.details === "string" ? task.details.trim() : "";
+        const status = ["todo", "in_progress", "completed", "archived"].includes(task.status) ? task.status : "todo";
+        const priority = ["low", "normal", "high"].includes(task.priority) ? task.priority : "normal";
+        const dueAt = task.due_at == null ? null : normalizeDate(task.due_at);
+        if (!title || title.length > 160 || details.length > 2000 || dueAt === undefined) continue;
+        db.run("INSERT INTO personal_tasks (user_id, title, details, status, priority, due_at) VALUES (?, ?, ?, ?, ?, ?)",
+          [req.user.id, title, details || null, status, priority, dueAt]);
+        imported.tasks += 1;
+      }
+
+      for (const reminder of Array.isArray(data.reminders) ? data.reminders.slice(0, 100) : []) {
+        const title = typeof reminder.title === "string" ? reminder.title.trim() : "";
+        const remindAt = normalizeDate(reminder.remind_at);
+        const status = ["scheduled", "completed", "dismissed"].includes(reminder.status) ? reminder.status : "scheduled";
+        if (!title || title.length > 160 || remindAt === undefined || remindAt === null) continue;
+        db.run("INSERT INTO personal_reminders (user_id, title, remind_at, status) VALUES (?, ?, ?, ?)",
+          [req.user.id, title, remindAt, status]);
+        imported.reminders += 1;
       }
 
       db.run("COMMIT");
