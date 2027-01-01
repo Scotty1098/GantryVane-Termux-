@@ -185,4 +185,45 @@ describe("Personal AI tasks and reminders API", () => {
       assert.equal(remindersB.body.reminders[0].task_id, null);
     });
   });
+
+  it("returns the exact records created by concurrent requests from the same account", async () => {
+    await withServer(async ({ baseUrl }) => {
+      const token = await register(baseUrl, "concurrent-tasks@example.com");
+      const [first, second] = await Promise.all([
+        json(baseUrl, "/api/personal-ai/tasks", {
+          method: "POST",
+          headers: auth(token),
+          body: JSON.stringify({ title: "Concurrent task A" })
+        }),
+        json(baseUrl, "/api/personal-ai/tasks", {
+          method: "POST",
+          headers: auth(token),
+          body: JSON.stringify({ title: "Concurrent task B" })
+        })
+      ]);
+      assert.equal(first.response.status, 201);
+      assert.equal(second.response.status, 201);
+      assert.equal(first.body.task.title, "Concurrent task A");
+      assert.equal(second.body.task.title, "Concurrent task B");
+      assert.notEqual(first.body.task.id, second.body.task.id);
+
+      const [reminderA, reminderB] = await Promise.all([
+        json(baseUrl, "/api/personal-ai/reminders", {
+          method: "POST",
+          headers: auth(token),
+          body: JSON.stringify({ title: "Reminder A", remindAt: "2027-01-08T09:00:00Z" })
+        }),
+        json(baseUrl, "/api/personal-ai/reminders", {
+          method: "POST",
+          headers: auth(token),
+          body: JSON.stringify({ title: "Reminder B", remindAt: "2027-01-08T10:00:00Z" })
+        })
+      ]);
+      assert.equal(reminderA.response.status, 201);
+      assert.equal(reminderB.response.status, 201);
+      assert.equal(reminderA.body.reminder.title, "Reminder A");
+      assert.equal(reminderB.body.reminder.title, "Reminder B");
+      assert.notEqual(reminderA.body.reminder.id, reminderB.body.reminder.id);
+    });
+  });
 });
