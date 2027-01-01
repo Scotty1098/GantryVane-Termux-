@@ -38,7 +38,6 @@ function createAriaAutonomyWorker({
     try {
       const pending = store.listInbox('aria', { status: 'pending', limit: batch });
       for (const item of pending) {
-        if (!running) break;
         const claimed = store.claim(item.id, 'aria');
         if (!claimed) continue;
         try {
