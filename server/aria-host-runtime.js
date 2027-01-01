@@ -12,6 +12,7 @@ const { createAriaAutonomyWorker } = require('./aria-autonomy-worker');
 const { createCompatibleAgentRunner } = require('./compatible-agent-runner');
 const { resolveAriaProviderStatuses } = require('./aria-provider-registry');
 const { createAriaTaskDispatcher } = require('./aria-task-dispatcher');
+const { createAriaMultiAgentCoordinator } = require('./aria-multi-agent-coordinator');
 
 function createAriaHostRuntime({
   registerTool,
@@ -30,7 +31,8 @@ function createAriaHostRuntime({
   batchSize = 3,
   onEvent = () => {},
   providerStatuses = null,
-  agentDirectory = []
+  agentDirectory = [],
+  compareAgentResults = null
 } = {}) {
   if (typeof registerTool !== 'function') {
     throw new TypeError('host registerTool function is required');
@@ -69,6 +71,11 @@ function createAriaHostRuntime({
     messageStore,
     agentDirectory,
     providerStatuses: resolvedProviderStatuses
+  });
+
+  const multiAgentCoordinator = createAriaMultiAgentCoordinator({
+    dispatcher: taskDispatcher,
+    compareResults: compareAgentResults
   });
 
   let effectiveRunner = typeof runAgentTurn === 'function' ? runAgentTurn : null;
@@ -137,6 +144,8 @@ function createAriaHostRuntime({
     stop,
     dispatchTask: taskDispatcher.dispatch,
     collectTaskResults: taskDispatcher.collectResults,
+    dispatchMultiAgentTask: multiAgentCoordinator.dispatchRound,
+    collectMultiAgentResults: multiAgentCoordinator.collectRound,
     listAgentRoutes: taskDispatcher.listRoutes
   });
 }
