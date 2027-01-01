@@ -112,15 +112,20 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
     const stamp = Math.max(now(), Number(existing.updated_at || 0) + 1);
     const latest = queryOne("SELECT MAX(version_number) AS version_number FROM world_research_versions WHERE record_id = ? AND user_id = ?", [req.params.id, req.user.id]);
     const nextVersion = Number(latest && latest.version_number || 1) + 1;
-    withResearchTransaction(db, () => {
-      db.run("UPDATE world_research_records SET title = ?, payload_json = ?, updated_at = ? WHERE id = ? AND user_id = ? AND updated_at = ?", [title, payloadJson, stamp, req.params.id, req.user.id, existing.updated_at]);
+    try {
+      withResearchTransaction(db, () => {
+        db.run("UPDATE world_research_records SET title = ?, payload_json = ?, updated_at = ? WHERE id = ? AND user_id = ? AND updated_at = ?", [title, payloadJson, stamp, req.params.id, req.user.id, existing.updated_at]);
       const saved = queryOne("SELECT updated_at FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
       if (!saved || Number(saved.updated_at) !== stamp) throw Object.assign(new Error("Research record changed while saving. Refresh it before retrying."), { status: 409 });
       db.run("INSERT INTO world_research_versions (id, record_id, user_id, version_number, title, payload_json, change_note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [newId("researchver"), req.params.id, req.user.id, nextVersion, title, payloadJson, typeof req.body.changeNote === "string" ? req.body.changeNote.trim().slice(0, 240) : "Updated record", stamp]);
       db.run("INSERT INTO audit_log (user_id, action, details) VALUES (?, ?, ?)", [req.user.id, "research_record_updated", "Updated record " + req.params.id]);
-    });
-    save();
-    res.json({ success: true, id: req.params.id, title, version: nextVersion, updatedAt: stamp });
+      });
+      save();
+      res.json({ success: true, id: req.params.id, title, version: nextVersion, updatedAt: stamp });
+    } catch (error) {
+      if (error && error.status === 409) return res.status(409).json({ error: error.message });
+      throw error;
+    }
   });
 
   app.get("/api/research/records/:id/versions", authenticate, (req, res) => {
