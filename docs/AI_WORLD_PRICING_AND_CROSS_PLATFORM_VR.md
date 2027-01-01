@@ -109,3 +109,16 @@ Stripe account connection and live checkout require explicit owner authorization
 ## Current implementation boundary
 
 The plan catalog is not connected to checkout, does not grant live entitlements, and does not modify GANTRY Personal AI subscriptions. The VR code currently has a WebXR-oriented browser entry foundation; the compatibility matrix and native OpenXR client work remain to be implemented and tested.
+
+
+## Entitlement foundation
+
+The AI World service now has a separate `ai_world_entitlements` table keyed by GANTRY account ID. It is intentionally separate from Personal AI billing and profile data.
+
+- `GET /api/ai-world/access` requires an authenticated GANTRY account and returns the effective AI World plan, feature list, device-access list, and entitlement status.
+- New accounts default to Free Explorer when no AI World entitlement row exists.
+- Expired or inactive paid rows resolve to Free Explorer in the access response.
+- The endpoint is read-only. It does not accept a plan code from the browser and cannot grant paid access.
+- No client endpoint can create or modify paid entitlements.
+- Before launch, a billing integration must verify provider webhook signatures, map only approved price IDs to AI World plan codes, make event handling idempotent, and update entitlements only after confirmed provider events. Cancellation, refunds, chargebacks, retries, and period-end expiry must be covered by tests.
+- Until that verified billing lifecycle exists, checkout remains disabled and paid memberships are not sold.
