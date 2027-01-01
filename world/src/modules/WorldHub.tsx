@@ -157,6 +157,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
     if(!related.length){setStatus('Run an instrument interface test before saving an experiment record.');return}
     const record={id:uid('experiment'),title:`${researchInstrument} · ${destination.name}`,hypothesis:researchHypothesis.trim(),notes:experimentNotes.trim(),destination:destination.name,instrument:researchInstrument,readingIds:related.slice(0,5).map((item)=>item.id),at:new Date().toISOString()}
     setExperimentRuns((current)=>[record,...current].slice(0,100))
+    void persistSharedResearchRecord('experiment',record.title,record as unknown as Record<string,unknown>)
     setFieldCard(`Experiment record saved: ${record.title}. ${record.hypothesis||'No hypothesis supplied.'} Linked synthetic runs: ${record.readingIds.length}.`)
     setStatus('Research experiment record saved in this browser.')
     recordEvent('Research','Experiment Record',`Saved ${record.title} with ${record.readingIds.length} linked synthetic instrument runs.`)
@@ -173,17 +174,41 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
     const channels=(definitions[researchInstrument]??definitions['Imaging spectrometer']).map((item,index)=>({label:item.label,unit:item.unit,value:Number((item.base+Math.sin(seed*(index+1)*.17)*item.spread).toFixed(2))}))
     const record={id:uid('instrument'),instrument:researchInstrument,destination:destination.name,site:planetSurveySite,channels,at:new Date().toISOString()}
     setInstrumentReadings((current)=>[record,...current].slice(0,100))
+    void persistSharedResearchRecord('instrument_run',`${researchInstrument} · ${destination.name}`,record as unknown as Record<string,unknown>)
     setFieldCard(`Instrument training run: ${researchInstrument} · ${destination.name} · ${planetSurveySite}. Values are synthetic interface-test data, not observations.`)
     setStatus(`Synthetic ${researchInstrument} training run saved.`)
     recordEvent('Research','Instrument Training',`Saved synthetic ${researchInstrument} channel values for ${destination.name} at ${planetSurveySite}.`)
   }
   const [scienceRecords, setScienceRecords] = useState<Array<{id:string;destination:string;site:string;kind:'scan'|'sample';detail:string;at:string}>>(() => loadJson('gv-science-field-records', []))
+  const [sharedResearchRecords, setSharedResearchRecords] = useState<Array<{id:string;type:string;title:string;payload:Record<string,unknown>;createdAt:number;updatedAt:number}>>([])
+  const [researchSyncStatus, setResearchSyncStatus] = useState('Sign in to sync research records securely to your GANTRY account.')
+  const persistSharedResearchRecord = async (type:'experiment'|'instrument_run'|'field_record', title:string, payload:Record<string,unknown>) => {
+    const token=localStorage.getItem('gv_session_token')
+    if(!token){setResearchSyncStatus('Not signed in: this record remains saved only in this browser.');return}
+    try {
+      const response=await fetch('/api/research/records',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({type,title,payload})})
+      const data=await response.json()
+      if(!response.ok) throw new Error(data.error||'Research sync failed.')
+      setSharedResearchRecords((current)=>[data.record,...current].slice(0,200))
+      setResearchSyncStatus('Synced to your authenticated GANTRY account.')
+    } catch(error) { setResearchSyncStatus(error instanceof Error?error.message:'Research sync unavailable; local record retained.') }
+  }
+  useEffect(()=>{
+    const token=localStorage.getItem('gv_session_token')
+    if(!token)return
+    let active=true
+    fetch('/api/research/records',{headers:{Authorization:`Bearer ${token}`}})
+      .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load shared records.');if(active){setSharedResearchRecords(data.records||[]);setResearchSyncStatus('Connected to your authenticated GANTRY research workspace.')}})
+      .catch(error=>{if(active)setResearchSyncStatus(error instanceof Error?error.message:'Research sync unavailable.')})
+    return()=>{active=false}
+  },[])
   useEffect(() => { saveJson('gv-science-field-records', scienceRecords) }, [scienceRecords])
   const collectResearchSample = (destination: (typeof PLANET_DESTINATIONS)[number]) => {
     const sampleTypes: Record<string,string> = { europa:'Surface ice analogue', titan:'Organic-rich surface analogue', enceladus:'Ice and plume-particle analogue', io:'Volcanic material analogue', ganymede:'Icy regolith analogue', callisto:'Impact-regolith analogue', triton:'Nitrogen-ice analogue', phobos:'Rocky regolith analogue', deimos:'Rocky regolith analogue' }
     const detail = sampleTypes[destination.id] ?? 'Surface material analogue'
     const record = { id:uid('science'), destination:destination.name, site:planetSurveySite, kind:'sample' as const, detail, at:new Date().toISOString() }
     setScienceRecords((current)=>[record,...current].slice(0,100))
+    void persistSharedResearchRecord('field_record',`Sample · ${destination.name}`,record as unknown as Record<string,unknown>)
     setFieldCard(`Research sample catalogued: ${detail} at ${destination.name} · ${planetSurveySite}. This is a simulated training record, not a physical sample or instrument measurement.`)
     setStatus(`Research sample record saved: ${destination.name}.`)
     recordEvent('Research','Sample Catalogue',`Catalogued ${detail} at ${destination.name}, ${planetSurveySite} (simulated training record).`)
@@ -2607,7 +2632,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
                       <PlanetSurface3D destinationId={destination.id} site={planetSurveySite}/>
                       <div className="row" style={{justifyContent:'space-between',alignItems:'center'}}>
                         <span className="muted">Training scans recorded: {planetScanCount}</span>
-                        <button className="tab" onClick={()=>{setPlanetScanCount((count)=>count+1);const detail=`Training scan at ${destination.name} · ${planetSurveySite}. No real instrument data was collected.`;setScienceRecords((current)=>[{id:uid('science'),destination:destination.name,site:planetSurveySite,kind:'scan',detail,at:new Date().toISOString()},...current].slice(0,100));setFieldCard(detail);setStatus(`Training scan record saved: ${destination.name} · ${planetSurveySite}.`);recordEvent('Research','Field Scan',detail)}}>Run training scan</button>
+                        <button className="tab" onClick={()=>{setPlanetScanCount((count)=>count+1);const detail=`Training scan at ${destination.name} · ${planetSurveySite}. No real instrument data was collected.`;const scanRecord={id:uid('science'),destination:destination.name,site:planetSurveySite,kind:'scan' as const,detail,at:new Date().toISOString()};setScienceRecords((current)=>[scanRecord,...current].slice(0,100));void persistSharedResearchRecord('field_record',`Scan · ${destination.name}`,scanRecord as unknown as Record<string,unknown>);setFieldCard(detail);setStatus(`Training scan record saved: ${destination.name} · ${planetSurveySite}.`);recordEvent('Research','Field Scan',detail)}}>Run training scan</button>
                         <button className="tab" onClick={()=>collectResearchSample(destination)}>Catalogue sample</button>
                       </div>
                       <div className="card stack">
@@ -2622,6 +2647,9 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
                         {!instrumentReadings.some((item)=>item.destination===destination.name)&&<span className="muted">No instrument interface tests recorded for this destination.</span>}
                       </div>
                       <div className="card stack">
+                        <strong>Authenticated research workspace</strong>
+                        <span className="muted">{researchSyncStatus}</span>
+                        <span className="muted">Shared records available to this account: {sharedResearchRecords.length}. Each account can access only its own records through the authenticated API.</span>
                         <strong>Experiment notebook</strong>
                         <p className="muted">Write a testable hypothesis and record context before saving an experiment linked to recent instrument interface runs.</p>
                         <label>Research hypothesis<textarea value={researchHypothesis} onChange={(event)=>setResearchHypothesis(event.target.value)} placeholder="What relationship or signal are you testing?" rows={2}/></label>
