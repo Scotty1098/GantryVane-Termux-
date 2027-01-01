@@ -78,6 +78,7 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
     const id = newId("research");
     const stamp = now();
     db.run("INSERT INTO world_research_records (id, user_id, record_type, title, payload_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [id, req.user.id, type, title, payloadJson, stamp, stamp]);
+    db.run("INSERT INTO world_research_versions (id, record_id, user_id, version_number, title, payload_json, change_note, created_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?)", [newId("researchver"), id, req.user.id, title, payloadJson, "Initial record", stamp]);
     db.run("INSERT INTO audit_log (user_id, action, details) VALUES (?, ?, ?)", [req.user.id, "research_record_created", "Created " + type + " record " + id]);
     save();
     res.status(201).json({ success: true, record: { id, type, title, payload, createdAt: stamp, updatedAt: stamp } });
@@ -92,10 +93,37 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
     const payloadJson = JSON.stringify(payload);
     if (Buffer.byteLength(payloadJson, "utf8") > 50000) return res.status(413).json({ error: "Research record exceeds the 50 KB limit." });
     const stamp = now();
+    const previous = queryOne("SELECT title, payload_json FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    const latest = queryOne("SELECT MAX(version_number) AS version_number FROM world_research_versions WHERE record_id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    const versionNumber = Number(latest && latest.version_number || 0) + 1;
+    db.run("INSERT INTO world_research_versions (id, record_id, user_id, version_number, title, payload_json, change_note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [newId("researchver"), req.params.id, req.user.id, versionNumber, previous.title, previous.payload_json, "Snapshot before update", stamp]);
     db.run("UPDATE world_research_records SET title = ?, payload_json = ?, updated_at = ? WHERE id = ? AND user_id = ?", [title, payloadJson, stamp, req.params.id, req.user.id]);
+    db.run("INSERT INTO world_research_versions (id, record_id, user_id, version_number, title, payload_json, change_note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [newId("researchver"), req.params.id, req.user.id, versionNumber + 1, title, payloadJson, typeof req.body.changeNote === "string" ? req.body.changeNote.trim().slice(0, 240) : "Updated record", stamp]);
     db.run("INSERT INTO audit_log (user_id, action, details) VALUES (?, ?, ?)", [req.user.id, "research_record_updated", "Updated record " + req.params.id]);
     save();
     res.json({ success: true, id: req.params.id, title, updatedAt: stamp });
+  });
+
+  app.get("/api/research/records/:id/versions", authenticate, (req, res) => {
+    const owned = queryOne("SELECT id FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    if (!owned) return res.status(404).json({ error: "Research record not found." });
+    const versions = queryAll(db, "SELECT id, version_number, title, payload_json, change_note, created_at FROM world_research_versions WHERE record_id = ? AND user_id = ? ORDER BY version_number DESC LIMIT 100", [req.params.id, req.user.id]);
+    res.json({ versions: versions.map(row => ({ id: row.id, version: row.version_number, title: row.title, payload: JSON.parse(row.payload_json || "{}"), changeNote: row.change_note, createdAt: row.created_at })) });
+  });
+
+  app.post("/api/research/records/:id/versions/:versionId/restore", authenticate, (req, res) => {
+    const owned = queryOne("SELECT id FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    if (!owned) return res.status(404).json({ error: "Research record not found." });
+    const target = queryOne("SELECT title, payload_json FROM world_research_versions WHERE id = ? AND record_id = ? AND user_id = ?", [req.params.versionId, req.params.id, req.user.id]);
+    if (!target) return res.status(404).json({ error: "Research version not found." });
+    const latest = queryOne("SELECT MAX(version_number) AS version_number FROM world_research_versions WHERE record_id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    const nextVersion = Number(latest && latest.version_number || 0) + 1;
+    const stamp = now();
+    db.run("UPDATE world_research_records SET title = ?, payload_json = ?, updated_at = ? WHERE id = ? AND user_id = ?", [target.title, target.payload_json, stamp, req.params.id, req.user.id]);
+    db.run("INSERT INTO world_research_versions (id, record_id, user_id, version_number, title, payload_json, change_note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [newId("researchver"), req.params.id, req.user.id, nextVersion, target.title, target.payload_json, "Restored prior version " + req.params.versionId, stamp]);
+    db.run("INSERT INTO audit_log (user_id, action, details) VALUES (?, ?, ?)", [req.user.id, "research_record_restored", "Restored version " + req.params.versionId + " for record " + req.params.id]);
+    save();
+    res.json({ success: true, id: req.params.id, restoredFrom: req.params.versionId, newVersion: nextVersion });
   });
 
   app.delete("/api/research/records/:id", authenticate, (req, res) => {
