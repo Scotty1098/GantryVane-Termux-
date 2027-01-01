@@ -124,6 +124,19 @@ test('reads repository file contents from a requested ref', async () => {
   assert.equal(file.sha, 'blob-sha');
 });
 
+test('decodes GitHub base64 file content containing wrapped whitespace', async () => {
+  const wrapped = Buffer.from('hello from Aria').toString('base64').replace(/.{4}/g, 'test('rejects writes to branches outside the Aria development prefixes', async () => {\\n');
+  const bridge = new AIAgentHandoffBridge({
+    owner: 'owner', repo: 'repo', token: 'test-token',
+    fetch: fakeFetch(async () => ({ status: 200, body: {
+      type: 'file', encoding: 'base64', path: 'docs/wrapped.txt',
+      sha: 'blob-sha', size: 15, content: wrapped
+    } }))
+  });
+  const file = await bridge.readFile('docs/wrapped.txt', 'main');
+  assert.equal(file.content, 'hello from Aria');
+});
+
 test('rejects writes to branches outside the Aria development prefixes', async () => {
   const bridge = new AIAgentHandoffBridge({
     owner: 'owner', repo: 'repo', token: 'test-token',
