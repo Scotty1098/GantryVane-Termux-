@@ -95,3 +95,17 @@ No platform can truthfully promise a complete list of every AI agent ever create
 - Discovery never auto-connects or shares user data.
 - Each user's tasks and permissions remain tenant-isolated across every agent.
 - The product describes its catalog as expandable, not exhaustive of all agents ever created.
+
+
+## Initial extensible registry implementation
+
+The isolated development branch now includes a first provider-neutral registry configuration path:
+- `GANTRY_AGENT_REGISTRY_JSON` accepts a JSON array of agent manifests (maximum 32 entries).
+- Each manifest declares a unique ID, display name, role, prompt, adapter, and names of server-side environment variables containing its API key, model, and optional base URL.
+- The initial adapter is `openai-compatible`; agents using other protocols still require a dedicated reviewed adapter.
+- Only environment-variable names are stored in the manifest; credential values remain in server environment variables.
+- Authenticated users can inspect agent names, roles, adapter type, and configured/unavailable status through `GET /api/personal-ai/collaboration/agents`.
+- A custom registry is rejected safely when its JSON is invalid or has no valid entries. Duplicate IDs and unsupported adapters are filtered.
+- The default two provider slots remain as a backwards-compatible fallback when no custom registry is supplied.
+
+This is a registry foundation, not a claim that all external agents are already connected. A provider is only configured when its server-side key and model variables exist; a real connection/health check and protocol-specific adapter are still required before showing it as live.
