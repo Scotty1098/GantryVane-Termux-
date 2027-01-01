@@ -117,6 +117,29 @@ describe("NEXUS private file execution adapter", () => {
     });
   });
 
+  it("allows only one concurrent request to claim a task", async () => {
+    await withServer(async ({ baseUrl }) => {
+      const token = await register(baseUrl, "nexus-race@example.com");
+      const queued = await json(baseUrl, "/api/nexus/tasks", {
+        method: "POST", headers: auth(token),
+        body: JSON.stringify({
+          request: "Create one file only",
+          action: { type: "file.create", path: "single.txt", content: "single execution" }
+        })
+      });
+      await json(baseUrl, "/api/nexus/permissions/files.write", {
+        method: "PUT", headers: auth(token), body: JSON.stringify({ enabled: true })
+      });
+      const url = "/api/nexus/tasks/" + queued.body.task.id + "/execute";
+      const results = await Promise.all([
+        json(baseUrl, url, { method: "POST", headers: auth(token), body: "{}" }),
+        json(baseUrl, url, { method: "POST", headers: auth(token), body: "{}" })
+      ]);
+      assert.equal(results.filter(item => item.response.status === 200).length, 1);
+      assert.equal(results.filter(item => item.response.status === 409).length, 1);
+    });
+  });
+
   it("does not enable critical actions with standing permission", async () => {
     await withServer(async ({ baseUrl }) => {
       const token = await register(baseUrl, "nexus-critical@example.com");
