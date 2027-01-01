@@ -86,6 +86,23 @@ test('specialist worker consumes only its own inbox and replies under its identi
   worker.stop();
 });
 
+
+test('worker ignores result messages to prevent agent response loops', async () => {
+  const store = storeWith([
+    { id: 'result-from-specialist', from: 'grok-reviewer', to: 'aria', kind: 'result', body: 'Review complete.' },
+    { id: 'task-for-aria', from: 'user-1', to: 'aria', kind: 'task', body: 'Summarize the review.' }
+  ]);
+  const worker = createAriaAutonomyWorker({
+    store, enabled: true,
+    runAgentTurn: async message => 'Processed ' + message.id
+  });
+  await worker.tick();
+  assert.equal(store.queue[0].status, 'pending');
+  assert.equal(store.queue[1].status, 'completed');
+  assert.equal(store.queue[2].to, 'user-1');
+  worker.stop();
+});
+
 test('worker records task failures without stopping the queue', async () => {
   const store = storeWith([
     { id: 'task-bad', from: 'chatgpt', to: 'aria', body: 'Fail' },
