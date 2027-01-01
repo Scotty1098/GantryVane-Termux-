@@ -136,7 +136,7 @@ export function mountRecordingStudio(root) {
       recorder.onerror = () => { status.textContent = "The recording encountered an error."; releaseStream(); };
       recorder.onstop = () => {
         clearInterval(timer);
-        elapsed = Date.now() - startedAt;
+        if (recorder.state === "recording") elapsed += Date.now() - startedAt;
         const blob = new Blob(chunks, { type: recorder.mimeType || (mode === "video" ? "video/webm" : "audio/webm") });
         if (blob.size) {
           const url = URL.createObjectURL(blob);
@@ -172,12 +172,13 @@ export function mountRecordingStudio(root) {
   pause.addEventListener("click", () => {
     if (!recorder || recorder.state === "inactive") return;
     if (recorder.state === "recording") {
+      elapsed += Date.now() - startedAt;
       recorder.pause(); clearInterval(timer);
       pause.textContent = "▶ Resume";
       status.textContent = "Recording paused.";
     } else {
-      recorder.resume(); startedAt = Date.now() - elapsed;
-      timer = setInterval(() => { status.textContent = "Recording · " + formatTime(Date.now()-startedAt); },500);
+      recorder.resume(); startedAt = Date.now();
+      timer = setInterval(() => { status.textContent = "Recording · " + formatTime(elapsed + Date.now()-startedAt); },500);
       pause.textContent = "Ⅱ Pause";
       status.textContent = "Recording resumed.";
     }
