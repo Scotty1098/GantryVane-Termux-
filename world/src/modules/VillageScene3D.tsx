@@ -207,6 +207,22 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
       roof.scale.set(1, 0.75, 1)
       roof.castShadow = true
       building.add(roof)
+      const entranceData = {
+        row, col, kind,
+        label: kind.replace(/[-_]/g, ' ').replace(/^./, (letter) => letter.toUpperCase()),
+      } satisfies SelectedWorldObject
+      const doorMat = new THREE.MeshStandardMaterial({ color: 0x273b48, roughness: 0.72 })
+      const door = new THREE.Mesh(new THREE.BoxGeometry(Math.min(0.72, w * 0.32), Math.min(1.35, h * 0.48), 0.09), doorMat)
+      door.position.set(0, Math.min(1.35, h * 0.48) / 2 + 0.08, d / 2 + 0.045)
+      door.userData.worldObject = entranceData
+      building.add(door)
+      const entryLight = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.12, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0x9ce9d0, emissive: 0x397f68, emissiveIntensity: 0.8 }),
+      )
+      entryLight.position.set(Math.min(0.55, w * 0.3), 1.55, d / 2 + 0.06)
+      entryLight.userData.worldObject = entranceData
+      building.add(entryLight)
       const windowMat = new THREE.MeshStandardMaterial({ color: 0x9ed5df, emissive: 0x19333a, roughness: 0.35 })
       for (const side of [-1, 1]) {
         const window = new THREE.Mesh(new THREE.BoxGeometry(highRise ? 0.24 : 0.34, highRise ? 0.28 : 0.38, 0.035), windowMat)
