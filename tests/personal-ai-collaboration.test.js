@@ -369,3 +369,68 @@ test("a collaboration task accepts one final human review and rejects a contradi
     db.close();
   }
 });
+
+
+test("users can independently enable and disable their assigned collaboration agents", async () => {
+  await withCleanAgentEnv(async () => {
+    process.env.GANTRY_AGENT_REGISTRY_JSON = JSON.stringify([
+      { id: "account-agent", name: "Account Agent", role: "analysis", adapter: "openai-compatible", apiKeyEnv: "GANTRY_AGENT_A_API_KEY", modelEnv: "GANTRY_AGENT_A_MODEL", prompt: "Review carefully." }
+    ]);
+    const SQL = await initSqlJs();
+    const db = new SQL.Database();
+    const routes = new Map();
+    const app = {
+      get(path, ...handlers) { routes.set("GET " + path, handlers); },
+      post(path, ...handlers) { routes.set("POST " + path, handlers); }
+    };
+    const queryOne = (sql, params = []) => {
+      const result = db.exec(sql, params);
+      if (!result.length || !result[0].values.length) return null;
+      return Object.fromEntries(result[0].columns.map((key, index) => [key, result[0].values[0][index]]));
+    };
+    const queryAll = (database, sql, params = []) => {
+      const result = database.exec(sql, params);
+      if (!result.length) return [];
+      return result[0].values.map(row => Object.fromEntries(result[0].columns.map((key, index) => [key, row[index]])));
+    };
+    const authenticate = (req, _res, next) => next();
+    const rateLimit = () => (_req, _res, next) => next();
+    const response = () => ({
+      statusCode: 200,
+      payload: null,
+      status(code) { this.statusCode = code; return this; },
+      json(body) { this.payload = body; return this; }
+    });
+    try {
+      db.run("CREATE TABLE users (id INTEGER PRIMARY KEY)");
+      db.run("INSERT INTO users (id) VALUES (41), (42)");
+      ensureCollaborationSchema(db, () => {});
+      registerCollaborationRoutes(app, { db, save: () => {}, queryOne, queryAll, authenticate, rateLimit });
+
+      const getAgents = routes.get("GET /api/personal-ai/collaboration/agents");
+      const readRoster = userId => {
+        const req = { user: { id: userId } };
+        const res = response();
+        getAgents[0](req, res, () => getAgents[1](req, res));
+        return res.payload.agents;
+      };
+      assert.equal(readRoster(41)[0].assigned, true);
+      assert.equal(readRoster(42)[0].assigned, true);
+
+      const update = routes.get("POST /api/personal-ai/collaboration/agents/:id/assignment");
+      const invoke = (userId, enabled) => {
+        const req = { params: { id: "account-agent" }, body: { enabled }, user: { id: userId } };
+        const res = response();
+        update[0](req, res, () => update[1](req, res));
+        return res;
+      };
+      assert.equal(invoke(41, false).statusCode, 200);
+      assert.equal(readRoster(41)[0].assigned, false);
+      assert.equal(readRoster(42)[0].assigned, true);
+      assert.equal(invoke(41, true).statusCode, 200);
+      assert.equal(readRoster(41)[0].assigned, true);
+    } finally {
+      db.close();
+    }
+  });
+});
