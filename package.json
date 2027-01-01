@@ -12,6 +12,7 @@
     "postinstall": "node scripts/patch-zeroconf.mjs",
     "doctor": "node scripts/gantry-doctor.mjs",
     "agent:brief": "node scripts/gantry-agent-brief.mjs",
+    "agent:validate": "node scripts/validate-agent-handoff.mjs",
     "phone:server": "bash scripts/start-phone-server.sh"
   },
   "dependencies": {
