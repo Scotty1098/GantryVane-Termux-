@@ -3,14 +3,28 @@
 const SERVER_INFO = Object.freeze({ name: 'gantry-aria-bridge', version: '0.1.0' });
 const PROTOCOL_VERSION = '2025-03-26';
 
-function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (_req, _res, next) => next() } = {}) {
+function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (_req, _res, next) => next(), allowedOrigins = [] } = {}) {
   if (!app || typeof app.post !== 'function' || typeof authenticateToken !== 'function' ||
       !ariaRuntime || typeof ariaRuntime.submitUserTask !== 'function' ||
       typeof ariaRuntime.readUserResults !== 'function') {
     throw new TypeError('app, connector authentication, and Aria runtime are required');
   }
 
+  const originAllowlist = new Set(Array.isArray(allowedOrigins) ? allowedOrigins.filter(value => typeof value === 'string' && value.length > 0) : []);
   app.post('/mcp', limiter, async (req, res) => {
+    const origin = req.headers.origin;
+    if (origin && !originAllowlist.has(origin)) {
+      return res.status(403).json({ jsonrpc: '2.0', error: { code: -32000, message: 'Origin is not allowed' }, id: req.body && req.body.id || null });
+    }
+    const contentType = req.headers['content-type'] || '';
+    if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
+      return res.status(415).json({ jsonrpc: '2.0', error: { code: -32600, message: 'Content-Type must be application/json' }, id: req.body && req.body.id || null });
+    }
+    const accept = req.headers.accept || '';
+    if (!accept.includes('application/json') || !accept.includes('text/event-stream')) {
+      return res.status(406).json({ jsonrpc: '2.0', error: { code: -32600, message: 'Accept must include application/json and text/event-stream' }, id: req.body && req.body.id || null });
+    }
+
     const header = req.headers.authorization || '';
     const match = header.match(/^Bearer (gpa_[A-Za-z0-9_-]{43})$/);
     const credential = match ? authenticateToken(match[1]) : null;
@@ -72,7 +86,11 @@ function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (
     }
     if (message.method === 'tools/call') {
       const params = message.params || {};
-      const args = params.arguments || {};
+      if (!params || typeof params !== 'object' || Array.isArray(params) ||
+          !params.arguments || typeof params.arguments !== 'object' || Array.isArray(params.arguments)) {
+        return res.json({ jsonrpc: '2.0', id: message.id, error: { code: -32602, message: 'Tool arguments must be an object' } });
+      }
+      const args = params.arguments;
       try {
         let result;
         if (params.name === 'aria_submit_task' && credential.scopes.includes('aria:tasks:submit')) {
