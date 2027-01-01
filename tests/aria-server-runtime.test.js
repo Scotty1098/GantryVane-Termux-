@@ -42,6 +42,34 @@ test('assembles Aria and trusted specialist identities without granting ambient 
   server.stop();
 });
 
+
+test('loads a bounded specialist directory from trusted host environment configuration', () => {
+  const server = createAriaServerRuntime({
+    messageStore: store(),
+    env: {
+      ARIA_AGENT_DIRECTORY_JSON: JSON.stringify([
+        { agentId: 'gemini-researcher', providerId: 'gemini', role: 'researcher', enabled: true }
+      ])
+    }
+  });
+  assert.equal(server.status().agentRoutes.length, 1);
+  assert.equal(server.status().agentRoutes[0].agentId, 'gemini-researcher');
+  server.stop();
+});
+
+test('rejects malformed or oversized specialist directory environment configuration', () => {
+  assert.throws(() => createAriaServerRuntime({
+    messageStore: store(),
+    env: { ARIA_AGENT_DIRECTORY_JSON: '{bad-json' }
+  }), /valid JSON/);
+  assert.throws(() => createAriaServerRuntime({
+    messageStore: store(),
+    env: { ARIA_AGENT_DIRECTORY_JSON: JSON.stringify(Array.from({ length: 21 }, (_, i) => ({
+      agentId: 'agent-' + i, providerId: 'grok', enabled: true
+    }))) }
+  }), /at most 20/);
+});
+
 test('only starts the OpenAI worker when both provider and autonomy flags are enabled', () => {
   let clientOptions;
   class FakeOpenAI {
