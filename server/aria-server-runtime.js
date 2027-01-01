@@ -26,7 +26,8 @@ function createAriaServerRuntime({
   onEvent = () => {},
   capabilityDefinitions = [],
   authorizeCapabilityExecution = async () => false,
-  auditCapability = () => {}
+  auditCapability = () => {},
+  researchSearchProvider = null
 } = {}) {
   if (!messageStore) throw new TypeError('durable messageStore is required');
   if (!Array.isArray(agentDirectory)) throw new TypeError('trusted agentDirectory must be an array');
