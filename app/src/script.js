@@ -1160,6 +1160,109 @@ function phoneConnectionPage() {
   `;
 }
 
+function organizationPortalPage() {
+  const selectedOrganization = localStorage.getItem("gv_selected_org_login") || "Government";
+  const portals = {
+    "Government": {
+      eyebrow: "PUBLIC SECTOR · DEMONSTRATION",
+      title: "Government & Public Services",
+      intro: "A GANTRY demonstration space for exploring public information, civic services, and responsible technology collaboration.",
+      sections: [
+        ["Public information", "Explore public agency information, services, announcements, and published resources."],
+        ["Civic services", "Find official public-service destinations and understand how residents can contact the appropriate agency."],
+        ["Research & innovation", "Showcase open data, accessibility, digital services, and responsible AI collaboration."]
+      ],
+      links: [["USA.gov", "https://www.usa.gov/"], ["U.S. Government Manual", "https://www.usgovernmentmanual.gov/"]]
+    },
+    "Military": {
+      eyebrow: "DEFENSE & SERVICE · PUBLIC INFORMATION DEMO",
+      title: "Military & Defense Information",
+      intro: "A public-information demonstration for learning about the U.S. Armed Forces, service branches, education, and publicly released news.",
+      sections: [
+        ["Service branches", "Browse public information from the Army, Navy, Air Force, Marine Corps, Space Force, and Coast Guard."],
+        ["Service & careers", "Explore official recruiting, education, veteran, and family-support resources."],
+        ["Public releases", "Present publicly released announcements and educational material only. No operational, classified, or restricted systems are represented."]
+      ],
+      links: [["Department of Defense", "https://www.defense.gov/"], ["U.S. Army", "https://www.army.mil/"], ["U.S. Navy", "https://www.navy.mil/"], ["U.S. Air Force", "https://www.af.mil/"], ["U.S. Marine Corps", "https://www.marines.mil/"], ["U.S. Space Force", "https://www.spaceforce.mil/"], ["U.S. Coast Guard", "https://www.uscg.mil/"]]
+    },
+    "Local Law Enforcement": {
+      eyebrow: "COMMUNITY SAFETY · PUBLIC INFORMATION DEMO",
+      title: "Local Law Enforcement",
+      intro: "A community-facing demonstration for public safety information, agency directories, prevention resources, and non-emergency service guidance.",
+      sections: [
+        ["Agency directory", "Provide a directory of participating local, county, tribal, and state law-enforcement agencies after their details are independently verified."],
+        ["Community resources", "Share public safety education, community events, prevention resources, and official public announcements."],
+        ["Public service requests", "Explain how residents can reach official non-emergency channels or request public records. For emergencies, contact 911 directly."]
+      ],
+      links: [["Nevada Department of Public Safety", "https://dps.nv.gov/"], ["Nevada State Police", "https://nhp.nv.gov/"]]
+    },
+    "NASA": {
+      eyebrow: "SPACE SCIENCE · PUBLIC RESEARCH DEMO",
+      title: "NASA Exploration & Science",
+      intro: "A GANTRY demonstration hub for public NASA missions, science, imagery, open data, education, and space exploration.",
+      sections: [
+        ["Missions & exploration", "Explore publicly released mission information, human spaceflight, planetary science, and aeronautics."],
+        ["Science & open data", "Connect visitors to public datasets, research resources, imagery, and scientific discoveries."],
+        ["Learning & collaboration", "Showcase STEM education, public events, technology transfer, and potential collaboration concepts."]
+      ],
+      links: [["NASA", "https://www.nasa.gov/"], ["NASA Science", "https://science.nasa.gov/"], ["NASA Open Data", "https://data.nasa.gov/"], ["NASA Images", "https://images.nasa.gov/"]]
+    },
+    "SpaceX": {
+      eyebrow: "COMMERCIAL SPACEFLIGHT · PUBLIC COMPANY DEMO",
+      title: "SpaceX Exploration & Launch",
+      intro: "A GANTRY demonstration hub for publicly available SpaceX information, launch updates, vehicles, and commercial spaceflight education.",
+      sections: [
+        ["Launch & missions", "Present public launch information, mission summaries, and publicly released updates."],
+        ["Vehicles & technology", "Introduce launch vehicles, spacecraft, and publicly documented technology at a high level."],
+        ["Careers & industry", "Direct visitors to official company information, careers, and public announcements."]
+      ],
+      links: [["SpaceX", "https://www.spacex.com/"], ["SpaceX Updates", "https://www.spacex.com/updates/"], ["SpaceX Careers", "https://www.spacex.com/careers/"]]
+    }
+  };
+  const portal = portals[selectedOrganization] || portals["Government"];
+  app.innerHTML = `
+    <header>
+      <h1>GANTRYVANE</h1>
+      <p>Organization Portal Demonstrations</p>
+    </header>
+    <button data-route="home">← Main Dashboard</button>
+    <main>
+      <section class="workspace-card">
+        <p class="gantry-small">${portal.eyebrow}</p>
+        <h2>${portal.title}</h2>
+        <p>${portal.intro}</p>
+        <p class="muted"><strong>Independent demonstration:</strong> GANTRYVANE is not an official portal for ${selectedOrganization}, is not endorsed by or affiliated with that organization, and does not connect to its internal systems. Do not enter government, military, law-enforcement, NASA, or SpaceX credentials here.</p>
+      </section>
+      <h2>Explore this portal</h2>
+      <div class="cards">
+        ${portal.sections.map(section => `
+          <section class="workspace-card">
+            <h3>${section[0]}</h3>
+            <p>${section[1]}</p>
+          </section>
+        `).join("")}
+      </div>
+      <section class="workspace-card">
+        <h3>Official public resources</h3>
+        <p class="muted">These links open the organizations' own public websites. They are not GANTRY sign-in destinations.</p>
+        <div class="cards">
+          ${portal.links.map(link => `
+            <a class="workspace-card" href="${link[1]}" target="_blank" rel="noopener noreferrer">
+              <strong>${link[0]}</strong>
+              <p>Open official public website ↗</p>
+            </a>
+          `).join("")}
+        </div>
+      </section>
+      <section class="workspace-card">
+        <h3>GANTRY demonstration access</h3>
+        <p>Use a separate GANTRY account to view any demonstration membership assigned to your account. This does not grant access to the external organization.</p>
+        <button data-route="login-agency">Sign in to GANTRY demo</button>
+      </section>
+    </main>
+  `;
+}
+
 async function agencyAccessPage() {
   const token = localStorage.getItem("gv_session_token");
   const selectedOrganization = localStorage.getItem("gv_selected_org_login") || "Government";
@@ -2524,6 +2627,7 @@ async function render() {
   const route = location.hash.slice(1) || "home";
 
   if (route === "home") return home();
+  if (route === "portal") return organizationPortalPage();
   if (route === "agency") return agencyAccessPage();
   if (route === "gantry") {
     const token = localStorage.getItem("gv_session_token");
@@ -2626,7 +2730,7 @@ app.addEventListener("click", e => {
   const organizationLogin = e.target.closest("[data-org-login]");
   if (organizationLogin) {
     localStorage.setItem("gv_selected_org_login", organizationLogin.dataset.orgLogin);
-    location.hash = "login-agency";
+    location.hash = "portal";
     return;
   }
 
