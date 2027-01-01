@@ -343,7 +343,7 @@ export async function renderPersonalAI(app, profile = {}) {
           </div>
           <section class="gantry-panel">
             <strong>Agent availability</strong>
-            <p class="gantry-small">Configured means server credentials and a model are present; it does not guarantee a live provider connection.</p>
+            <p class="gantry-small">Provider credentials stay on the server. Configured does not mean connected: a provider is only marked verified after a successful live test. Antigravity remains unavailable until its supported authenticated integration is established.</p>
             <div id="gantryCollaborationAgents" class="gantry-collab-agent-list" aria-live="polite">Loading agent registry…</div>
           </section>
           <form id="gantryCollaborationForm" class="gantry-collab-form">
@@ -868,8 +868,15 @@ export async function renderPersonalAI(app, profile = {}) {
         const name = document.createElement("strong");
         name.textContent = agent.name + " · " + agent.role;
         const state = document.createElement("span");
+        const statusLabels = {
+          configured_unverified: "Configured · connection not yet verified",
+          not_configured: "Not configured",
+          unavailable: "Unavailable · supported adapter not connected",
+          connected: "Connected · verified"
+        };
         state.textContent = (agent.assigned ? "Assigned to your account" : "Not assigned") +
-          " · " + agent.status;
+          " · " + (statusLabels[agent.status] || agent.status) +
+          " · " + (agent.adapter || "provider adapter");
         details.append(name, state);
 
         const toggle = document.createElement("button");
