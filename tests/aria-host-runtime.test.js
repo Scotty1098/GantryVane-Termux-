@@ -335,6 +335,7 @@ test('exposes only host-registered capabilities and enforces authorization at in
     capabilityDefinitions: [{
       id: 'research.lookup',
       label: 'Research lookup',
+      inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'], additionalProperties: false },
       risk: 'low',
       execute: async input => { ran = true; return { query: input.query }; }
     }],
@@ -342,6 +343,9 @@ test('exposes only host-registered capabilities and enforces authorization at in
       capabilityId === 'research.lookup' && context.userId === 'founder-1'
   });
   assert.equal(runtime.status().capabilities[0].id, 'research.lookup');
+  const capabilityTool = registrations.find(item => item.name === 'aria_capability_research_lookup');
+  assert.ok(capabilityTool, 'capability should be exposed to the model tool binder');
+  assert.deepEqual(capabilityTool.inputSchema, { type: 'object', properties: { query: { type: 'string' } }, required: ['query'], additionalProperties: false });
   const denied = await runtime.invokeCapability('research.lookup', { query: 'test' }, { userId: 'other' });
   assert.equal(denied.status, 'permission_denied');
   assert.equal(ran, false);
