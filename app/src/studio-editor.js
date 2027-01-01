@@ -240,10 +240,10 @@ export function mountStudioEditor(root) {
           cursor += length;
         }
         if (found && foundIndex !== activeIndex) {
-          if (activeTrack) { const previous=mediaCache.get(activeTrack.id); if(previous) previous.pause(); }
+          if (activeTrack) { const previous=exportMedia.get(activeTrack.id); if(previous) previous.pause(); }
           activeIndex=foundIndex; activeTrack=found; activeStart=elapsed;
-          const media=mediaCache.get(found.id);
-          if(media && found.kind!=="title") { media.currentTime=Math.min(found.duration,found.start); media.volume=1; media.play().catch(()=>{}); }
+          const media=exportMedia.get(found.id);
+          if(media && found.kind!=="title") { media.currentTime=Math.min(found.duration,found.start); media.play().catch(()=>{}); }
         }
         const media=found ? exportMedia.get(found.id) : null;
         if (media && found.kind==="video" && media.readyState>=2) {
@@ -254,6 +254,15 @@ export function mountStudioEditor(root) {
           ctx.fillStyle="rgba(0,0,0,.58)";ctx.fillRect(0,canvas.height*.78,canvas.width,canvas.height*.22);
           ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold "+Math.max(24,Math.round(canvas.width*.035))+"px system-ui";
           wrapText(ctx,found.title,canvas.width/2,canvas.height*.89,canvas.width*.88,Math.round(canvas.width*.045));
+        }
+        if (found && found.transition !== "cut") {
+          const remaining = safeDuration(found) - position;
+          const fadeLength = Math.min(0.8, safeDuration(found) / 3);
+          if (remaining < fadeLength) {
+            const opacity = found.transition === "dip" ? 1 - Math.max(0, remaining / fadeLength) : Math.max(0, 1 - remaining / fadeLength);
+            ctx.fillStyle = "rgba(0,0,0," + opacity.toFixed(3) + ")";
+            ctx.fillRect(0,0,canvas.width,canvas.height);
+          }
         }
         if (elapsed >= duration) { stopped=true; recorder.stop(); return; }
         raf=requestAnimationFrame(frame);
