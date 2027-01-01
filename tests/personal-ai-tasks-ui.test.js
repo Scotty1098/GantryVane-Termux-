@@ -38,6 +38,7 @@ test("Android reminders can schedule and cancel local notifications without clai
   assert.match(controller, /LocalNotifications/);
   assert.match(controller, /scheduleReminderNotification/);
   assert.match(controller, /cancelReminderNotification/);
+  assert.match(controller, /reminders\.filter\(item => Number\(item\.task_id\)/);
   assert.match(controller, /gv_reminder_notifications_enabled/);
   assert.match(ui, /Android app users can enable local reminder notifications/);
   assert.match(ui, /background alerts are not supported there/);
