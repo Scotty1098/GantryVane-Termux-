@@ -623,3 +623,68 @@ test('MCP handoff is processed by Aria autonomy worker and returns its real runt
     aria.stop();
   }
 });
+
+
+test('preserves JSON-RPC id zero in early protocol error responses', async () => {
+  const { handler } = harness();
+  let payload;
+  let statusCode = 200;
+  const res = {
+    status(code) { statusCode = code; return this; },
+    json(value) { payload = value; return this; },
+    end() { return this; }
+  };
+  await handler({
+    headers: {
+      authorization: 'Bearer valid',
+      origin: 'https://blocked.example',
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream'
+    },
+    body: { jsonrpc: '2.0', id: 0, method: 'ping' }
+  }, res);
+  assert.equal(statusCode, 403);
+  assert.equal(payload.id, 0);
+});
+
+test('accepts case-insensitive Accept media types', async () => {
+  const { handler } = harness();
+  let payload;
+  let statusCode = 200;
+  const res = {
+    status(code) { statusCode = code; return this; },
+    json(value) { payload = value; return this; },
+    setHeader() {},
+    end() { return this; }
+  };
+  await handler({
+    headers: {
+      authorization: 'Bearer valid',
+      'content-type': 'application/json',
+      accept: 'APPLICATION/JSON, TEXT/EVENT-STREAM'
+    },
+    body: { jsonrpc: '2.0', id: 77, method: 'ping' }
+  }, res);
+  assert.equal(statusCode, 200);
+  assert.deepEqual(payload.result, {});
+});
+
+test('normalizes malformed runtime result collections to an empty list', async () => {
+  let handler;
+  const app = { post(_path, _limiter, fn) { handler = fn; } };
+  registerAriaMcpRoute(app, {
+    authenticateToken: () => ({ userId: 17, scopes: ['aria:tasks:read'] }),
+    ariaRuntime: {
+      async submitUserTask() { return null; },
+      readUserResults() { return { unexpected: true }; }
+    }
+  });
+  const response = await invoke(handler, {
+    body: { jsonrpc: '2.0', id: 78, method: 'tools/call', params: {
+      name: 'aria_get_task_result',
+      arguments: { correlationId: 'task-12345678-1234-1234-1234-123456789abc' }
+    } }
+  });
+  const decoded = JSON.parse(response.payload.result.content[0].text);
+  assert.deepEqual(decoded.results, []);
+});
