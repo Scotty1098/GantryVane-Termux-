@@ -124,7 +124,7 @@ export async function renderPersonalAI(app, profile = {}) {
       <header class="gantry-header">
         <div>
           <h1>GANTRY</h1>
-          <p>Your Personal AI Assistant · Free</p>
+          <p>GANTRY NEXUS · Your Personal AI Operating Environment</p>
         </div>
         <div class="gantry-header-actions">
           <button id="enterAIWorld" type="button">Enter AI World</button>
@@ -143,6 +143,9 @@ export async function renderPersonalAI(app, profile = {}) {
         <button type="button" data-gantry-tab="bluetooth">Bluetooth</button>
         <button type="button" data-gantry-tab="world">AI World</button>
         <button type="button" data-gantry-tab="tools">Tools</button>
+        <button type="button" data-gantry-tab="saved">Saved Workspace</button>
+        <button type="button" data-gantry-tab="office">Office Studio</button>
+        <button type="button" data-gantry-tab="studio">Recording Studio</button>
       </nav>
       <p id="gantryTimerAlert" class="gantry-timer-alert" hidden></p>
 
@@ -198,7 +201,7 @@ export async function renderPersonalAI(app, profile = {}) {
           <h3>Assistant mode</h3>
           <label class="gantry-small" for="gantryMode">Preset</label>
           <select id="gantryMode">
-            <option value="jarvis" selected>JARVIS · Personal command assistant</option>
+            <option value="nexus" selected>GANTRY NEXUS · Full computer assistant</option>
             <option value="default">Everyday assistant</option>
             <option value="coding">Coding</option>
             <option value="research">Research</option>
@@ -228,7 +231,7 @@ export async function renderPersonalAI(app, profile = {}) {
           </div>
           <div class="gantry-panel">
             <strong>Small files</strong>
-            <input id="gantryFileInput" type="file">
+            <input id="gantryFileInput" type="file" accept=".txt,.md,.csv,.json,.pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx,.pptx">
             <div id="gantryFileList" class="gantry-small">Loading files...</div>
           </div>
           <div class="gantry-panel">
@@ -238,6 +241,13 @@ export async function renderPersonalAI(app, profile = {}) {
               <button type="submit">Add goal</button>
             </form>
             <div id="gantryGoalList" class="gantry-small">Loading goals...</div>
+          </div>
+          <div class="gantry-panel">
+            <strong>Microsoft Office</strong>
+            <p>Open Word, Excel, or PowerPoint. Sign in with your Microsoft account to create and save files in Microsoft 365.</p>
+            <button id="gantryOpenWord" type="button">Microsoft Word</button>
+            <button id="gantryOpenExcel" type="button">Microsoft Excel</button>
+            <button id="gantryOpenPowerPoint" type="button">Microsoft PowerPoint</button>
           </div>
           <div class="gantry-panel">
             <strong>Your data</strong>
@@ -271,6 +281,37 @@ export async function renderPersonalAI(app, profile = {}) {
             Voice input starts only when you press Speak. Hey Gantry listens only while this app is open and you have turned it on.
           </p>
         </main>
+
+        <main class="gantry-chat" id="gantrySavedPanel" hidden>
+          <div class="gantry-chat-heading">
+            <h2>My Saved Workspace</h2>
+            <p>Your private notes and files are stored with your GANTRY account, so you can return to them after signing in on another device.</p>
+          </div>
+          <section class="gantry-panel">
+            <h3>Save something to come back to</h3>
+            <form id="gantryWorkspaceSaveForm">
+              <input id="gantryWorkspaceTitle" maxlength="120" placeholder="Document or project title" required>
+              <textarea id="gantryWorkspaceBody" maxlength="8000" rows="8" placeholder="Write or paste your work here..." required></textarea>
+              <button type="submit">Save to My Workspace</button>
+            </form>
+            <p id="gantryWorkspaceStatus" class="gantry-small" aria-live="polite"></p>
+          </section>
+          <section class="gantry-panel">
+            <h3>Saved notes and documents</h3>
+            <div id="gantryWorkspaceNotes" class="gantry-small">Loading saved work...</div>
+          </section>
+          <section class="gantry-panel">
+            <h3>Saved files</h3>
+            <p>Uploaded Word, Excel, PowerPoint, PDF, and other supported files can be downloaded here. Maximum file size: 8 MB.</p>
+            <div id="gantryWorkspaceFiles" class="gantry-small">Loading saved files...</div>
+          </section>
+        </main>
+
+        <main class="gantry-chat" id="gantryOfficePanel" hidden>
+          <div id="gantryOfficeStudio"></div>
+        </main>
+
+        <main class="gantry-chat" id="gantryStudioPanel" hidden><div id="gantryRecordingStudio"></div></main>
 
         <main class="gantry-chat" id="gantryTimerPanel" hidden>
           <div class="gantry-chat-heading">
@@ -344,6 +385,12 @@ export async function renderPersonalAI(app, profile = {}) {
   `;
 
   document.querySelector("#gantryBluetoothHost").innerHTML = bluetoothPanelHtml();
+  const { mountOfficeStudio } = await import("./office-studio.js");
+  mountOfficeStudio(document.querySelector("#gantryOfficeStudio"), { api });
+  const { mountRecordingStudio } = await import("./recording-studio.js");
+  mountRecordingStudio(document.querySelector("#gantryRecordingStudio"));
+  const { mountStudioEditor } = await import("./studio-editor.js");
+  mountStudioEditor(document.querySelector("#gantryStudioEditor"));
 
   const messages = document.querySelector("#gantryMessages");
   const input = document.querySelector("#gantryMessageInput");
@@ -354,6 +401,7 @@ export async function renderPersonalAI(app, profile = {}) {
   const languageInput = document.querySelector("#gantryLanguage");
 
   let conversationId = null;
+  let editingWorkspaceNoteId = null;
   let sending = false;
   let voiceReplies = localStorage.getItem("gv_voice_replies") !== "off";
   let wakeEnabled = false;
@@ -367,6 +415,8 @@ export async function renderPersonalAI(app, profile = {}) {
   function showTab(tab) {
     const chat = document.querySelector("#gantryChatPanel");
     const timer = document.querySelector("#gantryTimerPanel");
+    const office = document.querySelector("#gantryOfficePanel");
+    const studio = document.querySelector("#gantryStudioPanel");
     const bluetooth = document.querySelector("#gantryBluetoothHost");
     const tools = document.querySelector(".gantry-sidebar");
     const world = document.querySelector("#gantryWorldPanel");
@@ -382,6 +432,8 @@ export async function renderPersonalAI(app, profile = {}) {
     });
     chat.hidden = tab !== "chat";
     timer.hidden = tab !== "timer";
+    if (office) office.hidden = tab !== "office";
+    if (studio) studio.hidden = tab !== "studio";
     if (bluetooth) bluetooth.hidden = tab !== "bluetooth";
     Object.entries(extra).forEach(([name, panel]) => {
       if (panel) panel.hidden = tab !== name;
@@ -608,6 +660,71 @@ export async function renderPersonalAI(app, profile = {}) {
       });
       row.appendChild(del);
       list.appendChild(row);
+    }
+  }
+
+  async function refreshWorkspace() {
+    const notesHost = document.querySelector("#gantryWorkspaceNotes");
+    const filesHost = document.querySelector("#gantryWorkspaceFiles");
+    if (!notesHost || !filesHost) return;
+    try {
+      const [notesResult, filesResult] = await Promise.all([
+        api("/api/personal-ai/notes"), api("/api/personal-ai/files")
+      ]);
+      notesHost.replaceChildren();
+      filesHost.replaceChildren();
+      if (!notesResult.notes.length) notesHost.textContent = "No saved notes or documents yet.";
+      for (const note of notesResult.notes) {
+        const item = document.createElement("article");
+        item.className = "gantry-panel";
+        const heading = document.createElement("strong");
+        heading.textContent = note.title;
+        const body = document.createElement("p");
+        body.textContent = note.body;
+        const open = document.createElement("button");
+        open.type = "button";
+        open.textContent = "Edit saved item";
+        open.addEventListener("click", () => {
+          editingWorkspaceNoteId = note.id;
+          document.querySelector("#gantryWorkspaceTitle").value = note.title;
+          document.querySelector("#gantryWorkspaceBody").value = note.body;
+          document.querySelector("#gantryWorkspaceTitle").focus();
+        });
+        item.append(heading, body, open);
+        notesHost.appendChild(item);
+      }
+      if (!filesResult.files.length) filesHost.textContent = "No uploaded files yet.";
+      for (const file of filesResult.files) {
+        const item = document.createElement("div");
+        item.className = "gantry-panel";
+        const label = document.createElement("p");
+        label.textContent = file.filename + " · " + file.size_bytes + " bytes";
+        const download = document.createElement("button");
+        download.type = "button";
+        download.textContent = "Download";
+        download.addEventListener("click", async () => {
+          try {
+            const result = await api("/api/personal-ai/files/" + file.id);
+            const binary = atob(result.file.content_base64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+            const blob = new Blob([bytes], { type: result.file.mime_type || "application/octet-stream" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = result.file.filename;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          } catch (error) {
+            document.querySelector("#gantryWorkspaceStatus").textContent = error.message;
+          }
+        });
+        item.append(label, download);
+        filesHost.appendChild(item);
+      }
+    } catch (error) {
+      notesHost.textContent = error.message;
+      filesHost.textContent = error.message;
     }
   }
 
@@ -888,6 +1005,31 @@ export async function renderPersonalAI(app, profile = {}) {
     } catch (error) {
       status.textContent = error.message;
     }
+  });
+
+  document.querySelector("#gantryOpenWord").addEventListener("click", () => openExternal("https://www.office.com/launch/word"));
+  document.querySelector("#gantryOpenExcel").addEventListener("click", () => openExternal("https://www.office.com/launch/excel"));
+  document.querySelector("#gantryOpenPowerPoint").addEventListener("click", () => openExternal("https://www.office.com/launch/powerpoint"));
+
+  document.querySelector("#gantryWorkspaceSaveForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const message = document.querySelector("#gantryWorkspaceStatus");
+    try {
+      const notePayload = {
+        title: document.querySelector("#gantryWorkspaceTitle").value,
+        body: document.querySelector("#gantryWorkspaceBody").value
+      };
+      await api(editingWorkspaceNoteId
+        ? "/api/personal-ai/notes/" + editingWorkspaceNoteId
+        : "/api/personal-ai/notes", {
+        method: editingWorkspaceNoteId ? "PUT" : "POST",
+        body: JSON.stringify(notePayload)
+      });
+      editingWorkspaceNoteId = null;
+      event.target.reset();
+      message.textContent = "Saved securely to your personal workspace.";
+      await Promise.all([refreshNotes(), refreshWorkspace()]);
+    } catch (error) { message.textContent = error.message; }
   });
 
   document.querySelector("#gantryNoteForm").addEventListener("submit", async event => {

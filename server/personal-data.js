@@ -6,6 +6,9 @@ const ALLOWED_MIME = new Set([
   "text/csv",
   "application/json",
   "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   "image/png",
   "image/jpeg",
   "image/webp"
@@ -44,6 +47,27 @@ function registerPersonalDataRoutes(app, { db, save, queryOne, authenticate }) {
       [req.user.id]
     );
     res.status(201).json({ success: true, note });
+  });
+
+  app.put("/api/personal-ai/notes/:id", authenticate, (req, res) => {
+    const id = Number(req.params.id);
+    const title = typeof req.body.title === "string" ? req.body.title.trim() : "";
+    const body = typeof req.body.body === "string" ? req.body.body.trim() : "";
+    if (!Number.isSafeInteger(id) || id < 1 || !title || title.length > 120 || !body || body.length > 8000) {
+      return res.status(400).json({ success: false, error: "A valid note ID, title, and body are required" });
+    }
+    const existing = queryOne("SELECT id FROM personal_notes WHERE id = ? AND user_id = ?", [id, req.user.id]);
+    if (!existing) return res.status(404).json({ success: false, error: "Note not found" });
+    db.run(
+      "UPDATE personal_notes SET title = ?, body = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?",
+      [title, body, id, req.user.id]
+    );
+    save();
+    const note = queryOne(
+      "SELECT id, title, body, created_at, updated_at FROM personal_notes WHERE id = ? AND user_id = ?",
+      [id, req.user.id]
+    );
+    res.json({ success: true, note });
   });
 
   app.delete("/api/personal-ai/notes/:id", authenticate, (req, res) => {
@@ -100,10 +124,10 @@ function registerPersonalDataRoutes(app, { db, save, queryOne, authenticate }) {
       return res.status(400).json({ success: false, error: "File content must be valid base64" });
     }
 
-    if (!buffer.length || buffer.length > 400 * 1024) {
+    if (!buffer.length || buffer.length > 8 * 1024 * 1024) {
       return res.status(400).json({
         success: false,
-        error: "Files must be between 1 byte and 400 KB"
+        error: "Files must be between 1 byte and 8 MB"
       });
     }
 

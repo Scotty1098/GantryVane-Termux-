@@ -27,6 +27,7 @@ const { ensureSubscriptionSchema } = require("./subscription-schema");
 const { ensureOrganizationApprovalSchema } = require("./organization-approval-schema");
 const { ensureAgencyAccessSchema } = require("./agency-access-schema");
 const { ensurePersonalDataSchema } = require("./personal-data-schema");
+const { ensureNexusSchema, registerNexusRoutes } = require("./nexus");
 const { registerPhoneRoutes } = require("./phone");
 const { registerPhoneContactsRoutes } = require("./phone-contacts");
 const { registerPersonalAIRoutes } = require("./personal-ai");
@@ -72,6 +73,7 @@ async function startServer(options = {}) {
   ensureAccessCardSchema(db, save);
   ensurePersonalAISchema(db, save);
   ensurePersonalDataSchema(db, save);
+  ensureNexusSchema(db, save);
   ensureWorldSchema(db, save);
   ensureWorldKnowledgeSchema(db, save);
   ensureInvitationSchema(db, save);
@@ -115,7 +117,7 @@ async function startServer(options = {}) {
       res.setHeader("Access-Control-Allow-Origin", origin);
       res.setHeader("Vary", "Origin");
       res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
-      res.setHeader("Access-Control-Allow-Methods", "GET,POST,DELETE,OPTIONS");
+      res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
     }
 
     if (req.method === "OPTIONS") {
@@ -125,7 +127,7 @@ async function startServer(options = {}) {
     next();
   });
   app.use(express.json({
-    limit: "2mb",
+    limit: "12mb",
     verify: (req, res, buf) => {
       req.rawBody = Buffer.from(buf);
     }
@@ -266,6 +268,8 @@ async function startServer(options = {}) {
     queryOne,
     authenticate
   });
+
+  registerNexusRoutes(app, { db, save, queryOne, authenticate });
 
   registerPaymentRoutes(app);
 

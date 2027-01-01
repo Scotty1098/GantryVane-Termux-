@@ -395,3 +395,64 @@ a { color: #00e5ff; }
 @media (min-width: 900px) {
   .gantry-bottom-nav { margin-top: 24px; }
 }
+
+
+/* GANTRY Office Studio */
+.gantry-office{display:grid;gap:1rem;min-width:0}
+.gantry-office-tabs,.gantry-office-toolbar,.gantry-office-formatbar,.gantry-slide-controls{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.gantry-office-toolbar{padding:.8rem;border:1px solid var(--border-color,rgba(140,160,190,.25));border-radius:12px}
+.gantry-office-toolbar label{display:flex;gap:.5rem;align-items:center;flex:1;min-width:180px}
+.gantry-office-toolbar input{min-width:0;flex:1}
+.gantry-office-tabs button.active{outline:2px solid var(--accent-color,#6b9cff)}
+.gantry-office-editor{min-width:0;overflow:auto}
+.gantry-office-formatbar{padding:.55rem;background:rgba(120,140,170,.09);border-radius:10px 10px 0 0}
+.gantry-writer-page{background:#fff;color:#18202b;min-height:520px;max-width:850px;margin:0 auto;padding:clamp(1.2rem,5vw,4rem);border-radius:3px;box-shadow:0 4px 24px rgba(0,0,0,.16);outline:none;line-height:1.65}
+.gantry-writer-page:focus{box-shadow:0 0 0 2px var(--accent-color,#6b9cff),0 4px 24px rgba(0,0,0,.16)}
+.gantry-sheet-wrap{overflow:auto;border:1px solid var(--border-color,rgba(140,160,190,.25));border-radius:10px}
+.gantry-sheet{border-collapse:collapse;min-width:720px;width:100%;background:var(--panel-bg,transparent)}
+.gantry-sheet th,.gantry-sheet td{border:1px solid rgba(130,150,180,.28);padding:0;min-width:76px}
+.gantry-sheet th{padding:.45rem;background:rgba(120,140,170,.12);font-size:.8rem}
+.gantry-sheet td input{width:100%;min-width:76px;border:0;border-radius:0;background:transparent;padding:.55rem;color:inherit}
+.gantry-sheet td input:focus{outline:2px solid var(--accent-color,#6b9cff);outline-offset:-2px}
+.gantry-slide-canvas{display:grid;gap:1rem;align-content:center;min-height:340px;max-width:850px;margin:1rem auto;padding:clamp(1.2rem,5vw,4rem);aspect-ratio:16/9;background:linear-gradient(135deg,#172b49,#31577b);color:white;border-radius:12px;box-shadow:0 6px 26px rgba(0,0,0,.2)}
+.gantry-slide-title,.gantry-slide-body{width:100%;background:transparent;color:inherit;border:1px solid rgba(255,255,255,.24);padding:.8rem}
+.gantry-slide-title{font-size:clamp(1.4rem,3vw,2.5rem);font-weight:700}
+.gantry-slide-body{min-height:120px;resize:vertical;font-size:1.05rem}
+@media(max-width:650px){.gantry-office-toolbar{align-items:stretch}.gantry-office-toolbar label{flex-basis:100%}.gantry-writer-page{min-height:420px}.gantry-slide-canvas{aspect-ratio:auto;min-height:300px}}
+
+
+/* GANTRY Audio and Video Recording Studio */
+.gantry-recording-studio{display:grid;gap:1rem;min-width:0}
+.gantry-studio-mode,.gantry-studio-buttons,.gantry-studio-library-heading{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.gantry-studio-mode button.active{outline:2px solid var(--accent-color,#6b9cff)}
+.gantry-studio-console{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(230px,1fr);gap:1rem;padding:1rem;border:1px solid var(--border-color,rgba(140,160,190,.25));border-radius:14px}
+.gantry-studio-preview{display:grid;place-items:center;min-height:240px;background:#101a29;border-radius:12px;overflow:hidden}
+.gantry-studio-preview video{width:100%;height:100%;max-height:420px;object-fit:contain}
+.gantry-studio-audio-visual{display:grid;justify-items:center;gap:.5rem;color:#fff;padding:2rem}
+.gantry-studio-audio-visual span{font-size:4rem;color:#8ab8ff}
+.gantry-studio-audio-visual small{opacity:.7}
+.gantry-studio-controls{display:flex;flex-direction:column;gap:.9rem;justify-content:center}
+.gantry-studio-controls label{display:grid;gap:.35rem}
+.gantry-studio-controls input{width:100%;min-width:0}
+.gantry-studio-library-heading{justify-content:space-between}
+.gantry-studio-import{display:inline-flex;gap:.5rem;align-items:center;cursor:pointer}
+.gantry-studio-import input{max-width:180px}
+.gantry-studio-take{display:grid;gap:.6rem;padding:1rem;margin:.75rem 0;border:1px solid var(--border-color,rgba(140,160,190,.25));border-radius:12px}
+.gantry-studio-take audio{width:100%}
+.gantry-studio-playback{width:100%;max-height:320px;background:#101a29;border-radius:8px}
+@media(max-width:720px){.gantry-studio-console{grid-template-columns:1fr}.gantry-studio-preview{min-height:190px}.gantry-studio-library-heading{align-items:flex-start;flex-direction:column}}
+
+
+/* GANTRY Creative Studio editing desk */
+.gantry-edit-desk{display:grid;gap:1rem;margin-top:1.25rem;padding:1rem;border:1px solid var(--border-color,rgba(140,160,190,.25));border-radius:14px}
+.gantry-edit-toolbar,.gantry-edit-track-head{display:flex;gap:.65rem;align-items:end;justify-content:space-between;flex-wrap:wrap}
+.gantry-edit-toolbar label,.gantry-edit-fields label{display:grid;gap:.35rem;min-width:130px;flex:1}
+.gantry-edit-preview-wrap{display:grid;gap:.4rem;padding:.7rem;background:#0b1220;border-radius:12px}
+#gantryEditCanvas{display:block;width:100%;max-height:520px;object-fit:contain;background:#101827;border-radius:8px}
+.gantry-edit-track{display:grid;gap:.75rem;padding:.9rem;margin:.7rem 0;border:1px solid var(--border-color,rgba(140,160,190,.25));border-radius:12px}
+.gantry-edit-track-title{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.gantry-edit-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.65rem}
+.gantry-edit-fields input,.gantry-edit-fields select{width:100%;min-width:0}
+.gantry-edit-clip-bar{height:28px;min-width:12%;max-width:100%;padding:.35rem .6rem;border-radius:6px;background:linear-gradient(90deg,#356a9c,#6a9ac6);color:white;font-size:.75rem;font-weight:700;overflow:hidden;white-space:nowrap}
+.gantry-edit-capabilities{display:grid;gap:.3rem;padding:.8rem;border-radius:10px;background:rgba(120,140,170,.08);font-size:.86rem}
+@media(max-width:650px){.gantry-edit-desk{padding:.7rem}.gantry-edit-toolbar>*{width:100%}.gantry-edit-track-title{align-items:flex-start;flex-direction:column}}
