@@ -160,12 +160,13 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const [researchInstrument, setResearchInstrument] = useState('Imaging spectrometer')
   const [researchHypothesis, setResearchHypothesis] = useState('')
   const [experimentNotes, setExperimentNotes] = useState('')
-  const [experimentRuns, setExperimentRuns] = useState<Array<{id:string;title:string;hypothesis:string;notes:string;destination:string;instrument:string;readingIds:string[];at:string}>>(() => loadJson(researchStorageKey('experiment-runs'), []))
+  const [experimentRuns, setExperimentRuns] = useState<Array<{id:string;title:string;hypothesis:string;notes:string;destination:string;instrument:string;readingIds:string[];metadata?:{method:string;controlledVariables:Record<string,string>;environment:string;softwareVersion:string;dataProvenance:string;instrumentSnapshots:Array<{id:string;instrument:string;site:string;metadata:unknown}>};at:string}>>(() => loadJson(researchStorageKey('experiment-runs'), []))
   useEffect(() => { if (researchAccountRef.current === researchStorageKey('account')) saveJson(researchStorageKey('experiment-runs'), experimentRuns) }, [experimentRuns])
   const saveResearchExperiment = (destination: (typeof PLANET_DESTINATIONS)[number]) => {
     const related=instrumentReadings.filter((item)=>item.destination===destination.name)
     if(!related.length){setStatus('Run an instrument interface test before saving an experiment record.');return}
-    const record={id:uid('experiment'),title:`${researchInstrument} · ${destination.name}`,hypothesis:researchHypothesis.trim(),notes:experimentNotes.trim(),destination:destination.name,instrument:researchInstrument,readingIds:related.slice(0,5).map((item)=>item.id),at:new Date().toISOString()}
+    const linkedRuns=related.slice(0,5).map((item)=>({id:item.id,instrument:item.instrument,site:item.site,metadata:item.metadata??null}))
+    const record={id:uid('experiment'),title:`${researchInstrument} · ${destination.name}`,hypothesis:researchHypothesis.trim(),notes:experimentNotes.trim(),destination:destination.name,instrument:researchInstrument,readingIds:linkedRuns.map((item)=>item.id),metadata:{method:'GANTRY research interface experiment record; linked instrument runs are software-generated interface tests',controlledVariables:{destination:destination.name,surveySite:planetSurveySite,instrumentProfile:researchInstrument},environment:'Synthetic software test environment; no physical instrument acquisition',softwareVersion:'GANTRY AI World research workbench · interface-test profile 1',dataProvenance:'Experiment record contains user-authored hypothesis and notes plus linked synthetic interface-test data; not a scientific observation',instrumentSnapshots:linkedRuns},at:new Date().toISOString()}
     setExperimentRuns((current)=>[record,...current].slice(0,100))
     void persistSharedResearchRecord('experiment',record.title,record as unknown as Record<string,unknown>)
     setFieldCard(`Experiment record saved: ${record.title}. ${record.hypothesis||'No hypothesis supplied.'} Linked synthetic runs: ${record.readingIds.length}.`)
