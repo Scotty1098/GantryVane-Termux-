@@ -183,9 +183,15 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
   app.post("/api/personal-ai/collaboration/tasks", limiter, authenticate, async (req, res) => {
     const task = typeof req.body.task === "string" ? req.body.task.trim() : "";
     if (!task || task.length > 4000) return res.status(400).json({ success: false, error: "Task must be 1-4000 characters" });
-    db.run("INSERT INTO personal_ai_collaboration_tasks (user_id, task, status) VALUES (?, ?, 'running')", [req.user.id, task]);
-    const created = queryOne("SELECT last_insert_rowid() AS id", []);
-    const taskId = created.id;
+    // Use INSERT ... RETURNING so concurrent requests cannot capture another task's ID.
+    const inserted = db.exec(
+      "INSERT INTO personal_ai_collaboration_tasks (user_id, task, status) VALUES (?, ?, 'running') RETURNING id",
+      [req.user.id, task]
+    );
+    const taskId = inserted?.[0]?.values?.[0]?.[0];
+    if (!Number.isSafeInteger(taskId) || taskId < 1) {
+      return res.status(500).json({ success: false, error: "Could not create collaboration task" });
+    }
     audit(taskId, req.user.id, "task_created", { characterCount: task.length });
     const result = await runCollaboration(task);
     for (const handoff of result.handoffs || []) {
