@@ -116,8 +116,18 @@ function CampusBlock({ block, selected, onSelect }: { block: Block; selected: bo
   )
 }
 
+const CONSTRUCTION_STAGES = [
+  { name: 'Site preparation', detail: 'Simulated surveying, site clearing, access planning, and temporary work zones.' },
+  { name: 'Groundworks', detail: 'Conceptual excavation zones, grading, drainage corridors, and foundation preparation.' },
+  { name: 'Structural assembly', detail: 'Illustrative building frames and primary structural volumes are placed in the simulation.' },
+  { name: 'Building envelope', detail: 'Exterior walls, roofs, glazing, and weather-protection layers are represented.' },
+  { name: 'Systems installation', detail: 'Simulated electrical, water, communications, climate, and facility systems are coordinated.' },
+  { name: 'Testing and review', detail: 'The simulated project enters inspection checkpoints and a human professional review gate.' },
+]
+
 export function CampusConceptPreview({ project }: { project: CampusProject }) {
   const [selectedBlock, setSelectedBlock] = useState('')
+  const [constructionStage, setConstructionStage] = useState(-1)
   const blocks = project.type === 'healthcare' ? HEALTHCARE_BLOCKS : TYPE_BLOCKS[project.type] ?? GENERAL_BLOCKS
   const width = project.dimensions.width ?? 0
   const depth = project.dimensions.depth ?? 0
@@ -157,6 +167,26 @@ export function CampusConceptPreview({ project }: { project: CampusProject }) {
         <strong>{selected ? selected.label : 'Campus facilities'}</strong>
         <span className="muted">{selected ? 'Concept footprint: ' + Math.round(width * selected.w / 100) + ' m × ' + Math.round(depth * selected.d / 100) + ' m · Illustrative height: ' + Math.round(height * selected.h / 48) + ' m' : 'Select a building in the site view to inspect its conceptual role and relative dimensions.'}</span>
       </div>
+      <section className="card stack" aria-label="Simulated construction sequence">
+        <div>
+          <p className="eyebrow">CONSTRUCTION SIMULATION</p>
+          <strong>Campus build sequence</strong>
+          <p className="muted">Explore a staged, illustrative construction sequence. This does not schedule or direct real construction work.</p>
+        </div>
+        <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <strong>{constructionStage < 0 ? 'Concept ready for simulation' : CONSTRUCTION_STAGES[constructionStage].name}</strong>
+          <span className="muted">{constructionStage < 0 ? '0 / 6 stages' : (constructionStage + 1) + ' / 6 stages'}</span>
+        </div>
+        <div style={{ height: 8, borderRadius: 99, background: 'rgba(140,160,170,.22)', overflow: 'hidden' }}>
+          <div style={{ width: ((constructionStage + 1) / 6 * 100) + '%', height: '100%', background: '#79b6a0', transition: 'width .2s ease' }} />
+        </div>
+        <p className="muted">{constructionStage < 0 ? 'Start the simulation to review the conceptual site preparation phase.' : CONSTRUCTION_STAGES[constructionStage].detail}</p>
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          <button className="primary" onClick={() => setConstructionStage((stage) => Math.min(CONSTRUCTION_STAGES.length - 1, stage + 1))} disabled={constructionStage === CONSTRUCTION_STAGES.length - 1}>{constructionStage < 0 ? 'Begin simulation' : 'Advance simulation stage'}</button>
+          <button className="ghost" onClick={() => setConstructionStage(-1)} disabled={constructionStage < 0}>Reset sequence</button>
+        </div>
+        {constructionStage === CONSTRUCTION_STAGES.length - 1 && <div className="banner warn">Simulation sequence complete. Real-world design, code compliance, inspections, and construction require independent review and approval by qualified professionals and authorities.</div>}
+      </section>
       <small className="muted">{project.location.district}, {project.location.region} · Human review required before any real-world use.</small>
     </section>
   )
