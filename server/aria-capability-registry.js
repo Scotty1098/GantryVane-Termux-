@@ -32,6 +32,8 @@ function createAriaCapabilityRegistry({
       label: typeof definition.label === 'string' ? definition.label.slice(0, 120) : definition.id,
       category: typeof definition.category === 'string' ? definition.category.slice(0, 80) : 'general',
       description: typeof definition.description === 'string' ? definition.description.slice(0, 500) : '',
+      inputSchema: definition.inputSchema && typeof definition.inputSchema === 'object' && !Array.isArray(definition.inputSchema)
+        ? definition.inputSchema : { type: 'object', additionalProperties: false },
       risk: ['low', 'moderate', 'high'].includes(definition.risk) ? definition.risk : 'moderate',
       execute: definition.execute
     }));
