@@ -2,7 +2,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   getCollaborationAgents,
-  runCollaboration
+  runCollaboration,
+  buildCollaborationSynthesis
 } = require("../server/personal-ai-collaboration");
 
 const names = [
@@ -150,4 +151,29 @@ test("later agents receive earlier agent output as task-scoped review context", 
       global.fetch = originalFetch;
     }
   });
+});
+
+test("collaboration synthesis combines completed contributions and discloses unassessed disagreement", () => {
+  const synthesis = buildCollaborationSynthesis([
+    { agentId: "a", agentName: "Analyst", status: "completed", output: "Plan A" },
+    { agentId: "b", agentName: "Reviewer", status: "completed", output: "Risk B" },
+    { agentId: "c", agentName: "Unavailable", status: "unavailable", output: null },
+    { agentId: "d", agentName: "Failed", status: "failed", output: null }
+  ]);
+  assert.equal(synthesis.status, "ready_for_human_review");
+  assert.match(synthesis.summary, /Analyst:[\\s\\S]*Plan A/);
+  assert.match(synthesis.summary, /Reviewer:[\\s\\S]*Risk B/);
+  assert.deepEqual(synthesis.unavailableAgents, ["Unavailable"]);
+  assert.deepEqual(synthesis.failedAgents, ["Failed"]);
+  assert.equal(synthesis.disagreementAssessment, "not_assessed");
+  assert.equal(synthesis.requiresHumanReview, true);
+});
+
+test("collaboration synthesis safely reports when no agent produced output", () => {
+  const synthesis = buildCollaborationSynthesis([
+    { agentId: "a", agentName: "Offline", status: "unavailable", output: null }
+  ]);
+  assert.equal(synthesis.status, "no_agent_output");
+  assert.equal(synthesis.summary, "No agent produced a response.");
+  assert.equal(synthesis.requiresHumanReview, true);
 });
