@@ -7,11 +7,18 @@ const { registerAriaMcpRoute, PROTOCOL_VERSION } = require('../server/aria-mcp-t
 function harness(scopes = ['aria:tasks:submit', 'aria:tasks:read'], allowedOrigins = []) {
   let handler;
   let limiter;
-  const app = { post(path, middleware, fn) {
-    assert.equal(path, '/mcp');
-    limiter = middleware;
-    handler = fn;
-  } };
+  let getHandler;
+  const app = {
+    post(path, middleware, fn) {
+      assert.equal(path, '/mcp');
+      limiter = middleware;
+      handler = fn;
+    },
+    get(path, middleware, fn) {
+      assert.equal(path, '/mcp');
+      getHandler = fn;
+    }
+  };
   const calls = [];
   const ariaRuntime = {
     async submitUserTask(input) {
@@ -30,7 +37,7 @@ function harness(scopes = ['aria:tasks:submit', 'aria:tasks:read'], allowedOrigi
     ariaRuntime,
     allowedOrigins
   });
-  return { handler, limiter, calls };
+  return { handler, limiter, calls, getHandler };
 }
 
 async function invoke(handler, { limiter = (_req, _res, next) => next(), authorization = 'Bearer valid', body, origin } = {}) {
@@ -365,4 +372,21 @@ test('rejects unsupported MCP protocol version headers', async () => {
   }, res);
   assert.equal(statusCode, 400);
   assert.deepEqual(payload.error.data.supported, [PROTOCOL_VERSION]);
+});
+
+
+test('declines optional MCP server-to-client GET stream explicitly', async () => {
+  const { getHandler } = harness();
+  let statusCode = 200;
+  let payload;
+  const headers = {};
+  const res = {
+    setHeader(name, value) { headers[name] = value; },
+    status(code) { statusCode = code; return this; },
+    json(value) { payload = value; return this; }
+  };
+  getHandler({}, res);
+  assert.equal(statusCode, 405);
+  assert.equal(headers.Allow, 'POST');
+  assert.match(payload.error, /use POST/);
 });
