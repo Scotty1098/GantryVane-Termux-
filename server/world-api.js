@@ -95,7 +95,7 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
     if (!title || !payload || typeof payload !== "object" || Array.isArray(payload)) return res.status(400).json({ error: "A title and object payload are required." });
     const payloadJson = JSON.stringify(payload);
     if (Buffer.byteLength(payloadJson, "utf8") > 50000) return res.status(413).json({ error: "Research record exceeds the 50 KB limit." });
-    const stamp = now();
+    const stamp = Math.max(now(), Number(existing.updated_at || 0) + 1);
     const latest = queryOne("SELECT MAX(version_number) AS version_number FROM world_research_versions WHERE record_id = ? AND user_id = ?", [req.params.id, req.user.id]);
     const nextVersion = Number(latest && latest.version_number || 1) + 1;
     db.run("UPDATE world_research_records SET title = ?, payload_json = ?, updated_at = ? WHERE id = ? AND user_id = ?", [title, payloadJson, stamp, req.params.id, req.user.id]);
@@ -119,7 +119,8 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
     if (!target) return res.status(404).json({ error: "Research version not found." });
     const latest = queryOne("SELECT MAX(version_number) AS version_number FROM world_research_versions WHERE record_id = ? AND user_id = ?", [req.params.id, req.user.id]);
     const nextVersion = Number(latest && latest.version_number || 0) + 1;
-    const stamp = now();
+    const current = queryOne("SELECT updated_at FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    const stamp = Math.max(now(), Number(current && current.updated_at || 0) + 1);
     db.run("UPDATE world_research_records SET title = ?, payload_json = ?, updated_at = ? WHERE id = ? AND user_id = ?", [target.title, target.payload_json, stamp, req.params.id, req.user.id]);
     db.run("INSERT INTO world_research_versions (id, record_id, user_id, version_number, title, payload_json, change_note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [newId("researchver"), req.params.id, req.user.id, nextVersion, target.title, target.payload_json, "Restored prior version " + req.params.versionId, stamp]);
     db.run("INSERT INTO audit_log (user_id, action, details) VALUES (?, ?, ?)", [req.user.id, "research_record_restored", "Restored version " + req.params.versionId + " for record " + req.params.id]);
