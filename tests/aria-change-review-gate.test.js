@@ -120,3 +120,48 @@ test('only registered specialist agents can stage attributed patches', () => {
   assert.equal(accepted.ok, true);
   assert.equal(accepted.proposal.author, 'grok-reviewer');
 });
+
+test('detects competing patches to the same branch and file and blocks approval', () => {
+  const gate = createAriaChangeReviewGate({
+    authorizedAgentIds: ['grok-reviewer', 'gemini-analyst']
+  });
+  const first = gate.stageAgentPatch({
+    agentId: 'grok-reviewer', id: 'change-review-a',
+    branch: 'gantry/aria-review-demo', path: 'server/example.js',
+    content: 'module.exports = true;', message: 'First implementation'
+  });
+  const second = gate.stageAgentPatch({
+    agentId: 'gemini-analyst', id: 'change-review-b',
+    branch: 'gantry/aria-review-demo', path: 'server/example.js',
+    content: 'module.exports = false;', message: 'Alternative implementation'
+  });
+  assert.equal(first.ok, true);
+  assert.equal(second.ok, true);
+  const conflicts = gate.detectConflicts(first.proposal.id);
+  assert.equal(conflicts.hasConflicts, true);
+  assert.equal(conflicts.conflicts[0].proposalId, second.proposal.id);
+  gate.recordReview(first.proposal.id, { reviewer: 'reviewer-one', verdict: 'approve', summary: 'Reviewed.' });
+  gate.recordReview(first.proposal.id, { reviewer: 'reviewer-two', verdict: 'approve', summary: 'Reviewed.' });
+  assert.equal(gate.prepareApproval(first.proposal.id).status, 'proposal_conflict');
+});
+
+test('compares alternative proposals with stable content hashes and attribution', () => {
+  const gate = createAriaChangeReviewGate({
+    authorizedAgentIds: ['grok-reviewer', 'gemini-analyst']
+  });
+  gate.stageAgentPatch({
+    agentId: 'grok-reviewer', id: 'change-review-c',
+    branch: 'gantry/aria-review-demo', path: 'server/a.js',
+    content: 'module.exports = 1;', message: 'Candidate A'
+  });
+  gate.stageAgentPatch({
+    agentId: 'gemini-analyst', id: 'change-review-d',
+    branch: 'gantry/aria-review-demo', path: 'server/b.js',
+    content: 'module.exports = 2;', message: 'Candidate B'
+  });
+  const comparison = gate.compareProposals(['change-review-c', 'change-review-d']);
+  assert.equal(comparison.ok, true);
+  assert.equal(comparison.sameTarget, false);
+  assert.equal(comparison.proposals[0].author, 'grok-reviewer');
+  assert.match(comparison.proposals[0].contentHash, /^[a-f0-9]{64}$/);
+});
