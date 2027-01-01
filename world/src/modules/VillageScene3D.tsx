@@ -59,7 +59,20 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
     let yaw = -0.62
     let pitch = 0.82
     let distance = 60
+    let cameraMode: 'orbit' | 'walk' = 'orbit'
+    const playerPosition = new THREE.Vector3(0, 1.7, 0)
+    const pressedKeys = new Set<string>()
     const placeCamera = () => {
+      if (cameraMode === 'walk') {
+        camera.position.copy(playerPosition)
+        const lookDirection = new THREE.Vector3(
+          Math.sin(yaw) * Math.cos(pitch),
+          Math.sin(pitch),
+          Math.cos(yaw) * Math.cos(pitch),
+        )
+        camera.lookAt(playerPosition.clone().add(lookDirection))
+        return
+      }
       camera.position.set(
         target.x + Math.sin(yaw) * Math.cos(pitch) * distance,
         target.y + Math.sin(pitch) * distance,
@@ -67,6 +80,35 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
       )
       camera.lookAt(target)
     }
+    const onKeyDown = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase()
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
+        pressedKeys.add(key)
+        if (cameraMode === 'walk') event.preventDefault()
+      }
+      if (key === 'v' && !event.repeat) {
+        cameraMode = cameraMode === 'walk' ? 'orbit' : 'walk'
+        if (cameraMode === 'walk') {
+          playerPosition.set(target.x, 1.7, target.z)
+          pitch = 0.04
+        } else {
+          target.set(playerPosition.x, 0, playerPosition.z)
+          distance = 18
+          pitch = 0.42
+        }
+        placeCamera()
+      }
+      if (key === 'escape' && cameraMode === 'walk') {
+        cameraMode = 'orbit'
+        target.set(playerPosition.x, 0, playerPosition.z)
+        distance = 18
+        pitch = 0.42
+        placeCamera()
+      }
+    }
+    const onKeyUp = (event: KeyboardEvent) => pressedKeys.delete(event.key.toLowerCase())
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
 
     const hemi = new THREE.HemisphereLight(0xe6f5ff, 0x536b45, 2.1)
     scene.add(hemi)
@@ -489,6 +531,20 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
       if (!alive) return
       const delta = Math.min(simulationClock.getDelta(), 0.05)
       const elapsed = simulationClock.elapsedTime
+      if (cameraMode === 'walk') {
+        const forward = Number(pressedKeys.has('w') || pressedKeys.has('arrowup')) - Number(pressedKeys.has('s') || pressedKeys.has('arrowdown'))
+        const strafe = Number(pressedKeys.has('d') || pressedKeys.has('arrowright')) - Number(pressedKeys.has('a') || pressedKeys.has('arrowleft'))
+        if (forward || strafe) {
+          const speed = 7.2 * delta
+          const forwardX = -Math.sin(yaw)
+          const forwardZ = -Math.cos(yaw)
+          const rightX = Math.cos(yaw)
+          const rightZ = -Math.sin(yaw)
+          playerPosition.x += (forwardX * forward + rightX * strafe) * speed
+          playerPosition.z += (forwardZ * forward + rightZ * strafe) * speed
+          placeCamera()
+        }
+      }
       trafficAgents.forEach((agent) => {
         const span = Math.max(width, depth) * 1.55
         const travel = ((agent.offset + elapsed * agent.speed * agent.phase) % span + span) % span - span / 2
@@ -568,6 +624,9 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
       renderer.domElement.removeEventListener('pointerup', up)
       renderer.domElement.removeEventListener('pointercancel', cancel)
       renderer.domElement.removeEventListener('wheel', wheel)
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      pressedKeys.clear()
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh) {
           object.geometry.dispose()
@@ -600,7 +659,7 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
   return (
     <div className="village-3d-shell">
       <div ref={hostRef} className="village-3d-canvas" aria-label="Interactive town and city environment with a dense urban center and surrounding neighborhoods. Drag to orbit and scroll to zoom. In VR, point a controller and press its select trigger to highlight an object; use thumbsticks to move and look." />
-      <div className="village-3d-hint">GANTRY NEW EARTH · living city preview · animated traffic and pedestrian agents · drag to orbit · pinch or scroll to zoom · gamepad and VR controls supported</div>
+      <div className="village-3d-hint">GANTRY NEW EARTH · living city preview · animated traffic and pedestrian agents · drag to orbit · press V to walk · WASD / arrow keys to move · gamepad and VR controls supported</div>
     </div>
   )
 }
