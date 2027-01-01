@@ -6,8 +6,8 @@ function ensureWorldSchema(db, save) {
       title TEXT NOT NULL,
       body TEXT NOT NULL,
       category TEXT,
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL,
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL,
       FOREIGN KEY (user_id) REFERENCES users(id)
     );
 
