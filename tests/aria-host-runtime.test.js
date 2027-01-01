@@ -328,8 +328,9 @@ test('routes an OpenRouter-backed specialist through its own isolated worker', (
 
 test('exposes only host-registered capabilities and enforces authorization at invocation', async () => {
   let ran = false;
+  const registrations = [];
   const runtime = createAriaHostRuntime({
-    registerTool() {},
+    registerTool: definition => registrations.push(definition),
     agentBridge: agentBridgeStub(),
     messageStore: storeStub(),
     capabilityDefinitions: [{
