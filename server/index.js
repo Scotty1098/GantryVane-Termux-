@@ -239,7 +239,8 @@ async function startServer(options = {}) {
   registerAriaMcpRoute(app, {
     authenticateToken: ariaConnectorTokens.authenticate,
     ariaRuntime: ariaServerRuntime,
-    limiter: ariaMcpLimiter
+    limiter: ariaMcpLimiter,
+    allowedOrigins: (process.env.MCP_ALLOWED_ORIGINS || '').split(',').map(value => value.trim()).filter(Boolean)
   });
 
   function createLoginSession(userId) {
