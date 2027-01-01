@@ -77,6 +77,7 @@ function registerPersonalAIRoutes(app, options) {
     res.json({
       success: true,
       personalAI: {
+        userId: req.user.id,
         name: profile.ai_name,
         avatar: profile.avatar_key,
         preferences: profile.preferences,
