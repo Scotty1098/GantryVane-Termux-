@@ -9,7 +9,7 @@ function store() {
   return {
     messages,
     enqueue: message => { messages.push(message); return { id: message.id }; },
-    listInbox: () => [],
+    listInbox: (agentId) => messages.filter(item => item.to === agentId && item.kind === 'result'),
     claim: () => null,
     complete: () => null
   };
