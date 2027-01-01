@@ -455,3 +455,17 @@ a { color: #00e5ff; }
   .gantry-collab-review .gantry-timer-actions { grid-template-columns: 1fr; }
   .gantry-collab-review .gantry-timer-actions button { width: 100%; }
 }
+
+
+.gantry-collab-history { margin-top: 16px; }
+.gantry-collab-history-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.gantry-collab-history-heading button { width: auto; }
+.gantry-collab-history-list { display: grid; gap: 8px; margin-top: 12px; }
+.gantry-collab-history-item {
+  display: grid; gap: 4px; width: 100%; padding: 12px; text-align: left;
+  color: #eff8ff; background: #0b1b2b; border: 1px solid #24516a; border-radius: 8px;
+  cursor: pointer;
+}
+.gantry-collab-history-item:hover, .gantry-collab-history-item:focus-visible { border-color: #00bcd4; }
+.gantry-collab-history-item span { color: #c2d3df; overflow-wrap: anywhere; }
+.gantry-collab-history-item small { color: #8da8ba; }
