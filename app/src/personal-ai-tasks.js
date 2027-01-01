@@ -138,7 +138,14 @@ export function bindTasksRemindersPanel() {
       remove.addEventListener("click", async () => {
         if (!window.confirm("Delete this task and its linked reminders?")) return;
         remove.disabled = true;
-        try { await request("/api/personal-ai/tasks/" + task.id, { method: "DELETE" }); await refresh(); report("Task deleted."); }
+        try {
+          await request("/api/personal-ai/tasks/" + task.id, { method: "DELETE" });
+          for (const reminder of reminders.filter(item => Number(item.task_id) === Number(task.id))) {
+            await cancelReminderNotification(reminder.id);
+          }
+          await refresh();
+          report("Task and its linked reminders deleted.");
+        }
         catch (error) { report(error.message, true); remove.disabled = false; }
       });
       actions.append(archive, remove);
