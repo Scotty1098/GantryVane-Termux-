@@ -1,6 +1,7 @@
 const { describe, it } = require('node:test')
 const assert = require('node:assert/strict')
 const { AI_WORLD_PLANS, getAIWorldPlan, getAIWorldPlanCatalog } = require('../server/ai-world-plans')
+const { withServer, json } = require('./helpers')
 
 describe('AI World subscription catalog', () => {
   it('publishes the four approved consumer tiers and annual prices', () => {
@@ -28,6 +29,17 @@ describe('AI World subscription catalog', () => {
     assert.equal(getAIWorldPlan('world_advanced').name, 'Advanced')
     assert.equal(getAIWorldPlan('personal_ai_paid'), null)
     assert.equal(getAIWorldPlan('unknown'), null)
+  })
+
+  it('serves the AI World plan catalog without enabling checkout', async () => {
+    await withServer(async ({ baseUrl }) => {
+      const result = await json(baseUrl, '/api/ai-world/plans')
+      assert.equal(result.response.status, 200)
+      assert.equal(result.body.success, true)
+      assert.equal(result.body.checkoutEnabled, false)
+      assert.equal(result.body.plans.length, 4)
+      assert.equal(result.body.plans[1].priceCents, 999)
+    })
   })
 
   it('returns a safe catalog copy without exposing mutable source arrays', () => {
