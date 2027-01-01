@@ -148,6 +148,19 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const [planetSurveySite, setPlanetSurveySite] = useState('Landing Zone Alpha')
   const [planetScanCount, setPlanetScanCount] = useState(0)
   const [researchInstrument, setResearchInstrument] = useState('Imaging spectrometer')
+  const [researchHypothesis, setResearchHypothesis] = useState('')
+  const [experimentNotes, setExperimentNotes] = useState('')
+  const [experimentRuns, setExperimentRuns] = useState<Array<{id:string;title:string;hypothesis:string;notes:string;destination:string;instrument:string;readingIds:string[];at:string}>>(() => loadJson('gv-research-experiment-runs', []))
+  useEffect(() => { saveJson('gv-research-experiment-runs', experimentRuns) }, [experimentRuns])
+  const saveResearchExperiment = (destination: (typeof PLANET_DESTINATIONS)[number]) => {
+    const related=instrumentReadings.filter((item)=>item.destination===destination.name)
+    if(!related.length){setStatus('Run an instrument interface test before saving an experiment record.');return}
+    const record={id:uid('experiment'),title:`${researchInstrument} · ${destination.name}`,hypothesis:researchHypothesis.trim(),notes:experimentNotes.trim(),destination:destination.name,instrument:researchInstrument,readingIds:related.slice(0,5).map((item)=>item.id),at:new Date().toISOString()}
+    setExperimentRuns((current)=>[record,...current].slice(0,100))
+    setFieldCard(`Experiment record saved: ${record.title}. ${record.hypothesis||'No hypothesis supplied.'} Linked synthetic runs: ${record.readingIds.length}.`)
+    setStatus('Research experiment record saved in this browser.')
+    recordEvent('Research','Experiment Record',`Saved ${record.title} with ${record.readingIds.length} linked synthetic instrument runs.`)
+  }
   const [instrumentReadings, setInstrumentReadings] = useState<Array<{id:string;instrument:string;destination:string;site:string;channels:Array<{label:string;value:number;unit:string}>;at:string}>>(() => loadJson('gv-instrument-training-readings', []))
   useEffect(() => { saveJson('gv-instrument-training-readings', instrumentReadings) }, [instrumentReadings])
   const runInstrumentTraining = (destination: (typeof PLANET_DESTINATIONS)[number]) => {
@@ -2607,6 +2620,17 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
                         <strong>Latest synthetic readings</strong>
                         {instrumentReadings.filter((item)=>item.destination===destination.name).slice(0,1).map((reading)=><div key={reading.id} className="stack"><span>{reading.instrument} · {reading.site}</span>{reading.channels.map((channel)=><div key={channel.label} className="row" style={{justifyContent:'space-between'}}><span>{channel.label}</span><strong>{channel.value} {channel.unit}</strong></div>)}<span className="muted">{new Date(reading.at).toLocaleString()}</span></div>)}
                         {!instrumentReadings.some((item)=>item.destination===destination.name)&&<span className="muted">No instrument interface tests recorded for this destination.</span>}
+                      </div>
+                      <div className="card stack">
+                        <strong>Experiment notebook</strong>
+                        <p className="muted">Write a testable hypothesis and record context before saving an experiment linked to recent instrument interface runs.</p>
+                        <label>Research hypothesis<textarea value={researchHypothesis} onChange={(event)=>setResearchHypothesis(event.target.value)} placeholder="What relationship or signal are you testing?" rows={2}/></label>
+                        <label>Method and notes<textarea value={experimentNotes} onChange={(event)=>setExperimentNotes(event.target.value)} placeholder="Record setup, assumptions, variables, and limitations." rows={3}/></label>
+                        <button className="tab" onClick={()=>saveResearchExperiment(destination)}>Save experiment record</button>
+                        <strong>Saved experiments · {experimentRuns.filter((item)=>item.destination===destination.name).length}</strong>
+                        {experimentRuns.filter((item)=>item.destination===destination.name).slice(0,5).map((item)=><div className="card stack" key={item.id}><strong>{item.title}</strong><span>{item.hypothesis||'No hypothesis entered.'}</span>{item.notes&&<span className="muted">{item.notes}</span>}<span className="muted">{item.readingIds.length} linked synthetic runs · {new Date(item.at).toLocaleString()}</span></div>)}
+                        {!experimentRuns.some((item)=>item.destination===destination.name)&&<span className="muted">No experiment records saved for this destination.</span>}
+                        <span className="muted">Notebook entries are local browser records and are not independently validated research results.</span>
                       </div>
                       <div className="card stack">
                         <strong>Research record · {scienceRecords.filter((item)=>item.destination===destination.name).length} entries for {destination.name}</strong>
