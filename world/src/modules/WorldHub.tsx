@@ -78,7 +78,7 @@ import { WorldPrinterSupport } from './WorldPrinterSupport'
 import { SolarSystem3D } from './SolarSystem3D'
 
 type ViewId = 'village' | 'region' | 'globe' | 'space'
-type SpaceTab = 'solar' | 'other' | 'galaxies'
+type SpaceTab = 'solar' | 'other' | 'galaxies' | 'ship'
 
 function download(filename: string, text: string, type: string) {
   const blob = new Blob([text], { type })
@@ -2495,6 +2495,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
             <button className={`tab ${spaceTab === 'solar' ? 'active' : ''}`} onClick={() => setSpaceTab('solar')}>Solar System</button>
             <button className={`tab ${spaceTab === 'other' ? 'active' : ''}`} onClick={() => setSpaceTab('other')}>Other Worlds</button>
             <button className={`tab ${spaceTab === 'galaxies' ? 'active' : ''}`} onClick={() => setSpaceTab('galaxies')}>Galaxy Atlas</button>
+            <button className={`tab ${spaceTab === 'ship' ? 'active' : ''}`} onClick={() => setSpaceTab('ship')}>GANTRY Ship & Crew</button>
           </div>
           {spaceTab === 'solar' && (
             <>
@@ -2565,6 +2566,69 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
               </div>
               {world.probes.map((probe) => <div className="card" key={probe.id}>{probe.name} · {probe.zone} · {probe.note}</div>)}
             </>
+          )}
+          {spaceTab === 'ship' && (
+            <section className="stack" aria-label="GANTRY ship and crew">
+              <div className="banner"><strong>GANTRY COMMAND VESSEL · GV PATHFINDER</strong> · Dedicated exploration ship and resident crew.</div>
+              <div className="card stack" style={{ background:'radial-gradient(ellipse at 70% 30%,#163e61,#071323 68%)', border:'1px solid #328bc4' }}>
+                <div className="row" style={{ justifyContent:'space-between', alignItems:'center' }}>
+                  <div><h2 style={{ margin:'0 0 .3rem' }}>GV-01 PATHFINDER</h2><span className="muted">Deep-space exploration and research vessel · Fictional GANTRY fleet</span></div>
+                  <span className="chip active">Commanded by GANTRY</span>
+                </div>
+                <div style={{ minHeight:190, display:'grid', placeItems:'center', overflow:'hidden', borderRadius:14, background:'radial-gradient(ellipse at center,#1b4b72 0%,#07101f 62%,#020711 100%)' }}>
+                  <svg viewBox="0 0 760 230" role="img" aria-label="Illustration of the GV-01 Pathfinder exploration spacecraft" style={{ width:'100%', maxHeight:240 }}>
+                    <defs><linearGradient id="pathfinderHull" x1="0" x2="1"><stop offset="0" stopColor="#334d65"/><stop offset=".48" stopColor="#e1edf7"/><stop offset="1" stopColor="#466d8b"/></linearGradient><filter id="pathfinderGlow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+                    <g fill="#d9edff" opacity=".7">{Array.from({length:45},(_,i)=><circle key={i} cx={(i*97+31)%750+5} cy={(i*53+17)%220+5} r={i%8===0?1.8:.8}/>)}</g>
+                    <g transform="translate(380 112)" filter="url(#pathfinderGlow)">
+                      <path d="M-245 -22 L-105 -40 L-65 -24 L115 -22 L245 0 L115 22 L-65 24 L-105 40 L-245 22 L-190 0Z" fill="url(#pathfinderHull)" stroke="#9bdcff" strokeWidth="2"/>
+                      <path d="M-70 -22 L-28 -72 L35 -72 L76 -22Z M-70 22 L-28 72 L35 72 L76 22Z" fill="#173c5c" stroke="#65c8ff" strokeWidth="2"/>
+                      <path d="M-35 -18 L65 -18 L92 0 L65 18 L-35 18Z" fill="#4ec7ff" opacity=".62"/>
+                      <path d="M-245 -22 L-300 -54 L-280 -6 L-245 0 L-280 6 L-300 54 L-245 22Z" fill="#3985b8" stroke="#9bdcff" strokeWidth="2"/>
+                      <path d="M-105 -12 L-65 -12 M-105 12 L-65 12" stroke="#c9f2ff" strokeWidth="4"/>
+                      <path d="M245 0 L285 -8 L285 8Z" fill="#7de6ff"/>
+                    </g>
+                  </svg>
+                </div>
+                <div className="row">
+                  <span className="chip">Range: Deep space</span><span className="chip">Crew capacity: 12</span><span className="chip">AI-assisted navigation</span><span className="chip">Science laboratory</span>
+                </div>
+              </div>
+              <div className="card stack">
+                <h3 style={{ margin:0 }}>Bridge · Command Deck</h3>
+                <p className="muted">GANTRY is the ship's resident AI commander and guide. Crew members are in-world AI characters; their duties and conversations are simulated until connected to approved live AI services.</p>
+                <div className="row">
+                  <button className="primary" onClick={() => { setGantryGuideOpen(true); setGantryGuideReply('Welcome aboard the GV-01 Pathfinder. I am in command. I can brief you on our ship, crew, science systems, and available exploration missions.') }}>Talk to GANTRY · Captain</button>
+                  <button className="ghost" onClick={() => { setStatus('Pathfinder systems check completed in the simulation.'); recordEvent('Space','Pathfinder','Ran a simulated ship systems check.') }}>Run Systems Check</button>
+                </div>
+              </div>
+              <div className="stack">
+                <h3 style={{ margin:0 }}>Pathfinder Crew</h3>
+                <div className="grid" style={{ gridTemplateColumns:'repeat(auto-fit,minmax(210px,1fr))', gap:'.7rem' }}>
+                  {[
+                    {name:'ARIA',role:'Pilot & Flight Operations',detail:'Navigation, orbital maneuvers, and flight planning.',icon:'✦'},
+                    {name:'ATLAS',role:'Chief Engineer',detail:'Power, propulsion, life support, and ship maintenance.',icon:'⚙'},
+                    {name:'NOVA',role:'Science Officer',detail:'Astronomy, planetary science, exoplanets, and discoveries.',icon:'✧'},
+                    {name:'SAGE',role:'Medical & Crew Wellbeing',detail:'Crew health simulations, emergency protocols, and habitat safety.',icon:'✚'},
+                    {name:'ORBIT',role:'Communications & Sensor Officer',detail:'Deep-space signals, mapping, probes, and mission telemetry.',icon:'⌁'},
+                  ].map((member) => (
+                    <article className="card stack" key={member.name}>
+                      <div className="row" style={{ alignItems:'center' }}><span style={{ display:'grid',placeItems:'center',width:42,height:42,borderRadius:'50%',background:'#123b5b',border:'1px solid #55bfff',color:'#bdeaff',fontSize:'1.3rem' }}>{member.icon}</span><div><strong>{member.name}</strong><div className="muted">{member.role}</div></div></div>
+                      <p style={{ margin:0 }}>{member.detail}</p>
+                      <button className="tab" onClick={() => { setGantryGuideOpen(true); setGantryGuideReply(`${member.name}, ${member.role}: ${member.detail} I am ready for an in-world crew briefing.`); setStatus(`Opened ${member.name}'s simulated crew briefing.`) }}>Request Crew Briefing</button>
+                    </article>
+                  ))}
+                </div>
+              </div>
+              <div className="card stack">
+                <h3 style={{ margin:0 }}>Mission Control</h3>
+                <p className="muted">Choose a simulated mission. This records an in-world mission selection; it does not control a real spacecraft.</p>
+                <div className="row">
+                  {['Survey the Moon','Mars Reconnaissance','Map Nearby Star Systems','Deep-Space Galaxy Survey'].map((mission) => (
+                    <button className="chip" key={mission} onClick={() => { setGantryGuideOpen(true); setGantryGuideReply(`Pathfinder mission selected: ${mission}. I will coordinate the simulated crew briefing and prepare the navigation plan.`); setStatus(`Mission selected: ${mission}.`); recordEvent('Space','Pathfinder Mission',`Selected ${mission}.`) }}>{mission}</button>
+                  ))}
+                </div>
+              </div>
+            </section>
           )}
           {spaceTab === 'galaxies' && (
             <section className="stack" aria-label="Galaxy atlas">
