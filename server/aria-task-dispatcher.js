@@ -1,5 +1,7 @@
 'use strict';
 
+const crypto = require('crypto');
+
 /**
  * Routes Aria tasks to explicitly registered specialist agents.
  * This is message dispatch, not a claim that a provider is online or connected.
@@ -7,6 +9,7 @@
  */
 function createAriaTaskDispatcher({
   bridge,
+  messageStore = null,
   agentDirectory = [],
   providerStatuses = []
 } = {}) {
@@ -39,6 +42,11 @@ function createAriaTaskDispatcher({
     if (typeof body !== 'string' || !body.trim() || body.length > 50000) {
       throw new TypeError('task body must contain 1 to 50000 characters');
     }
+    if (correlationId !== null &&
+        (typeof correlationId !== 'string' || !/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/.test(correlationId) || correlationId.length > 100)) {
+      throw new TypeError('correlationId has an invalid format');
+    }
+    const taskCorrelationId = correlationId || 'task-' + crypto.randomUUID();
     const route = routes.get(to);
     const provider = providers.get(route.providerId);
     if (!provider || provider.status !== 'configured') {
@@ -46,7 +54,8 @@ function createAriaTaskDispatcher({
         ok: false,
         status: 'provider_unavailable',
         agentId: route.agentId,
-        providerId: route.providerId
+        providerId: route.providerId,
+        correlationId: taskCorrelationId
       });
     }
 
@@ -57,7 +66,7 @@ function createAriaTaskDispatcher({
       subject: typeof subject === 'string' ? subject.slice(0, 240) : '',
       body,
       attachments: [],
-      correlationId
+      correlationId: taskCorrelationId
     }, Object.freeze({
       ...context,
       dispatchSource: 'aria_task_dispatcher',
@@ -68,8 +77,34 @@ function createAriaTaskDispatcher({
       ...result,
       agentId: route.agentId,
       providerId: route.providerId,
-      role: route.role
+      role: route.role,
+      correlationId: taskCorrelationId
     });
+  }
+
+  function collectResults(correlationId, { limit = 50 } = {}) {
+    if (typeof correlationId !== 'string' ||
+        !/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/.test(correlationId) ||
+        correlationId.length > 100) {
+      throw new TypeError('correlationId has an invalid format');
+    }
+    if (!messageStore || typeof messageStore.listInbox !== 'function') {
+      return Object.freeze([]);
+    }
+    const count = Number.isInteger(limit) ? Math.min(Math.max(limit, 1), 100) : 50;
+    const messages = messageStore.listInbox('aria', { status: 'all', limit: count });
+    return Object.freeze(messages
+      .filter(message => message.kind === 'result' && message.correlationId === correlationId)
+      .map(message => Object.freeze({
+        id: message.id,
+        from: message.from,
+        kind: message.kind,
+        subject: message.subject || '',
+        body: message.body,
+        correlationId: message.correlationId,
+        status: message.status,
+        createdAt: message.createdAt
+      })));
   }
 
   function listRoutes() {
@@ -82,7 +117,7 @@ function createAriaTaskDispatcher({
     }));
   }
 
-  return Object.freeze({ dispatch, listRoutes });
+  return Object.freeze({ dispatch, collectResults, listRoutes });
 }
 
 module.exports = { createAriaTaskDispatcher };
