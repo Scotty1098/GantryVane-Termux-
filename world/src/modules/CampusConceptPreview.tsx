@@ -111,6 +111,21 @@ function CampusBlock({ block, selected, onSelect }: { block: Block; selected: bo
       <polygon points={points([b, c, baseC, baseB])} fill="#304b59" stroke="#b8d2d9" strokeWidth="1" />
       <polygon points={points([e, c, baseC, baseE])} fill="#456675" stroke="#b8d2d9" strokeWidth="1" />
       <polygon points={points([a, b, c, e])} fill={selected ? '#d4e9a4' : block.color} stroke={selected ? '#ffffff' : '#e1f4fa'} strokeWidth={selected ? 2.6 : 1.2} />
+      {Array.from({ length: Math.max(1, Math.min(5, Math.round(block.h / 12))) }, (_, floor) => {
+        const level = (floor + 1) / (Math.max(1, Math.min(5, Math.round(block.h / 12))) + 1)
+        return <g key={'floor-' + floor} stroke="#d8edf2" strokeWidth=".65" opacity=".72">
+          <path d={`M${a[0] + (e[0] - a[0]) * level},${a[1] + (e[1] - a[1]) * level} L${b[0] + (c[0] - b[0]) * level},${b[1] + (c[1] - b[1]) * level}`} />
+        </g>
+      })}
+      {Array.from({ length: Math.max(2, Math.min(5, Math.round(block.w / 6))) }, (_, column) => {
+        const t = (column + 1) / (Math.max(2, Math.min(5, Math.round(block.w / 6))) + 1)
+        const topX = a[0] + (b[0] - a[0]) * t
+        const topY = a[1] + (b[1] - a[1]) * t
+        const bottomX = baseE[0] + (baseB[0] - baseE[0]) * t
+        const bottomY = baseE[1] + (baseB[1] - baseE[1]) * t
+        return <path key={'facade-' + column} d={`M${topX},${topY} L${bottomX},${bottomY}`} stroke="#d8edf2" strokeWidth=".8" opacity=".62" />
+      })}
+      <path d={`M${e[0]},${e[1]} L${baseE[0]},${baseE[1]} M${b[0]},${b[1]} L${baseB[0]},${baseB[1]}`} stroke="#e1f4fa" strokeWidth=".8" opacity=".65" />
       <text x={centerX} y={centerY + 3} fill="#f7fcff" fontSize="9" fontWeight="700" textAnchor="middle" paintOrder="stroke" stroke="#263b46" strokeWidth="2">{block.label}</text>
     </g>
   )
