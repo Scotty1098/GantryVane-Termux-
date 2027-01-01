@@ -88,7 +88,7 @@ ARIA_AGENT_DIRECTORY_JSON=[{"agentId":"grok-reviewer","providerId":"grok","role"
 
 The JSON contains routing metadata only, never API keys. Agent IDs must be unique and must not use the reserved `user-` prefix. Do not add providers that have not been configured with a trusted host client.
 
-Capability invocation defaults to denied. The host must explicitly inject an authorization callback before granting an agent access to a capability. GitHub writes remain behind the existing approval gate.
+Capability invocation defaults to denied. The host must explicitly inject an authorization callback before granting an agent access to a capability. GitHub writes remain behind the existing approval gate. The trusted host can register capability definitions through `capabilityDefinitions` when creating `createAriaServerRuntime`. Each definition supplies an ID, optional label/category/description/risk, and a server-owned `execute` handler. `authorizeCapabilityExecution` must explicitly approve each invocation; otherwise it is denied. The runtime exposes `listCapabilities()` and `invokeCapability()` for host orchestration. Capability status means registered in the host, not that an external service is connected or ready.
 
 ## Health
 
