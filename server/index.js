@@ -115,7 +115,7 @@ async function startServer(options = {}) {
       res.setHeader("Access-Control-Allow-Origin", origin);
       res.setHeader("Vary", "Origin");
       res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
-      res.setHeader("Access-Control-Allow-Methods", "GET,POST,DELETE,OPTIONS");
+      res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
     }
 
     if (req.method === "OPTIONS") {
@@ -125,7 +125,7 @@ async function startServer(options = {}) {
     next();
   });
   app.use(express.json({
-    limit: "2mb",
+    limit: "12mb",
     verify: (req, res, buf) => {
       req.rawBody = Buffer.from(buf);
     }
