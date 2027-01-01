@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const { queryAll } = require("./query");
+const { ALLOWED_PERMISSIONS, evaluateInhabitantAction } = require("./world-civilization-permissions");
 
 const DEFAULT_SHARD = "earth-main";
 const STATUSES = new Set(["idle", "active", "paused", "archived"]);
@@ -79,9 +80,10 @@ function registerWorldCivilizationApi(app, { db, save, queryOne, authenticate })
       return res.status(400).json({ error: profile.error || memory.error });
     }
     const permissions = body.permissions == null ? [] : body.permissions;
-    if (!Array.isArray(permissions) || permissions.length > 20 ||
-      permissions.some(item => typeof item !== "string" || item.trim().length < 1 || item.trim().length > 80)) {
-      return res.status(400).json({ error: "Permissions must be an array of up to 20 short labels." });
+    if (!Array.isArray(permissions) || permissions.length > ALLOWED_PERMISSIONS.size ||
+      permissions.some(item => typeof item !== "string" || !ALLOWED_PERMISSIONS.has(item.trim())) ||
+      new Set(permissions.map(item => typeof item === "string" ? item.trim() : item)).size !== permissions.length) {
+      return res.status(400).json({ error: "Permissions must contain only unique supported permission identifiers." });
     }
 
     const id = newId("inh");
@@ -141,6 +143,46 @@ function registerWorldCivilizationApi(app, { db, save, queryOne, authenticate })
     });
   });
 
+  app.post("/api/world/civilization/inhabitants/:id/action-requests", authenticate, (req, res) => {
+    const inhabitant = queryOne("SELECT * FROM world_ai_inhabitants WHERE id = ? AND owner_user_id = ?", [req.params.id, req.user.id]);
+    if (!inhabitant) return res.status(404).json({ error: "AI inhabitant not found." });
+    const body = req.body || {};
+    const actionType = typeof body.actionType === "string" ? body.actionType.trim() : "";
+    const evaluation = evaluateInhabitantAction(parseJson(inhabitant.permissions_json, []), actionType);
+    if (!evaluation.allowed) return res.status(403).json({ error: evaluation.reason });
+    const payload = boundedObject(body.payload, 4096, "Action payload");
+    if (payload.error) return res.status(400).json({ error: payload.error });
+    const summary = typeof body.summary === "string" ? body.summary.trim() : "";
+    if (!summary || summary.length > 500) return res.status(400).json({ error: "Action summary must be 1 to 500 characters." });
+    const id = newId("req"), stamp = Date.now();
+    const status = evaluation.approvalRequired ? "pending_approval" : "proposed";
+    db.run("INSERT INTO world_ai_action_requests (id, inhabitant_id, owner_user_id, shard_id, action_type, summary, payload_json, status, approval_required, requested_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [id, inhabitant.id, req.user.id, inhabitant.shard_id, actionType, summary, JSON.stringify(payload.value), status, evaluation.approvalRequired ? 1 : 0, stamp]);
+    save();
+    res.status(201).json({ actionRequest: { id, inhabitantId: inhabitant.id, shardId: inhabitant.shard_id, actionType, summary, payload: payload.value, status, approvalRequired: evaluation.approvalRequired, executionState: "not_executed", createdAt: stamp } });
+  });
+
+  app.get("/api/world/civilization/inhabitants/:id/action-requests", authenticate, (req, res) => {
+    const inhabitant = queryOne("SELECT id FROM world_ai_inhabitants WHERE id = ? AND owner_user_id = ?", [req.params.id, req.user.id]);
+    if (!inhabitant) return res.status(404).json({ error: "AI inhabitant not found." });
+    const rows = queryAll(db, "SELECT * FROM world_ai_action_requests WHERE inhabitant_id = ? AND owner_user_id = ? ORDER BY requested_at DESC LIMIT 100", [inhabitant.id, req.user.id]);
+    res.json({ actionRequests: rows.map(row => ({ id: row.id, inhabitantId: row.inhabitant_id, shardId: row.shard_id, actionType: row.action_type, summary: row.summary, payload: parseJson(row.payload_json, {}), status: row.status, approvalRequired: Boolean(row.approval_required), decisionReason: row.decision_reason || null, requestedAt: row.requested_at, reviewedAt: row.reviewed_at, executionState: "not_executed" })) });
+  });
+
+  app.post("/api/world/civilization/inhabitants/:id/action-requests/:requestId/decision", authenticate, (req, res) => {
+    const request = queryOne("SELECT * FROM world_ai_action_requests WHERE id = ? AND inhabitant_id = ? AND owner_user_id = ?", [req.params.requestId, req.params.id, req.user.id]);
+    if (!request) return res.status(404).json({ error: "Action request not found." });
+    if (!request.approval_required || request.status !== "pending_approval") return res.status(409).json({ error: "This action request is not awaiting human approval." });
+    const decision = req.body?.decision;
+    const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+    if (decision !== "approve" && decision !== "reject") return res.status(400).json({ error: "Decision must be approve or reject." });
+    if (reason.length > 500) return res.status(400).json({ error: "Decision reason must be 500 characters or fewer." });
+    const status = decision === "approve" ? "approved_not_executed" : "rejected";
+    const reviewedAt = Date.now();
+    db.run("UPDATE world_ai_action_requests SET status = ?, reviewed_by_user_id = ?, decision_reason = ?, reviewed_at = ? WHERE id = ? AND owner_user_id = ? AND status = ?", [status, req.user.id, reason, reviewedAt, request.id, req.user.id, "pending_approval"]);
+    save();
+    res.json({ actionRequest: { id: request.id, status, approvalRequired: true, executionState: "not_executed", reviewedAt, decisionReason: reason } });
+  });
   app.get("/api/world/civilization/inhabitants/:id/activities", authenticate, (req, res) => {
     const inhabitant = queryOne(
       "SELECT id FROM world_ai_inhabitants WHERE id = ? AND owner_user_id = ?",
