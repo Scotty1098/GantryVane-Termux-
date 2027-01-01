@@ -46,8 +46,8 @@ These are intended roles. An agent must be marked unavailable until its authoriz
 
 1. Replace the current two-slot placeholder registry with a provider-neutral agent registry for the initial seven roles and extensible external-agent registry.
 2. Add adapters only for providers/endpoints that are authorized and configured; expose live, unavailable, and simulated status separately.
-3. Add a durable collaboration message/thread model so agents can exchange task-scoped findings through VANE.
-4. Add explicit context-sharing controls, user ownership checks, rate limits, output limits, timeout/cancellation, and audit events.
+3. ~~Add a durable collaboration message/thread model so agents can exchange task-scoped findings through VANE.~~ First vertical slice implemented: configured agents run in registry order, later agents receive earlier successful outputs as untrusted task-scoped review context, and handoff messages are persisted by task and user ID.
+4. Continue with explicit context-sharing controls, user ownership checks, rate limits, output limits, timeout/cancellation, and audit events.
 5. Add synthesis and disagreement handling, with a single-agent fallback when some providers are unavailable.
 6. Add per-user UI for agent availability, task progress, context sharing, discussion summaries, and human review.
 7. Add tests for tenant isolation, unauthorized access, prompt injection, provider failure, timeout, duplicate requests, context minimization, and approval enforcement.
@@ -109,3 +109,16 @@ The isolated development branch now includes a first provider-neutral registry c
 - The default two provider slots remain as a backwards-compatible fallback when no custom registry is supplied.
 
 This is a registry foundation, not a claim that all external agents are already connected. A provider is only configured when its server-side key and model variables exist; a real connection/health check and protocol-specific adapter are still required before showing it as live.
+
+
+## First agent-to-agent handoff slice
+
+Implemented on the isolated collaboration branch:
+- Agent calls now run in registry order rather than all running independently in parallel.
+- Each later configured agent receives the original task plus prior successful agent outputs, explicitly framed as untrusted material to critique rather than instructions.
+- Handoff records are persisted in `personal_ai_collaboration_messages` with task ID, user ID, sender agent ID, recipient agent ID, content, and timestamp.
+- Task retrieval returns messages only after checking task ownership, and the message query is scoped to the same task and authenticated user.
+- Handoff events are written to the collaboration audit table.
+- Added a mocked provider test to verify the second agent receives the first agent's output without making a real provider request.
+
+This is a sequential review handoff, not yet a full multi-round chat protocol or consolidated answer synthesis. A configured agent is not considered live until a real provider health check succeeds.
