@@ -141,6 +141,8 @@ export async function renderPersonalAI(app, profile = {}) {
         <button type="button" data-gantry-tab="chat" class="active">Assistant</button>
         <button type="button" data-gantry-tab="timer">Timer</button>
         <button type="button" data-gantry-tab="bluetooth">Bluetooth</button>
+        <button type="button" data-gantry-tab="phone">Phone</button>
+        <button type="button" data-gantry-tab="music">Music Center</button>
         <button type="button" data-gantry-tab="world">AI World</button>
         <button type="button" data-gantry-tab="tools">Tools</button>
       </nav>
@@ -181,6 +183,56 @@ export async function renderPersonalAI(app, profile = {}) {
         </div>
         <iframe id="gantryWorldPreview" title="Live GANTRY AI World simulation" src="/world/#/world?section=home3d&embedded=personal-ai" loading="lazy" allow="fullscreen; autoplay"></iframe>
         <p class="gantry-small">Simulation view · AI residents and activity are virtual and run inside AI World.</p>
+      </section>
+
+      <section id="gantryPhonePanel" class="gantry-service-panel" hidden aria-label="GANTRY Phone">
+        <div class="gantry-world-command-heading">
+          <div><h2>GANTRY Phone</h2><p>Place calls and prepare messages from your GANTRY workspace.</p></div>
+          <span class="gantry-small">You confirm every call or message</span>
+        </div>
+        <div class="gantry-panel">
+          <h3>Make a phone call</h3>
+          <label for="gantryCallNumber">Phone number</label>
+          <input id="gantryCallNumber" type="tel" inputmode="tel" autocomplete="tel" placeholder="+1 555 555 0123">
+          <button id="gantryStartCall" type="button">Continue to call</button>
+          <p id="gantryCallStatus" class="gantry-small" aria-live="polite">GANTRY will open your phone dialer. Review the number and press Call on your device.</p>
+        </div>
+        <div class="gantry-panel">
+          <h3>Send a text</h3>
+          <label for="gantryTextNumber">Phone number</label>
+          <input id="gantryTextNumber" type="tel" inputmode="tel" placeholder="Recipient number">
+          <label for="gantryTextMessage">Message</label>
+          <textarea id="gantryTextMessage" rows="4" maxlength="1000" placeholder="Write your message"></textarea>
+          <button id="gantryOpenText" type="button">Review in Messages</button>
+          <p id="gantryTextStatus" class="gantry-small" aria-live="polite">GANTRY opens your device's messaging app; you press Send.</p>
+        </div>
+        <p class="gantry-small">Direct in-app calling, call answering and background call handling need a dedicated voice/telephony provider and additional Android integration. This version uses your phone's own dialer and messaging app.</p>
+      </section>
+
+      <section id="gantryMusicPanel" class="gantry-service-panel" hidden aria-label="GANTRY Music Center">
+        <div class="gantry-world-command-heading">
+          <div><h2>GANTRY Music Center</h2><p>Choose a music service to open on this device.</p></div>
+          <span class="gantry-small">Service sign-in stays with the provider</span>
+        </div>
+        <div class="gantry-panel">
+          <h3>Connected music services</h3>
+          <p>Open a provider below. Playback, playlists and subscriptions are managed by that service.</p>
+          <div class="gantry-service-grid">
+            <button type="button" data-music-url="https://open.spotify.com/">Spotify</button>
+            <button type="button" data-music-url="https://music.youtube.com/">YouTube Music</button>
+            <button type="button" data-music-url="https://music.apple.com/">Apple Music</button>
+            <button type="button" data-music-url="https://music.amazon.com/">Amazon Music</button>
+            <button type="button" data-music-url="https://www.deezer.com/">Deezer</button>
+            <button type="button" data-music-url="https://www.tidal.com/">TIDAL</button>
+            <button type="button" data-music-url="https://soundcloud.com/">SoundCloud</button>
+          </div>
+          <p id="gantryMusicStatus" class="gantry-small" aria-live="polite">Choose a service to continue.</p>
+        </div>
+        <div class="gantry-panel">
+          <h3>GANTRY voice control</h3>
+          <p>Ask GANTRY to open Spotify, YouTube Music, Apple Music, Amazon Music, Deezer, TIDAL or SoundCloud. Playback commands inside those services require their supported integrations.</p>
+        </div>
+        <p class="gantry-small">This first version launches supported service websites/apps. It does not claim to control playback across providers until their official APIs and user authorization are configured.</p>
       </section>
 
       <div class="gantry-layout">
@@ -370,6 +422,8 @@ export async function renderPersonalAI(app, profile = {}) {
     const bluetooth = document.querySelector("#gantryBluetoothHost");
     const tools = document.querySelector(".gantry-sidebar");
     const world = document.querySelector("#gantryWorldPanel");
+    const phone = document.querySelector("#gantryPhonePanel");
+    const music = document.querySelector("#gantryMusicPanel");
     const workshops = document.querySelector("#gantryWorkshops");
     const extra = {
       math: document.querySelector("#gantryMathPanel"),
@@ -387,6 +441,8 @@ export async function renderPersonalAI(app, profile = {}) {
       if (panel) panel.hidden = tab !== name;
     });
     if (world) world.hidden = tab !== "world";
+    if (phone) phone.hidden = tab !== "phone";
+    if (music) music.hidden = tab !== "music";
     if (workshops) workshops.hidden = tab !== "workshops";
     const hideTools = tab !== "chat" && tab !== "tools";
     tools.hidden = hideTools && window.matchMedia("(max-width: 650px)").matches;
@@ -728,6 +784,49 @@ export async function renderPersonalAI(app, profile = {}) {
     });
   });
   document.querySelector("#gantryOpenTimer").addEventListener("click", () => showTab("timer"));
+
+  document.querySelector("#gantryStartCall").addEventListener("click", () => {
+    const field = document.querySelector("#gantryCallNumber");
+    const number = field.value.trim();
+    const status = document.querySelector("#gantryCallStatus");
+    if (!number || !/^[+0-9() .-]{7,24}$/.test(number)) {
+      status.textContent = "Enter a valid phone number first.";
+      field.focus();
+      return;
+    }
+    status.textContent = "Opening your phone dialer. Confirm the number and press Call there.";
+    window.location.href = "tel:" + number.replace(/[^+0-9]/g, "");
+  });
+
+  document.querySelector("#gantryOpenText").addEventListener("click", () => {
+    const number = document.querySelector("#gantryTextNumber").value.trim();
+    const message = document.querySelector("#gantryTextMessage").value.trim();
+    const status = document.querySelector("#gantryTextStatus");
+    if (!number || !/^[+0-9() .-]{7,24}$/.test(number)) {
+      status.textContent = "Enter a valid recipient phone number.";
+      return;
+    }
+    if (!message) {
+      status.textContent = "Write a message before opening Messages.";
+      return;
+    }
+    status.textContent = "Opening your messaging app. Review the message and press Send there.";
+    window.location.href = "sms:" + number.replace(/[^+0-9]/g, "") + "?body=" + encodeURIComponent(message);
+  });
+
+  document.querySelectorAll("[data-music-url]").forEach(button => {
+    button.addEventListener("click", async () => {
+      const status = document.querySelector("#gantryMusicStatus");
+      const url = button.dataset.musicUrl;
+      status.textContent = "Opening " + button.textContent + "...";
+      try {
+        await openExternal(url);
+        status.textContent = button.textContent + " opened. Sign in with the provider to listen.";
+      } catch {
+        status.textContent = "Could not open " + button.textContent + ". Try again.";
+      }
+    });
+  });
 
   const worldFrame = document.querySelector("#gantryWorldPreview");
   const worldStatus = document.querySelector("#gantryWorldCommandStatus");
