@@ -338,6 +338,10 @@ test("a collaboration task accepts one final human review and rejects a contradi
     const first = invoke("approved");
     assert.equal(first.statusCode, 201);
     assert.equal(first.payload.decision, "approved");
+    assert.throws(() => db.run(
+      "INSERT INTO personal_ai_collaboration_reviews (task_id, user_id, decision, notes) VALUES (?, ?, ?, ?)",
+      [8, 41, "rejected", "Concurrent duplicate guard test"]
+    ));
 
     const second = invoke("rejected");
     assert.equal(second.statusCode, 409);
