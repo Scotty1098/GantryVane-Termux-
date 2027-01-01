@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, refreshSession } from '../lib/api'
+import { CampusConceptPreview } from './CampusConceptPreview'
 
 type ProjectType = 'healthcare' | 'residential' | 'commercial' | 'industrial' | 'civic' | 'public-safety' | 'defense-research' | 'education' | 'transport' | 'energy' | 'utilities'
 type Project = {
@@ -41,6 +42,7 @@ export function BlueprintStudio() {
   const [region, setRegion] = useState('Brightvane')
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
+  const [previewId, setPreviewId] = useState('')
 
   const refresh = async () => {
     const result = await api<{ projects: Project[] }>('/api/civilization/projects')
@@ -116,6 +118,10 @@ export function BlueprintStudio() {
             <p>{project.summary}</p>
             <small>{project.dimensions.width} × {project.dimensions.depth} × {project.dimensions.height} m · {project.location.district}, {project.location.region}</small>
             <small>Simulation only · Human review required · Not certified engineering</small>
+            <button className="ghost" onClick={() => setPreviewId((current) => current === project.id ? '' : project.id)}>
+              {previewId === project.id ? 'Hide 3D concept' : 'Generate 3D concept'}
+            </button>
+            {previewId === project.id && <CampusConceptPreview project={project} />}
           </article>
         ))}
       </section>
