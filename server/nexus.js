@@ -15,7 +15,7 @@ const CAPABILITIES = [
   { id: "security.change", name: "Change security settings", category: "security", risk: "critical", description: "Prepare security changes; each change requires explicit confirmation." }
 ];
 
-function ensureNexusSchema(db) {
+function ensureNexusSchema(db, save) {
   db.run(`
     CREATE TABLE IF NOT EXISTS nexus_permissions (
       user_id INTEGER NOT NULL,
