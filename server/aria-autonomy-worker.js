@@ -14,6 +14,7 @@ function createAriaAutonomyWorker({
   enabled = false,
   intervalMs = 5000,
   batchSize = 3,
+  acceptedKinds = ['task', 'question'],
   maxBackoffMs = 300000,
   onEvent = () => {},
   setTimer = setTimeout,
@@ -29,6 +30,10 @@ function createAriaAutonomyWorker({
   }
   const tickMs = Number.isInteger(intervalMs) ? Math.min(Math.max(intervalMs, 1000), 60000) : 5000;
   const batch = Number.isInteger(batchSize) ? Math.min(Math.max(batchSize, 1), 10) : 3;
+  if (!Array.isArray(acceptedKinds) || acceptedKinds.some(kind => !['task', 'question'].includes(kind))) {
+    throw new TypeError('acceptedKinds must contain only task or question');
+  }
+  const accepted = new Set(acceptedKinds);
   const backoffCap = Number.isInteger(maxBackoffMs) ? Math.min(Math.max(maxBackoffMs, tickMs), 900000) : 300000;
   let running = false;
   let timer = null;
@@ -49,7 +54,8 @@ function createAriaAutonomyWorker({
     inFlight = true;
     lastTickAt = new Date().toISOString();
     try {
-      const pending = store.listInbox(agentId, { status: 'pending', limit: batch });
+      const pending = store.listInbox(agentId, { status: 'pending', limit: Math.min(batch * 5, 50) })
+        .filter(item => accepted.has(item.kind || 'task')).slice(0, batch);
       for (const item of pending) {
         const claimed = store.claim(item.id, agentId);
         if (!claimed) continue;
