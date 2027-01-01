@@ -277,6 +277,8 @@ async function startServer(options = {}) {
       const scopes = Array.isArray(req.body.scopes) ? req.body.scopes : [...ALLOWED_SCOPES];
       const ttlDays = req.body.ttlDays === undefined ? 30 : Number(req.body.ttlDays);
       const issued = ariaConnectorTokens.issue({ userId: req.user.id, label, scopes, ttlDays });
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Pragma", "no-cache");
       return res.status(201).json({ success: true, ...issued, warning: "Copy this token now. It cannot be retrieved again." });
     } catch (error) {
       return res.status(400).json({ success: false, error: error.message || "Could not create connector token" });
