@@ -141,7 +141,7 @@ function createAriaAutonomyWorker({
   }
 
   function status() {
-    const health = !running ? (enabled ? 'stopped' : 'disabled')
+    const health = !enabled ? 'disabled'
       : consecutiveTickFailures > 0 ? 'degraded' : inFlight ? 'busy' : 'healthy';
     return Object.freeze({
       agentId, running, status: running ? 'running' : enabled ? 'stopped' : 'disabled_by_configuration',
