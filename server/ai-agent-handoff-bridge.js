@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Server-side GitHub transport for GANTRY AI agent handoffs.
- * This module supports handoff issues/comments only; it cannot push code,
- * create branches, merge PRs, deploy, or execute incoming code.
+ * Server-side GitHub transport for GANTRY AI agent handoffs and isolated development.
+ * It can read repository files, create approved Aria development branches, commit
+ * files to those branches, and open draft PRs. It cannot merge, deploy, or execute code.
  */
 const DEFAULT_API = 'https://api.github.com';
 const MAX_BODY = 20000;
