@@ -129,7 +129,11 @@ function createAgentCapabilityBridge({ authorizeSend, authorizeCapability, audit
       ...envelope,
       id: envelope.id || 'msg-' + require('crypto').randomUUID()
     });
-    if (messageStore && typeof messageStore.enqueue === 'function') {\n      messageStore.enqueue(stored);\n    } else {\n      inboxes.get(envelope.to).push(stored);\n    }
+    if (messageStore && typeof messageStore.enqueue === 'function') {
+      messageStore.enqueue(stored);
+    } else {
+      inboxes.get(envelope.to).push(stored);
+    }
     if (typeof audit === 'function') {
       await audit({ action: 'agent_message_sent', from: envelope.from, to: envelope.to, messageId: stored.id, kind: envelope.kind });
     }
@@ -140,7 +144,10 @@ function createAgentCapabilityBridge({ authorizeSend, authorizeCapability, audit
     const id = safeId(agentId, 'agent id');
     if (!agents.has(id)) throw new Error('agent is not registered');
     const count = Number.isInteger(limit) ? Math.min(Math.max(limit, 1), 50) : 20;
-    if (messageStore && typeof messageStore.listInbox === 'function') {\n      return messageStore.listInbox(id, { status: 'pending', limit: count });\n    }\n    return inboxes.get(id).slice(-count);
+    if (messageStore && typeof messageStore.listInbox === 'function') {
+      return messageStore.listInbox(id, { status: 'pending', limit: count });
+    }
+    return inboxes.get(id).slice(-count);
   }
 
   async function invoke(agentId, capabilityId, input, context = {}) {
@@ -178,7 +185,16 @@ function createAgentCapabilityBridge({ authorizeSend, authorizeCapability, audit
     }).filter(Boolean);
   }
 
-  const claimMessage = (messageId, recipientAgent) => {\n    if (!messageStore || typeof messageStore.claim !== 'function') return null;\n    return messageStore.claim(messageId, safeId(recipientAgent, 'recipientAgent'));\n  };\n  const completeMessage = (messageId, recipientAgent, outcome) => {\n    if (!messageStore || typeof messageStore.complete !== 'function') return null;\n    return messageStore.complete(messageId, safeId(recipientAgent, 'recipientAgent'), outcome);\n  };\n\n  return Object.freeze({ registerAgent, registerCapability, send, readInbox, claimMessage, completeMessage, invoke, describe });
+  const claimMessage = (messageId, recipientAgent) => {
+    if (!messageStore || typeof messageStore.claim !== 'function') return null;
+    return messageStore.claim(messageId, safeId(recipientAgent, 'recipientAgent'));
+  };
+  const completeMessage = (messageId, recipientAgent, outcome) => {
+    if (!messageStore || typeof messageStore.complete !== 'function') return null;
+    return messageStore.complete(messageId, safeId(recipientAgent, 'recipientAgent'), outcome);
+  };
+
+  return Object.freeze({ registerAgent, registerCapability, send, readInbox, claimMessage, completeMessage, invoke, describe });
 }
 
 module.exports = {
