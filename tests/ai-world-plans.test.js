@@ -3,7 +3,35 @@ const assert = require('node:assert/strict')
 const { AI_WORLD_PLANS, getAIWorldPlan, getAIWorldPlanCatalog } = require('../server/ai-world-plans')
 const { withServer, json } = require('./helpers')
 
+async function register(baseUrl, email) {
+  const result = await json(baseUrl, '/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: 'correct-horse-battery' })
+  })
+  assert.equal(result.response.status, 201)
+  return result.body.token
+}
+
 describe('AI World subscription catalog', () => {
+  it('returns free access by default and requires authentication', async () => {
+    await withServer(async ({ baseUrl }) => {
+      const anonymous = await json(baseUrl, '/api/ai-world/access')
+      assert.equal(anonymous.response.status, 401)
+
+      const token = await register(baseUrl, 'world-access@example.com')
+      const access = await json(baseUrl, '/api/ai-world/access', {
+        headers: { Authorization: 'Bearer ' + token }
+      })
+      assert.equal(access.response.status, 200)
+      assert.equal(access.body.product, 'ai-world')
+      assert.equal(access.body.planCode, 'world_free')
+      assert.equal(access.body.entitlementStatus, 'free')
+      assert.equal(access.body.paidAccessEnabled, false)
+      assert.ok(access.body.devices.includes('compatible-webxr-headsets'))
+    })
+  })
+
   it('publishes the four approved consumer tiers and annual prices', () => {
     assert.deepEqual(AI_WORLD_PLANS.map(plan => [plan.code, plan.priceCents]), [
       ['world_free', 0],
