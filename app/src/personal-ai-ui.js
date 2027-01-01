@@ -795,6 +795,69 @@ export async function renderPersonalAI(app, profile = {}) {
     }
   }
 
+  async function loadCollaborationHistory() {
+    const host = document.querySelector("#gantryCollaborationHistory");
+    try {
+      const result = await api("/api/personal-ai/collaboration/tasks?limit=30");
+      host.replaceChildren();
+      if (!result.tasks?.length) {
+        host.textContent = "No saved collaboration tasks yet.";
+        return;
+      }
+      result.tasks.forEach(task => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "gantry-collab-history-item";
+        const title = document.createElement("strong");
+        title.textContent = "Task #" + task.id + " · " + task.status;
+        const summary = document.createElement("span");
+        summary.textContent = task.task;
+        const date = document.createElement("small");
+        date.textContent = task.created_at ? new Date(task.created_at).toLocaleString() : "";
+        button.append(title, summary, date);
+        button.addEventListener("click", () => openCollaborationTask(task.id));
+        host.appendChild(button);
+      });
+    } catch (error) {
+      host.textContent = "Could not load saved tasks: " + error.message;
+    }
+  }
+
+  async function openCollaborationTask(taskId) {
+    const status = document.querySelector("#gantryCollaborationStatus");
+    status.textContent = "Loading saved task #" + taskId + "…";
+    try {
+      const saved = await api("/api/personal-ai/collaboration/tasks/" + taskId);
+      collaborationTaskId = saved.task.id;
+      document.querySelector("#gantryCollaborationTask").value = saved.task.task;
+      const reviewRequired = ["completed", "partial"].includes(saved.task.status);
+      renderCollaborationResult({
+        taskId: saved.task.id,
+        status: saved.task.status,
+        runs: saved.runs || [],
+        synthesis: saved.synthesis || {},
+        reviewRequired
+      });
+      const reviewForm = document.querySelector("#gantryCollaborationReviewForm");
+      const reviewStatus = document.querySelector("#gantryCollaborationReviewStatus");
+      const review = (saved.reviews || [])[0];
+      if (review) {
+        reviewForm.querySelectorAll("button").forEach(button => { button.disabled = true; });
+        reviewStatus.textContent = "Final review already recorded: " + review.decision +
+          (review.notes ? " · " + review.notes : "") + ".";
+      } else {
+        reviewForm.querySelectorAll("button").forEach(button => { button.disabled = false; });
+        reviewStatus.textContent = reviewRequired
+          ? "Human review required. Approval records your decision only; it does not authorize an external action."
+          : "This task has no reviewable agent output.";
+      }
+      status.textContent = "Restored saved collaboration task #" + saved.task.id + ".";
+      document.querySelector("#gantryCollaborationResult").scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (error) {
+      status.textContent = "Could not open saved task: " + error.message;
+    }
+  }
+
   function renderCollaborationResult(result) {
     const host = document.querySelector("#gantryCollaborationResult");
     const synthesis = result.synthesis || {};
@@ -875,6 +938,7 @@ export async function renderPersonalAI(app, profile = {}) {
       });
       collaborationTaskId = result.taskId;
       renderCollaborationResult(result);
+      await loadCollaborationHistory();
       status.textContent = "Collaboration finished with status: " + result.status + ". Review the contributions below.";
     } catch (error) {
       status.textContent = error.message;
@@ -889,7 +953,9 @@ export async function renderPersonalAI(app, profile = {}) {
     submitCollaborationReview("approved");
   });
   document.querySelector("#gantryCollaborationReject").addEventListener("click", () => submitCollaborationReview("rejected"));
+  document.querySelector("#gantryCollaborationRefresh").addEventListener("click", loadCollaborationHistory);
   loadCollaborationAgents();
+  loadCollaborationHistory();
   document.querySelectorAll("[data-workshop]").forEach(button => {
     button.addEventListener("click", () => {
       const workshop = button.dataset.workshop;
