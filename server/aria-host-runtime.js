@@ -25,6 +25,7 @@ function createAriaHostRuntime({
   runAgentTurn,
   providerClient = null,
   providerModel = null,
+  openaiProviderOptions = null,
   systemPrompt,
   maxToolRounds = 6,
   githubBridge = null,
@@ -106,7 +107,7 @@ function createAriaHostRuntime({
   });
 
   const openaiProvider = !providerClient && typeof runAgentTurn !== 'function'
-    ? createAriaOpenAIProvider()
+    ? createAriaOpenAIProvider(openaiProviderOptions || {})
     : null;
   const effectiveProviderClient = providerClient || (openaiProvider && openaiProvider.status === 'configured'
     ? openaiProvider.client : null);
