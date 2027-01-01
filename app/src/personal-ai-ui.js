@@ -841,7 +841,10 @@ export async function renderPersonalAI(app, profile = {}) {
           notes: document.querySelector("#gantryCollaborationReviewNotes").value.trim()
         })
       });
-      status.textContent = "Your " + result.decision + " review was recorded. No external action was performed.";
+      status.textContent = "Your " + result.decision + " review was recorded. This is final for this task; no external action was performed.";
+      document.querySelectorAll("#gantryCollaborationReviewForm button, #gantryCollaborationReject").forEach(button => {
+        button.disabled = true;
+      });
     } catch (error) {
       status.textContent = error.message;
     }
