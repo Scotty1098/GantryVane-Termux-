@@ -23,8 +23,8 @@ function ensureAriaConnectorTokenSchema(db, save) {
   save();
 }
 
-function createAriaConnectorTokenService({ db, save, queryOne }) {
-  if (!db || typeof db.run !== 'function' || typeof save !== 'function' || typeof queryOne !== 'function') {
+function createAriaConnectorTokenService({ db, save, queryOne, queryAll }) {
+  if (!db || typeof db.run !== 'function' || typeof save !== 'function' || typeof queryOne !== 'function' || typeof queryAll !== 'function') {
     throw new TypeError('db, save, and queryOne are required');
   }
 
@@ -65,6 +65,27 @@ function createAriaConnectorTokenService({ db, save, queryOne }) {
     return Object.freeze({ id: row.id, userId: row.user_id, scopes: Object.freeze(scopes) });
   }
 
+  function list({ userId } = {}) {
+    if (!Number.isInteger(userId)) throw new TypeError('userId is required');
+    const rows = queryAll(
+      'SELECT id, label, scopes_json, created_at, expires_at, revoked_at FROM aria_connector_tokens WHERE user_id = ? ORDER BY created_at DESC',
+      [userId]
+    );
+    return rows.map(row => {
+      let scopes = [];
+      try { scopes = JSON.parse(row.scopes_json); } catch {}
+      return Object.freeze({
+        id: row.id,
+        label: row.label,
+        scopes: Array.isArray(scopes) ? scopes.filter(scope => ALLOWED_SCOPES.includes(scope)) : [],
+        createdAt: row.created_at,
+        expiresAt: row.expires_at,
+        revokedAt: row.revoked_at || null,
+        status: row.revoked_at ? 'revoked' : (row.expires_at <= new Date().toISOString() ? 'expired' : 'active')
+      });
+    });
+  }
+
   function revoke({ userId, id } = {}) {
     db.run(
       'UPDATE aria_connector_tokens SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL',
@@ -75,7 +96,7 @@ function createAriaConnectorTokenService({ db, save, queryOne }) {
     return changed > 0;
   }
 
-  return Object.freeze({ issue, authenticate, revoke });
+  return Object.freeze({ issue, authenticate, list, revoke });
 }
 
 module.exports = { ALLOWED_SCOPES, ensureAriaConnectorTokenSchema, createAriaConnectorTokenService };
