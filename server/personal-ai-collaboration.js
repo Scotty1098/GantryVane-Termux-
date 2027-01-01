@@ -55,7 +55,7 @@ function getCollaborationAgents() {
   }));
 }
 
-async function runAgent(agent, task, priorRuns = []) {
+async function runAgent(agent, task, priorRuns = [], timeoutMs = 30000) {
   if (!agent.config) {
     return { agentId: agent.id, agentName: agent.name, status: "unavailable", output: null, error: "Agent is not configured" };
   }
@@ -74,7 +74,7 @@ async function runAgent(agent, task, priorRuns = []) {
         }] : [])
       ],
       max_tokens: 1200
-    }, { timeout: 30000, maxRetries: 0 });
+    }, { timeout: Math.max(1000, Math.min(30000, timeoutMs)), maxRetries: 0 });
     const output = response?.choices?.[0]?.message?.content;
     if (typeof output !== "string" || !output.trim()) {
       return { agentId: agent.id, agentName: agent.name, status: "failed", output: null, error: "Agent returned an empty response" };
@@ -105,7 +105,7 @@ function getSynthesisConfig() {
   return apiKey && model ? { apiKey, model, baseURL: baseURL || undefined } : null;
 }
 
-async function runSynthesisAgent(task, runs, fallback) {
+async function runSynthesisAgent(task, runs, fallback, timeoutMs = 30000) {
   const config = getSynthesisConfig();
   if (!config || !runs.some(run => run.status === "completed")) {
     return { ...fallback, synthesisAgent: { status: "unavailable", name: "VANE Synthesis" } };
@@ -126,7 +126,7 @@ async function runSynthesisAgent(task, runs, fallback) {
         }
       ],
       max_tokens: 1600
-    }, { timeout: 30000, maxRetries: 0 });
+    }, { timeout: Math.max(1000, Math.min(30000, timeoutMs)), maxRetries: 0 });
     const raw = response?.choices?.[0]?.message?.content;
     const parsed = JSON.parse(String(raw || ""));
     if (typeof parsed.answer !== "string" ||
@@ -166,6 +166,7 @@ function buildCollaborationSynthesis(runs = []) {
     contributions: completed.map(run => ({ agentId: run.agentId, agentName: run.agentName })),
     unavailableAgents: runs.filter(run => run.status === "unavailable").map(run => run.agentName),
     failedAgents: runs.filter(run => run.status === "failed").map(run => run.agentName),
+    skippedAgents: runs.filter(run => run.status === "skipped").map(run => run.agentName),
     disagreementAssessment: signals.length ? "potential_signals_found" : completed.length ? "no_explicit_signals_detected" : "not_assessed",
     potentialDisagreementSignals: signals,
     disagreementDetectionLimit: "Keyword screening only; it can miss real disagreements or flag ordinary wording. It is not semantic verification.",
@@ -173,12 +174,33 @@ function buildCollaborationSynthesis(runs = []) {
   };
 }
 
+function getCollaborationBudgetMs() {
+  const configured = Number(process.env.GANTRY_COLLABORATION_BUDGET_MS);
+  if (!Number.isFinite(configured) || configured <= 0) return 90000;
+  return Math.max(5000, Math.min(180000, Math.floor(configured)));
+}
+
 async function runCollaboration(task) {
   const agents = getCollaborationAgents();
   if (!agents.length) return { status: "unavailable", runs: [] };
+  const deadline = Date.now() + getCollaborationBudgetMs();
   const runs = [];
   const handoffs = [];
-  for (const agent of agents) {
+  for (let index = 0; index < agents.length; index += 1) {
+    const agent = agents[index];
+    const remainingMs = deadline - Date.now();
+    if (remainingMs < 1000) {
+      for (const pending of agents.slice(index)) {
+        runs.push({
+          agentId: pending.id,
+          agentName: pending.name,
+          status: "skipped",
+          output: null,
+          error: "Collaboration time budget exhausted before this agent started"
+        });
+      }
+      break;
+    }
     const priorRuns = runs.filter(run => run.status === "completed");
     if (priorRuns.length) {
       handoffs.push({
@@ -187,13 +209,22 @@ async function runCollaboration(task) {
         context: priorRuns.map(run => ({ agentId: run.agentId, agentName: run.agentName, output: run.output }))
       });
     }
-    runs.push(await runAgent(agent, task, priorRuns));
+    runs.push(await runAgent(agent, task, priorRuns, remainingMs));
   }
   const completed = runs.filter(run => run.status === "completed").length;
-  const failed = runs.filter(run => run.status === "failed").length;
+  const failed = runs.filter(run => run.status === "failed" || run.status === "skipped").length;
   const fallbackSynthesis = buildCollaborationSynthesis(runs);
-  const synthesis = await runSynthesisAgent(task, runs, fallbackSynthesis);
-  return { status: completed === runs.length ? "completed" : completed > 0 ? "partial" : failed > 0 ? "failed" : "unavailable", runs, handoffs, synthesis };
+  const synthesisRemainingMs = deadline - Date.now();
+  const synthesis = synthesisRemainingMs >= 1000
+    ? await runSynthesisAgent(task, runs, fallbackSynthesis, synthesisRemainingMs)
+    : { ...fallbackSynthesis, synthesisAgent: { status: "skipped", name: "VANE Synthesis", error: "Collaboration time budget exhausted" } };
+  return {
+    status: completed === runs.length ? "completed" : completed > 0 ? "partial" : failed > 0 ? "failed" : "unavailable",
+    runs,
+    handoffs,
+    synthesis,
+    executionBudgetMs: getCollaborationBudgetMs()
+  };
 }
 
 function ensureCollaborationSchema(db, save) {
