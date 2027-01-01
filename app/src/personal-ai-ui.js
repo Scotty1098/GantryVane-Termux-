@@ -209,6 +209,15 @@ export async function renderPersonalAI(app, profile = {}) {
 
           <h3>Personal Systems</h3>
           <div class="gantry-panel">
+            <strong>Your name</strong>
+            <p>Set the name you want your Personal AI to use. It is saved to your account and shared with your own assistant only.</p>
+            <form id="gantryNameForm">
+              <input id="gantryDisplayName" maxlength="80" autocomplete="name" placeholder="What should GANTRY call you?" required>
+              <button type="submit">Save my name</button>
+            </form>
+            <p id="gantryNameStatus" class="gantry-small" aria-live="polite"></p>
+          </div>
+          <div class="gantry-panel">
             <strong>Personal Memory</strong>
             <p>Say “Remember this: …” or save a memory below.</p>
             <form id="gantryMemoryForm">
@@ -352,6 +361,11 @@ export async function renderPersonalAI(app, profile = {}) {
   const connectionStatus = document.querySelector("#gantryConnectionStatus");
   const modeSelect = document.querySelector("#gantryMode");
   const languageInput = document.querySelector("#gantryLanguage");
+  const displayNameInput = document.querySelector("#gantryDisplayName");
+  displayNameInput.value = profile.displayName || "";
+  document.querySelector("#gantryNameStatus").textContent = profile.displayName
+    ? "Your name is saved. Your Personal AI will use it in future conversations."
+    : "Your name has not been set yet.";
 
   let conversationId = null;
   let sending = false;
@@ -872,6 +886,22 @@ export async function renderPersonalAI(app, profile = {}) {
   document.querySelector("#gantryOnboardingDone").addEventListener("click", () => {
     localStorage.setItem("gv_onboarding_done", "1");
     document.querySelector("#gantryOnboarding").hidden = true;
+  });
+
+  document.querySelector("#gantryNameForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const name = displayNameInput.value.trim();
+    const nameStatus = document.querySelector("#gantryNameStatus");
+    try {
+      const result = await api("/api/personal-ai/me/name", {
+        method: "PUT",
+        body: JSON.stringify({ displayName: name })
+      });
+      displayNameInput.value = result.displayName;
+      nameStatus.textContent = "Saved. Your Personal AI will remember to call you " + result.displayName + ".";
+    } catch (error) {
+      nameStatus.textContent = error.message;
+    }
   });
 
   document.querySelector("#gantryMemoryForm").addEventListener("submit", async event => {
