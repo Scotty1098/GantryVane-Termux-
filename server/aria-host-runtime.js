@@ -49,7 +49,10 @@ function createAriaHostRuntime({
   runChangeChecks = null,
   sandboxProposalExecutor = null,
   proposalCheckTimeoutMs = 120000,
-  auditChangeReview = () => {}
+  auditChangeReview = () => {},
+  capabilityDefinitions = [],
+  authorizeCapability = async () => false,
+  auditCapability = () => {}
 } = {}) {
   if (typeof registerTool !== 'function') {
     throw new TypeError('host registerTool function is required');
