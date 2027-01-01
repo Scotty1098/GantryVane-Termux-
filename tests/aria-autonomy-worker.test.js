@@ -61,6 +61,31 @@ test('worker processes only claimed messages addressed to Aria', async () => {
   assert.equal(store.queue[2].correlationId, 'task-1');
 });
 
+
+test('specialist worker consumes only its own inbox and replies under its identity', async () => {
+  const store = storeWith([
+    { id: 'specialist-task', from: 'aria', to: 'grok-reviewer', body: 'Review this patch.', correlationId: 'round-1' },
+    { id: 'aria-task', from: 'user-1', to: 'aria', body: 'Not for the specialist.' }
+  ]);
+  const worker = createAriaAutonomyWorker({
+    store,
+    agentId: 'grok-reviewer',
+    enabled: true,
+    runAgentTurn: async (_message, context) => {
+      assert.equal(context.agentId, 'grok-reviewer');
+      return { summary: 'Patch review completed.' };
+    }
+  });
+  await worker.tick();
+  assert.equal(store.queue[0].status, 'completed');
+  assert.equal(store.queue[1].status, 'pending');
+  assert.equal(store.queue[2].from, 'grok-reviewer');
+  assert.equal(store.queue[2].to, 'aria');
+  assert.equal(store.queue[2].correlationId, 'round-1');
+  assert.equal(worker.status().agentId, 'grok-reviewer');
+  worker.stop();
+});
+
 test('worker records task failures without stopping the queue', async () => {
   const store = storeWith([
     { id: 'task-bad', from: 'chatgpt', to: 'aria', body: 'Fail' },
