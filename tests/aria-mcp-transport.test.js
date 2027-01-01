@@ -338,3 +338,31 @@ test('rejects malformed tool argument containers', async () => {
   assert.equal(response.payload.error.code, -32602);
   assert.equal(calls.length, 0);
 });
+
+
+test('rejects unsupported requested MCP protocol versions', async () => {
+  const { handler } = harness();
+  const response = await invoke(handler, {
+    body: { jsonrpc: '2.0', id: 12, method: 'initialize', params: { protocolVersion: '2099-01-01' } }
+  });
+  assert.equal(response.statusCode, 400);
+  assert.deepEqual(response.payload.error.data.supported, [PROTOCOL_VERSION]);
+});
+
+test('rejects unsupported MCP protocol version headers', async () => {
+  const { handler } = harness();
+  let statusCode = 200;
+  let payload;
+  const res = { status(code) { statusCode = code; return this; }, json(value) { payload = value; return this; }, end() { return this; } };
+  await handler({
+    headers: {
+      authorization: 'Bearer valid',
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      'mcp-protocol-version': '2099-01-01'
+    },
+    body: { jsonrpc: '2.0', id: 13, method: 'ping' }
+  }, res);
+  assert.equal(statusCode, 400);
+  assert.deepEqual(payload.error.data.supported, [PROTOCOL_VERSION]);
+});
