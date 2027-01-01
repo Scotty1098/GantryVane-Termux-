@@ -3,6 +3,7 @@ import { bindBluetoothPanel, bluetoothPanelHtml } from "./bluetooth.js";
 import { bindMakerPanels, makerPanelsHtml } from "./maker-tools.js";
 import { isAuthFailure, redirectToSignIn } from "./session-redirect.js";
 import { bindTasksRemindersPanel } from "./personal-ai-tasks.js";
+import { bindCollaborationPanel } from "./personal-ai-collaboration.js";
 
 const TOKEN_KEY = "gv_session_token";
 
@@ -142,6 +143,7 @@ export async function renderPersonalAI(app, profile = {}) {
         <button type="button" data-gantry-tab="chat" class="active">Assistant</button>
         <button type="button" data-gantry-tab="timer">Timer</button>
         <button type="button" data-gantry-tab="tasks">Tasks & Reminders</button>
+        <button type="button" data-gantry-tab="collaboration">AI Collaboration</button>
         <button type="button" data-gantry-tab="bluetooth">Bluetooth</button>
         <button type="button" data-gantry-tab="phone">Phone</button>
         <button type="button" data-gantry-tab="music">Music Center</button>
@@ -371,6 +373,37 @@ export async function renderPersonalAI(app, profile = {}) {
           <button id="gantryTasksRefresh" type="button">Refresh tasks and reminders</button>
           <p class="gantry-small">Important: reminder schedules are saved to your account, but this version does not deliver notifications or guarantee an alert. Notification delivery will be added and tested separately.</p>
         </main>
+        <main class="gantry-chat" id="gantryCollaborationPanel" hidden aria-label="GANTRY AI Collaboration">
+          <div class="gantry-chat-heading">
+            <h2>AI Collaboration</h2>
+            <p>Assign available specialists, send a task to your assigned agents, inspect their proposals, and record your human review.</p>
+          </div>
+          <section class="gantry-panel">
+            <h3>Specialist agent roster</h3>
+            <p class="gantry-small">Configured status does not mean connected. Use Test connection to make a small live request. Credentials are never displayed.</p>
+            <div id="gantryAgentRoster" aria-live="polite"><p class="gantry-small">Loading agents…</p></div>
+          </section>
+          <section class="gantry-panel">
+            <h3>Start a collaboration</h3>
+            <form id="gantryCollaborationForm">
+              <label for="gantryCollaborationTask">What should your specialists work on?</label>
+              <textarea id="gantryCollaborationTask" rows="5" maxlength="4000" required placeholder="Describe the research, review, or engineering task."></textarea>
+              <button type="submit">Run assigned specialists</button>
+            </form>
+            <p class="gantry-small">Agents run sequentially within a time budget. Their outputs are proposals, not verified facts or completed external actions.</p>
+          </section>
+          <section class="gantry-panel">
+            <h3>Collaboration result</h3>
+            <div id="gantryCollaborationResult" aria-live="polite"><p class="gantry-small">No task selected yet.</p></div>
+          </section>
+          <section class="gantry-panel">
+            <h3>Recent collaboration history</h3>
+            <div id="gantryCollaborationHistory"><p class="gantry-small">Loading history…</p></div>
+          </section>
+          <p id="gantryCollaborationStatus" class="gantry-small" role="status" aria-live="polite">Loading collaboration tools…</p>
+          <button id="gantryCollaborationRefresh" type="button">Refresh agents and history</button>
+          <p class="gantry-small">Human approval records a review only. It does not authorize or execute external actions. Provider connections depend on credentials configured securely by the deployment owner.</p>
+        </main>
         <main class="gantry-chat" id="gantryTimerPanel" hidden>
           <div class="gantry-chat-heading">
             <h2>Timer</h2>
@@ -466,6 +499,7 @@ export async function renderPersonalAI(app, profile = {}) {
   function showTab(tab) {
     const chat = document.querySelector("#gantryChatPanel");
     const timer = document.querySelector("#gantryTimerPanel");
+    const collaboration = document.querySelector("#gantryCollaborationPanel");
     const tasks = document.querySelector("#gantryTasksPanel");
     const bluetooth = document.querySelector("#gantryBluetoothHost");
     const tools = document.querySelector(".gantry-sidebar");
@@ -484,6 +518,7 @@ export async function renderPersonalAI(app, profile = {}) {
     });
     chat.hidden = tab !== "chat";
     timer.hidden = tab !== "timer";
+    if (collaboration) collaboration.hidden = tab !== "collaboration";
     if (tasks) tasks.hidden = tab !== "tasks";
     if (bluetooth) bluetooth.hidden = tab !== "bluetooth";
     Object.entries(extra).forEach(([name, panel]) => {
@@ -968,6 +1003,7 @@ export async function renderPersonalAI(app, profile = {}) {
   document.querySelector("#gantryStopwatchReset").addEventListener("click", () => timerController.resetStopwatch());
 
   bindTasksRemindersPanel();
+  bindCollaborationPanel();
   bindBluetoothPanel();
   await bindMakerPanels();
   prepareTimerAlerts().then(result => {
