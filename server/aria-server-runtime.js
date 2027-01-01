@@ -19,6 +19,7 @@ function createAriaServerRuntime({
   providerClient = null,
   providerModel = null,
   openaiProviderOptions = null,
+  providerClients = {},
   githubBridge = null,
   isWriteApproved = null,
   onEvent = () => {}
@@ -65,6 +66,7 @@ function createAriaServerRuntime({
     providerClient,
     providerModel,
     openaiProviderOptions: { ...(openaiProviderOptions || {}), env },
+    providerClients,
     githubBridge,
     isWriteApproved,
     agentDirectory,
