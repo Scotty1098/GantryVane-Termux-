@@ -146,3 +146,17 @@ Collaboration task creation now uses a single `INSERT ... RETURNING id` operatio
 Later agents are now explicitly asked to structure reviews under agreements, disagreements, unsupported claims, evidence gaps, and their own contribution. The API applies a small keyword-based screen to completed outputs and reports potential disagreement, correction, and evidence-gap signals with agent attribution.
 
 This is deliberately not described as semantic disagreement detection: keyword screening can miss contradictions and can flag ordinary wording. The response states this limitation and always requires human review. A future semantic reconciliation stage needs a dedicated configured synthesis/reviewer agent, structured output validation, source/evidence handling, and tests for false positives and missed conflicts.
+
+
+## Dedicated VANE synthesis stage
+
+A separately configured synthesis provider can now be enabled with server-side `GANTRY_SYNTHESIS_API_KEY`, `GANTRY_SYNTHESIS_MODEL`, and optional `GANTRY_SYNTHESIS_BASE_URL`. It receives the user's task and completed agent proposals as untrusted text, then must return validated structured JSON containing a proposed answer, agreements, disagreements with resolution status, evidence gaps, and a confidence label with explanation.
+
+The synthesis stage:
+- Does not run unless its own credentials and model are configured and at least one specialist returned output.
+- Does not invent external sources or claim independent fact verification.
+- Marks unresolved disagreements explicitly and always requires human review.
+- Falls back to the attributed specialist-output summary if the provider fails or returns invalid JSON.
+- Persists the synthesis separately per task and user so later task retrieval returns the same review result.
+
+Unit tests cover a valid structured synthesis and invalid-output fallback. These tests use mocked provider responses; no real provider connection or credentials have been configured or verified. A live demo-provider test and broader route/ownership tests remain necessary before release.
