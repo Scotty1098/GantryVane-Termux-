@@ -229,7 +229,8 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
   });
   app.post("/api/notifications/read-all", authenticate, (req, res) => res.json({ success: true }));
   app.post("/api/notifications/:id/read", authenticate, (req, res) => res.json({ success: true }));
-  app.get("/api/projects", authenticate, (req, res) => {
+  app.get("/api/projects", authenticate, (req, res) => res.json({ projects: [] }));
+  app.get("/api/civilization/projects", authenticate, (req, res) => {
     const projects = queryAll(db, `
       SELECT id, project_json, created_at, updated_at
       FROM civilization_projects
@@ -244,7 +245,7 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
     res.json({ projects });
   });
 
-  app.post("/api/projects", authenticate, (req, res) => {
+  app.post("/api/civilization/projects", authenticate, (req, res) => {
     const { validateCivilizationProject } = require("./civilization-schema");
     const result = validateCivilizationProject(req.body);
     if (!result.ok) return res.status(400).json({ error: result.error });
@@ -257,6 +258,7 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
     save();
     res.status(201).json({ project: { id, ...result.project, createdAt: stamp, updatedAt: stamp } });
   });
+
   app.get("/api/presets", authenticate, (req, res) => res.json({ presets: [] }));
   app.get("/api/reports", authenticate, (req, res) => res.json({ reports: [] }));
   app.get("/api/lessons", authenticate, (req, res) => res.json({ lessons: [] }));
