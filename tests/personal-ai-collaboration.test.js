@@ -370,7 +370,7 @@ test("a collaboration task accepts one final human review and rejects a contradi
       createdAt: ownDetailsResponse.payload.auditTrail[0].createdAt
     });
     assert.equal(ownDetailsResponse.payload.auditTrail[1].details.agentId, "analyst");
-    assert.equal(ownDetailsResponse.payload.auditTrail[2].event, "human_review_recorded");
+    assert.equal(ownDetailsResponse.payload.auditTrail[2].event, "human_approved");
 
     const foreignHistoryResponse = response();
     const foreignHistoryRequest = { query: { limit: "30" }, user: { id: 42 }, testUserId: 42 };
