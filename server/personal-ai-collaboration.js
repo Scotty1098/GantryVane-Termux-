@@ -324,6 +324,23 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
     res.json({ success: true, agents, registryMode: process.env.GANTRY_AGENT_REGISTRY_JSON ? "custom" : "default" });
   });
 
+  app.post("/api/personal-ai/collaboration/agents/:id/assignment", authenticate, (req, res) => {
+    const agentId = String(req.params.id || "");
+    const enabled = req.body.enabled;
+    if (typeof enabled !== "boolean") {
+      return res.status(400).json({ success: false, error: "enabled must be true or false" });
+    }
+    if (!getCollaborationAgents().some(agent => agent.id === agentId)) {
+      return res.status(404).json({ success: false, error: "Agent is not available in this deployment" });
+    }
+    db.run(
+      "INSERT INTO personal_ai_user_agent_assignments (user_id, agent_id, enabled) VALUES (?, ?, ?) ON CONFLICT(user_id, agent_id) DO UPDATE SET enabled = excluded.enabled",
+      [req.user.id, agentId, enabled ? 1 : 0]
+    );
+    save();
+    res.json({ success: true, agentId, assigned: enabled });
+  });
+
   app.post("/api/personal-ai/collaboration/tasks", limiter, authenticate, async (req, res) => {
     const task = typeof req.body.task === "string" ? req.body.task.trim() : "";
     if (!task || task.length > 4000) return res.status(400).json({ success: false, error: "Task must be 1-4000 characters" });
