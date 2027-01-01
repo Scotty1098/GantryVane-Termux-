@@ -32,6 +32,22 @@ const AGENT_TOOL_DEFINITIONS = Object.freeze([
     } }
   },
   {
+    name: 'agent.claim_message',
+    description: 'Claim one pending message addressed to the calling agent.',
+    inputSchema: { type: 'object', additionalProperties: false, required: ['messageId'], properties: {
+      messageId: { type: 'string', minLength: 1, maxLength: 100 }
+    } }
+  },
+  {
+    name: 'agent.complete_message',
+    description: 'Complete or fail a message claimed by the calling agent.',
+    inputSchema: { type: 'object', additionalProperties: false, required: ['messageId'], properties: {
+      messageId: { type: 'string', minLength: 1, maxLength: 100 },
+      failed: { type: 'boolean' },
+      errorCode: { type: 'string', maxLength: 80 }
+    } }
+  },
+  {
     name: 'agent.list_capabilities',
     description: 'List tools and capabilities explicitly granted to the calling agent.',
     inputSchema: { type: 'object', additionalProperties: false, properties: {} }
