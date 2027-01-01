@@ -379,6 +379,28 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
     res.json({ success: true, agentId, assigned: enabled });
   });
 
+  // A connection test makes one small live provider request. It never exposes
+  // credentials, stores provider output, or changes the durable agent status.
+  app.post("/api/personal-ai/collaboration/agents/:id/test", limiter, authenticate, async (req, res) => {
+    const agentId = String(req.params.id || "");
+    const agent = getCollaborationAgents().find(item => item.id === agentId);
+    if (!agent) return res.status(404).json({ success: false, error: "Agent is not available in this deployment" });
+    if (!agent.config) {
+      return res.status(409).json({ success: false, agentId, status: "not_configured", error: "Agent credentials or required provider settings are not configured" });
+    }
+    const result = await runAgent(agent, "Connection test. Reply with the exact text GANTRY_CONNECTION_OK and nothing else.", [], 10000);
+    if (result.status !== "completed") {
+      return res.status(502).json({ success: false, agentId, status: "failed", error: result.error || "Provider connection test failed" });
+    }
+    const verified = result.output.trim() === "GANTRY_CONNECTION_OK";
+    res.json({
+      success: verified,
+      agentId,
+      status: verified ? "verified_for_this_request" : "responded_unexpectedly",
+      message: verified ? "Provider completed the live connection test." : "Provider responded, but did not return the expected connection-test token."
+    });
+  });
+
   app.post("/api/personal-ai/collaboration/tasks", limiter, authenticate, async (req, res) => {
     const task = typeof req.body.task === "string" ? req.body.task.trim() : "";
     if (!task || task.length > 4000) return res.status(400).json({ success: false, error: "Task must be 1-4000 characters" });
