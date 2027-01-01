@@ -343,7 +343,7 @@ export async function renderPersonalAI(app, profile = {}) {
           </div>
           <section class="gantry-panel">
             <strong>Agent availability</strong>
-            <p class="gantry-small">Provider credentials stay on the server. Configured does not mean connected: a provider is only marked verified after a successful live test. Antigravity remains unavailable until its supported authenticated integration is established.</p>
+            <p class="gantry-small">Provider credentials stay on the server. Use Test connection to make a live request to an assigned provider. A successful test verifies that request only; it does not guarantee future availability.</p>
             <div id="gantryCollaborationAgents" class="gantry-collab-agent-list" aria-live="polite">Loading agent registry…</div>
           </section>
           <form id="gantryCollaborationForm" class="gantry-collab-form">
@@ -870,8 +870,8 @@ export async function renderPersonalAI(app, profile = {}) {
         const state = document.createElement("span");
         const statusLabels = {
           configured_unverified: "Configured · connection not yet verified",
-          not_configured: "Not configured",
-          unavailable: "Unavailable · supported adapter not connected",
+          not_configured: "Not configured · add provider credentials on the server",
+          unavailable: "Unavailable · provider adapter unavailable",
           connected: "Connected · verified"
         };
         state.textContent = (agent.assigned ? "Assigned to your account" : "Not assigned") +
@@ -879,6 +879,8 @@ export async function renderPersonalAI(app, profile = {}) {
           " · " + (agent.adapter || "provider adapter");
         details.append(name, state);
 
+        const actions = document.createElement("div");
+        actions.className = "gantry-collab-agent-actions";
         const toggle = document.createElement("button");
         toggle.type = "button";
         toggle.className = "gantry-collab-agent-toggle";
@@ -901,7 +903,39 @@ export async function renderPersonalAI(app, profile = {}) {
             state.textContent += " · Could not save: " + error.message;
           }
         });
-        item.append(details, toggle);
+        actions.appendChild(toggle);
+
+        const test = document.createElement("button");
+        test.type = "button";
+        test.className = "gantry-collab-agent-test";
+        test.textContent = "Test connection";
+        test.disabled = !agent.configured;
+        test.setAttribute("aria-label", "Test " + agent.name + " provider connection");
+        test.addEventListener("click", async () => {
+          test.disabled = true;
+          toggle.disabled = true;
+          const previousLabel = test.textContent;
+          test.textContent = "Testing…";
+          state.textContent = agent.name + " · Sending a live connection test…";
+          try {
+            const checked = await api("/api/personal-ai/collaboration/agents/" + encodeURIComponent(agent.id) + "/test", {
+              method: "POST",
+              body: JSON.stringify({})
+            });
+            state.textContent = checked.status === "verified_for_this_request"
+              ? agent.name + " · Live connection test passed (this request only)."
+              : agent.name + " · " + (checked.message || checked.status);
+            test.textContent = checked.success ? "Test passed" : "Test again";
+          } catch (error) {
+            state.textContent = agent.name + " · Connection test failed: " + error.message;
+            test.textContent = "Retry test";
+          } finally {
+            test.disabled = !agent.configured;
+            toggle.disabled = false;
+          }
+        });
+        actions.appendChild(test);
+        item.append(details, actions);
         host.appendChild(item);
       });
       if (!result.agents.length) host.textContent = "No valid agents are registered.";
