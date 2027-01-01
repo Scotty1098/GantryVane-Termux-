@@ -83,6 +83,12 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+      - name: Configure demo API host for pull-request APK
+        if: github.event_name == 'pull_request'
+        env:
+          GANTRY_APP_SERVER_URL: https://gantryvane-personal-ai-demo.onrender.com
+        run: node scripts/configure-capacitor.mjs
+
       - name: Synchronize Capacitor
         run: npx cap sync android
 
