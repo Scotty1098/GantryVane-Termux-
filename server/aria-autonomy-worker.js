@@ -9,6 +9,7 @@
  */
 function createAriaAutonomyWorker({
   store,
+  agentId = 'aria',
   runAgentTurn,
   enabled = false,
   intervalMs = 5000,
@@ -48,22 +49,22 @@ function createAriaAutonomyWorker({
     inFlight = true;
     lastTickAt = new Date().toISOString();
     try {
-      const pending = store.listInbox('aria', { status: 'pending', limit: batch });
+      const pending = store.listInbox(agentId, { status: 'pending', limit: batch });
       for (const item of pending) {
-        const claimed = store.claim(item.id, 'aria');
+        const claimed = store.claim(item.id, agentId);
         if (!claimed) continue;
         try {
           const result = await runAgentTurn(claimed, Object.freeze({
-            agentId: 'aria',
+            agentId,
             autonomyMode: 'background',
             toolsMustBeRegistered: true,
             requireApprovalForExternalWrites: true
           }));
-          store.complete(item.id, 'aria');
+          store.complete(item.id, agentId);
           const resultSummary = summarize(result);
           if (claimed.from && typeof store.enqueue === 'function') {
             store.enqueue({
-              from: 'aria', to: claimed.from, kind: 'result',
+              from: agentId, to: claimed.from, kind: 'result',
               subject: 'Aria task completed', body: resultSummary,
               attachments: [], correlationId: claimed.correlationId || item.id
             });
@@ -73,10 +74,10 @@ function createAriaAutonomyWorker({
         } catch (error) {
           failures += 1;
           const errorCode = safeErrorCode(error);
-          store.complete(item.id, 'aria', { failed: true, errorCode });
+          store.complete(item.id, agentId, { failed: true, errorCode });
           if (claimed.from && typeof store.enqueue === 'function') {
             store.enqueue({
-              from: 'aria', to: claimed.from, kind: 'result',
+              from: agentId, to: claimed.from, kind: 'result',
               subject: 'Aria task failed',
               body: 'Task could not be completed. Error code: ' + errorCode,
               attachments: [], correlationId: claimed.correlationId || item.id
