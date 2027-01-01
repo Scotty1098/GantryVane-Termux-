@@ -304,8 +304,8 @@ test("a collaboration task accepts one final human review and rejects a contradi
     if (!result.length || !result[0].values.length) return null;
     return Object.fromEntries(result[0].columns.map((key, index) => [key, result[0].values[0][index]]));
   };
-  const queryAll = (database, sql, params = []) => {
-    const result = database.exec(sql, params);
+  const queryAll = (sql, params = []) => {
+    const result = db.exec(sql, params);
     if (!result.length) return [];
     return result[0].values.map(row => Object.fromEntries(result[0].columns.map((key, index) => [key, row[index]])));
   };
@@ -342,7 +342,7 @@ test("a collaboration task accepts one final human review and rejects a contradi
     const second = invoke("rejected");
     assert.equal(second.statusCode, 409);
     assert.match(second.payload.error, /already has a final review/);
-    assert.equal(queryAll(db, "SELECT decision FROM personal_ai_collaboration_reviews WHERE task_id = ? AND user_id = ?", [8, 41]).length, 1);
+    assert.equal(queryAll("SELECT decision FROM personal_ai_collaboration_reviews WHERE task_id = ? AND user_id = ?", [8, 41]).length, 1);
 
     const historyHandlers = routes.get("GET /api/personal-ai/collaboration/tasks");
     const historyResponse = response();
