@@ -2917,7 +2917,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
                     <p style={{margin:0}}>{deck.desc}</p>
                     <PathfinderInterior3D deck={deck.name} />
                     <p className="muted">Drag the 3D room preview to look around. Station controls below open crew briefings.</p>
-                    <div className="grid style={{gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:'.55rem'}}>
+                    <div className="grid" style={{gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:'.55rem'}}>
                       {deck.stations.map((station,index)=><button className="tab" key={station} onClick={()=>{setGantryGuideOpen(true);setGantryGuideReply(`Pathfinder ${deck.name}: ${station} selected. ${deck.crew} will provide a simulated briefing. No real spacecraft systems are being controlled.`);setStatus(`Opened ${station} on the Pathfinder.`)}}><span style={{display:'block',fontSize:'1.35rem',color:'#7dd3fc'}}>{['◈','⌁','✧'][index]}</span>{station}</button>)}
                     </div>
                     <button className="primary" onClick={()=>{setGantryGuideOpen(true);setGantryGuideReply(`Welcome to the ${deck.name}. ${deck.crew} are assigned here. I can explain the stations and prepare a simulated ship activity.`)}}>Request {deck.crew} briefing</button>
