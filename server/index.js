@@ -57,7 +57,7 @@ const { registerWorldKnowledge } = require("./world-knowledge");
 const { attachWorldPresence } = require("./world-presence");
 const { ensureAgentBridgeSchema } = require("./agent-bridge-schema");
 const { createSqlAgentMessageStore } = require("./agent-message-store");
-const { createAriaAutonomyWorker } = require("./aria-autonomy-worker");
+const { createAriaServerRuntime } = require("./aria-server-runtime");
 
 const DEFAULT_AI_WORLD_URL = "/world/";
 
@@ -88,14 +88,21 @@ async function startServer(options = {}) {
   ensureAgentBridgeSchema(db, save);
 
   const agentMessageStore = createSqlAgentMessageStore({ db, save });
-  const ariaAutonomyWorker = typeof options.runAriaAgentTurn === "function"
-    ? createAriaAutonomyWorker({
-        store: agentMessageStore,
-        runAgentTurn: options.runAriaAgentTurn,
-        enabled: process.env.ARIA_AUTONOMY_ENABLED === "true"
-      })
-    : null;
-  if (ariaAutonomyWorker) ariaAutonomyWorker.start();
+  const ariaServerRuntime = createAriaServerRuntime({
+    messageStore: agentMessageStore,
+    env: options.ariaEnv || process.env,
+    agentDirectory: options.ariaAgentDirectory || [],
+    registerTool: options.registerAriaTool || (() => {}),
+    authorizeSend: options.authorizeAriaSend || null,
+    authorizeCapability: options.authorizeAriaCapability || null,
+    audit: options.auditAriaEvent || null,
+    runAgentTurn: options.runAriaAgentTurn || null,
+    providerClient: options.ariaProviderClient || null,
+    providerModel: options.ariaProviderModel || null,
+    githubBridge: options.ariaGitHubBridge || null,
+    isWriteApproved: options.isAriaWriteApproved || null,
+    onEvent: options.onAriaEvent || (() => {})
+  });
 
   if (process.env.RENDER || process.env.NODE_ENV === "production" || process.env.TRUST_PROXY === "1") {
     app.set("trust proxy", 1);
@@ -356,7 +363,7 @@ async function startServer(options = {}) {
         aiProvider: services.aiProvider,
         aiModel: services.aiModel,
         contactsEncryption: services.contactsEncryption,
-        ariaAutonomy: ariaAutonomyWorker ? ariaAutonomyWorker.status() : { running: false, status: "runtime_not_injected" }
+        aria: ariaServerRuntime.status()
       }
     });
   });
@@ -1138,6 +1145,7 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
   console.log("App is free: no subscriptions or in-app purchases");
 
   async function close() {
+    ariaServerRuntime.stop();
     await new Promise(resolve => presence.close(resolve));
     await new Promise(resolve => server.close(resolve));
     save();
@@ -1152,7 +1160,7 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
     process.on("SIGTERM", shutdown);
   }
 
-  return { app, server, db, save, close, port: actualPort };
+  return { app, server, db, save, close, port: actualPort, ariaRuntime: ariaServerRuntime };
 }
 
 if (require.main === module) {
