@@ -137,3 +137,8 @@ The MCP endpoint authenticates the dedicated token with `Authorization: Bearer <
 Adding this endpoint does not automatically connect a ChatGPT account. An MCP-capable client must be configured with the exact HTTPS endpoint and the dedicated credential, and a live initialize / tools-list / task-submit / result-read round trip must pass before the bridge is considered connected. This repository implementation is a first-party authenticated HTTP MCP transport; client compatibility and deployment configuration must still be verified against the target ChatGPT connector setup. Do not claim a connected state solely because the endpoint exists or a token was issued.
 
 The bridge currently provides task submission and result retrieval only. It does not expose arbitrary shell access, unrestricted GitHub writes, device access, account credentials, or production deployment controls. Aria's own model provider remains independently configured (OpenRouter in the current demo setup); this connector does not make ChatGPT a model provider inside Aria.
+
+
+### In-app credential controls
+
+The Personal AI workspace includes a **ChatGPT ↔ Aria Bridge** panel in the Command Center. A signed-in user can create a credential with task-submit and task-read scopes, copy it once, and revoke it from the same session. The token is held only in the page while displayed and is not written to local storage. The panel shows the current origin's `/mcp` endpoint. It does not claim that a ChatGPT connector has been configured or connected.
