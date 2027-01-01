@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const ui = await readFile(new URL("../app/src/personal-ai-ui.js", import.meta.url), "utf8");
 const controller = await readFile(new URL("../app/src/personal-ai-tasks.js", import.meta.url), "utf8");
 const collaborationUi = await readFile(new URL("../app/src/personal-ai-collaboration.js", import.meta.url), "utf8");
+const timer = await readFile(new URL("../app/src/timer.js", import.meta.url), "utf8");
 
 test("Personal AI exposes the Tasks and Reminders workspace", () => {
   assert.match(ui, /data-gantry-tab="tasks"/);
@@ -45,7 +46,13 @@ test("Android reminders can schedule and cancel local notifications without clai
   assert.match(controller, /delivery === "scheduled-record-only"/);
 });
 
-test("Personal AI exposes the multi-agent collaboration workspace", () => {
+
+test("notification permission is not requested automatically at app startup", () => {
+  assert.match(timer, /LocalNotifications\.checkPermissions\(\)/);
+  assert.match(timer, /Background timer alerts are off until you enable device notifications/);
+  assert.match(controller, /requestPermissions\(\)/);
+});
+\ntest("Personal AI exposes the multi-agent collaboration workspace", () => {
   assert.match(ui, /data-gantry-tab="collaboration"/);
   assert.match(ui, /id="gantryCollaborationPanel"/);
   assert.match(ui, /bindCollaborationPanel\(\)/);
