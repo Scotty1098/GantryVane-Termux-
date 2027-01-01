@@ -326,6 +326,8 @@ test("a collaboration task accepts one final human review and rejects a contradi
     db.run("INSERT INTO users (id) VALUES (41)");
     ensureCollaborationSchema(db, save);
     db.run("INSERT INTO personal_ai_collaboration_tasks (id, user_id, task, status) VALUES (8, 41, 'Review this proposal', 'completed')");
+    db.run("INSERT INTO personal_ai_collaboration_audit (task_id, user_id, event, details) VALUES (8, 41, 'task_created', ?)", [JSON.stringify({ characterCount: 21 })]);
+    db.run("INSERT INTO personal_ai_collaboration_audit (task_id, user_id, event, details) VALUES (8, 41, 'agent_completed', ?)", [JSON.stringify({ agentId: "analyst" })]);
     registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authenticate, rateLimit });
 
     const handlers = routes.get("POST /api/personal-ai/collaboration/tasks/:id/review");
@@ -351,17 +353,30 @@ test("a collaboration task accepts one final human review and rejects a contradi
     assert.equal(queryAll(db, "SELECT decision FROM personal_ai_collaboration_reviews WHERE task_id = ? AND user_id = ?", [8, 41]).length, 1);
 
     const historyHandlers = routes.get("GET /api/personal-ai/collaboration/tasks");
+    const getHandlers = routes.get("GET /api/personal-ai/collaboration/tasks/:id");
     const historyResponse = response();
     historyHandlers[0]({ query: { limit: "30" }, user: { id: 41 } }, historyResponse, () => historyHandlers[1]({ query: { limit: "30" }, user: { id: 41 } }, historyResponse));
     assert.equal(historyResponse.payload.tasks.length, 1);
     assert.equal(historyResponse.payload.tasks[0].id, 8);
+
+    const ownDetailsResponse = response();
+    getHandlers[0]({ params: { id: "8" }, user: { id: 41 } }, ownDetailsResponse, () =>
+      getHandlers[1]({ params: { id: "8" }, user: { id: 41 } }, ownDetailsResponse));
+    assert.equal(ownDetailsResponse.statusCode, 200);
+    assert.equal(ownDetailsResponse.payload.auditTrail.length, 3);
+    assert.deepEqual(ownDetailsResponse.payload.auditTrail[0], {
+      event: "task_created",
+      details: { characterCount: 21 },
+      createdAt: ownDetailsResponse.payload.auditTrail[0].createdAt
+    });
+    assert.equal(ownDetailsResponse.payload.auditTrail[1].details.agentId, "analyst");
+    assert.equal(ownDetailsResponse.payload.auditTrail[2].event, "human_approved");
 
     const foreignHistoryResponse = response();
     const foreignHistoryRequest = { query: { limit: "30" }, user: { id: 42 }, testUserId: 42 };
     historyHandlers[0](foreignHistoryRequest, foreignHistoryResponse, () => historyHandlers[1](foreignHistoryRequest, foreignHistoryResponse));
     assert.deepEqual(foreignHistoryResponse.payload.tasks, []);
 
-    const getHandlers = routes.get("GET /api/personal-ai/collaboration/tasks/:id");
     const foreignRequest = { params: { id: "8" }, user: { id: 42 }, testUserId: 42 };
     const foreignResponse = response();
     getHandlers[0](foreignRequest, foreignResponse, () => getHandlers[1](foreignRequest, foreignResponse));
