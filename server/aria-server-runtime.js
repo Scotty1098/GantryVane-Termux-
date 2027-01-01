@@ -18,6 +18,7 @@ function createAriaServerRuntime({
   runAgentTurn = null,
   providerClient = null,
   providerModel = null,
+  openaiProviderOptions = null,
   githubBridge = null,
   isWriteApproved = null,
   onEvent = () => {}
@@ -44,6 +45,7 @@ function createAriaServerRuntime({
     if (typeof item.agentId !== 'string' || !item.agentId.trim()) {
       throw new TypeError('enabled trusted agent requires agentId');
     }
+    if (item.agentId.startsWith('user-')) throw new Error('trusted agent id uses a reserved user namespace');
     if (seen.has(item.agentId)) throw new Error('duplicate trusted agent id');
     seen.add(item.agentId);
     bridge.registerAgent({
@@ -62,7 +64,7 @@ function createAriaServerRuntime({
     runAgentTurn: typeof runAgentTurn === 'function' ? runAgentTurn : undefined,
     providerClient,
     providerModel,
-    openaiProviderOptions: { env },
+    openaiProviderOptions: { ...(openaiProviderOptions || {}), env },
     githubBridge,
     isWriteApproved,
     agentDirectory,
