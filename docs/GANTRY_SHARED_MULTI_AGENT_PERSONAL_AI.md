@@ -122,3 +122,15 @@ Implemented on the isolated collaboration branch:
 - Added a mocked provider test to verify the second agent receives the first agent's output without making a real provider request.
 
 This is a sequential review handoff, not yet a full multi-round chat protocol or consolidated answer synthesis. A configured agent is not considered live until a real provider health check succeeds.
+
+
+## Consolidated response slice
+
+The collaboration API now returns a deterministic synthesis envelope alongside the separate agent outputs:
+- Combines each successful agent contribution into a clearly attributed summary.
+- Lists unavailable and failed agents separately so partial results are transparent.
+- Marks the result as requiring human review.
+- Explicitly labels disagreement assessment as `not_assessed`; it does not pretend that simple concatenation detects semantic conflicts.
+- Task retrieval rebuilds the same synthesis from that user's stored agent runs.
+
+This is an attributed combined response, not yet an AI-generated reconciliation. A later synthesis stage should use a configured reviewer/synthesis agent to identify agreements, contradictions, evidence gaps, and confidence, with tests and clear attribution.
