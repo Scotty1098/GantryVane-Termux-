@@ -165,3 +165,33 @@ test('compares alternative proposals with stable content hashes and attribution'
   assert.equal(comparison.proposals[0].author, 'grok-reviewer');
   assert.match(comparison.proposals[0].contentHash, /^[a-f0-9]{64}$/);
 });
+
+test('requires configured code checks to pass before approval can be prepared', async () => {
+  let checked = null;
+  const gate = createAriaChangeReviewGate({
+    runProposalChecks: async input => {
+      checked = input;
+      return { passed: true, summary: 'Syntax and unit checks passed.', checks: ['node --check', 'node --test'] };
+    }
+  });
+  proposal(gate, 'change-checks-1');
+  gate.recordReview('change-checks-1', { reviewer: 'one', verdict: 'approve', summary: 'Reviewed.' });
+  gate.recordReview('change-checks-1', { reviewer: 'two', verdict: 'approve', summary: 'Reviewed.' });
+  assert.equal(gate.prepareApproval('change-checks-1').status, 'checks_required_or_failed');
+  const result = await gate.runChecks('change-checks-1');
+  assert.equal(result.status, 'checks_passed');
+  assert.equal(checked.path, 'server/example.js');
+  assert.equal(gate.prepareApproval('change-checks-1').ok, true);
+  assert.deepEqual(gate.get('change-checks-1').checks.checks, ['node --check', 'node --test']);
+});
+
+test('blocks approval when trusted code checks fail', async () => {
+  const gate = createAriaChangeReviewGate({
+    runProposalChecks: async () => ({ passed: false, summary: 'Tests failed.', checks: ['node --test: failed'] })
+  });
+  proposal(gate, 'change-checks-2');
+  gate.recordReview('change-checks-2', { reviewer: 'one', verdict: 'approve', summary: 'Reviewed.' });
+  gate.recordReview('change-checks-2', { reviewer: 'two', verdict: 'approve', summary: 'Reviewed.' });
+  assert.equal((await gate.runChecks('change-checks-2')).status, 'checks_failed');
+  assert.equal(gate.prepareApproval('change-checks-2').status, 'checks_required_or_failed');
+});
