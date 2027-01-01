@@ -27,7 +27,7 @@ test('validates repository reads and branch names before delegating', () => {
   assert.throws(() => validateToolInput('github.commit_file', {
     branch: 'main', path: 'x.txt', content: 'x', message: 'x'
   }), /gantry\/aria/);
-  assert.throws(() => validateToolInput('github.read_file', { path: '../secrets' }), /non-empty/);
+  assert.throws(() => validateToolInput('github.read_file', { path: '../secrets' }), /file path is invalid/);
 });
 
 test('blocks repository writes until founder approval is supplied', async () => {
