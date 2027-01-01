@@ -103,7 +103,7 @@ The host exposes an authenticated Model Context Protocol endpoint at:
 https://<your-isolated-gantry-host>/mcp
 ```
 
-The endpoint implements the MCP 2025-03-26 Streamable HTTP request shape for initialization, tool discovery, and tool calls over JSON-RPC HTTP. POST requests must use `Content-Type: application/json` and an `Accept` header containing both `application/json` and `text/event-stream`. Browser-originated requests are rejected unless their exact origin appears in the comma-separated `MCP_ALLOWED_ORIGINS` server environment variable; server-to-server requests without an `Origin` header are accepted. It currently exposes two account-scoped tools:
+The endpoint implements the MCP 2025-03-26 Streamable HTTP request shape for initialization, tool discovery, and tool calls over JSON-RPC HTTP. It negotiates only protocol version `2025-03-26`; clients requesting another version receive HTTP 400 with the supported version. For compatibility with clients predating the protocol-version header, an omitted `MCP-Protocol-Version` is treated as `2025-03-26`; if supplied, it must exactly match. POST requests must use `Content-Type: application/json` and an `Accept` header containing both `application/json` and `text/event-stream`. Browser-originated requests are rejected unless their exact origin appears in the comma-separated `MCP_ALLOWED_ORIGINS` server environment variable; server-to-server requests without an `Origin` header are accepted. It currently exposes two account-scoped tools:
 - `aria_submit_task` submits a task to the authenticated user's Aria and returns a correlation ID.
 - `aria_get_task_result` reads results for a correlation ID belonging to that same authenticated account.
 
