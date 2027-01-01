@@ -268,6 +268,7 @@ function ensureCollaborationSchema(db, save) {
       FOREIGN KEY (task_id) REFERENCES personal_ai_collaboration_tasks(id),
       FOREIGN KEY (user_id) REFERENCES users(id)
     );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_ai_collab_reviews_one_final ON personal_ai_collaboration_reviews(task_id, user_id);
     CREATE INDEX IF NOT EXISTS idx_ai_collab_tasks_owner ON personal_ai_collaboration_tasks(user_id);
     CREATE INDEX IF NOT EXISTS idx_ai_agent_runs_task ON personal_ai_agent_runs(task_id, user_id);
     CREATE INDEX IF NOT EXISTS idx_ai_collab_messages_task ON personal_ai_collaboration_messages(task_id, user_id);
@@ -391,7 +392,12 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
         error: "This task already has a final review (" + existingReview.decision + "). Reviews cannot be silently overwritten."
       });
     }
-    db.run("INSERT INTO personal_ai_collaboration_reviews (task_id, user_id, decision, notes) VALUES (?, ?, ?, ?)", [id, req.user.id, decision, notes || null]);
+    try {
+      // The unique database index is the final guard against concurrent contradictory reviews.
+      db.run("INSERT INTO personal_ai_collaboration_reviews (task_id, user_id, decision, notes) VALUES (?, ?, ?, ?)", [id, req.user.id, decision, notes || null]);
+    } catch {
+      return res.status(409).json({ success: false, error: "This task already has a final review. Reviews cannot be silently overwritten." });
+    }
     audit(id, req.user.id, "human_" + decision, { hasNotes: Boolean(notes) });
     save();
     res.status(201).json({ success: true, taskId: id, decision, note: "This records your review only; it does not execute external actions." });
