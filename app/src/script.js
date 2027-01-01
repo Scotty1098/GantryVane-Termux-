@@ -2680,14 +2680,29 @@ async function invitationCenterPage() {
           (result.deliveryStatus || "not sent") +
           ". No email or text message has been sent.";
 
-        if (result.developmentActivationToken) {
+        if (result.activationToken) {
           const heading = document.createElement("h4");
-          heading.textContent = "Development-only activation token";
+          heading.textContent = "Secure invitation link — share this with the invited recipient";
           const tokenField = document.createElement("textarea");
           tokenField.readOnly = true;
-          tokenField.value = result.developmentActivationToken;
           tokenField.rows = 3;
-          tokenArea.append(heading, tokenField);
+          tokenField.value = window.location.origin + "/#/accept-invitation?token=" +
+            encodeURIComponent(result.activationToken);
+          tokenField.setAttribute("aria-label", "One-time invitation link");
+          const copy = document.createElement("button");
+          copy.type = "button";
+          copy.textContent = "Copy invitation link";
+          copy.addEventListener("click", async () => {
+            try {
+              await navigator.clipboard.writeText(tokenField.value);
+              message.textContent = "Invitation link copied. Share it only with the invited recipient.";
+            } catch {
+              tokenField.focus();
+              tokenField.select();
+              message.textContent = "Select and copy the invitation link. Share it only with the invited recipient.";
+            }
+          });
+          tokenArea.append(heading, tokenField, copy);
         }
 
         form.reset();
