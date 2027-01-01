@@ -135,7 +135,7 @@ export function bindCollaborationPanel() {
         section.appendChild(node("p", (item.claim || "Claim") + ": " + JSON.stringify(item.positions || []) + " (" + pretty(item.resolution_status) + ")"));
       }
     }
-    section.appendChild(node("p", "Synthesis provider: " + pretty(synthesis.synthesisAgent?.status || "not reported") + ". This is a proposal and requires your review.", "gantry-small"));
+    section.appendChild(node("p", "Synthesis provider: " + pretty(synthesis.synthesisAgent?.status || "not reported") + ". Agent outputs are proposals and require your review.", "gantry-small"));
     return section;
   }
 
