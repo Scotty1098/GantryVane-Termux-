@@ -472,12 +472,20 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
     const runs = queryAll(db, "SELECT agent_id AS agentId, agent_name AS agentName, status, output, error, created_at FROM personal_ai_agent_runs WHERE task_id = ? AND user_id = ? ORDER BY id", [id, req.user.id]);
     const reviews = queryAll(db, "SELECT decision, notes, created_at FROM personal_ai_collaboration_reviews WHERE task_id = ? AND user_id = ? ORDER BY id", [id, req.user.id]);
     const messages = queryAll(db, "SELECT from_agent_id AS fromAgentId, to_agent_id AS toAgentId, content, created_at FROM personal_ai_collaboration_messages WHERE task_id = ? AND user_id = ? ORDER BY id", [id, req.user.id]);
+    const auditTrail = queryAll(db, "SELECT event, details, created_at FROM personal_ai_collaboration_audit WHERE task_id = ? AND user_id = ? ORDER BY id", [id, req.user.id]).map(entry => {
+      let details = {};
+      try {
+        const parsed = JSON.parse(entry.details || "{}");
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) details = parsed;
+      } catch { /* retain an empty safe details object for malformed legacy rows */ }
+      return { event: entry.event, details, createdAt: entry.created_at };
+    });
     const savedSynthesis = queryOne("SELECT synthesis_json FROM personal_ai_collaboration_syntheses WHERE task_id = ? AND user_id = ?", [id, req.user.id]);
     let synthesis = buildCollaborationSynthesis(runs);
     if (savedSynthesis?.synthesis_json) {
       try { synthesis = JSON.parse(savedSynthesis.synthesis_json); } catch { /* use safe rebuilt fallback */ }
     }
-    res.json({ success: true, task, runs, messages, reviews, synthesis });
+    res.json({ success: true, task, runs, messages, reviews, auditTrail, synthesis });
   });
 
   app.post("/api/personal-ai/collaboration/tasks/:id/review", authenticate, (req, res) => {
