@@ -178,6 +178,30 @@ export function CampusConceptPreview({ project }: { project: CampusProject }) {
           <polygon points="238,39 282,39 459,143 437,158 260,55 83,158 61,143" fill="#424e56" stroke="#78858a" strokeWidth="1" />
           <polygon points="238,39 282,39 282,279 238,279" fill="#424e56" stroke="#78858a" strokeWidth="1" opacity=".95" />
           <path d="M260 26 L260 286 M46 150 L474 150" stroke="#d8e0d5" strokeDasharray="3 8" opacity=".5" />
+          <g aria-label="Campus access roads and parking" strokeLinejoin="round">
+            <path d="M72 222 C95 258 158 275 260 275 C365 275 427 250 450 213" fill="none" stroke="#3d4a50" strokeWidth="17" />
+            <path d="M72 222 C95 258 158 275 260 275 C365 275 427 250 450 213" fill="none" stroke="#d8d6bd" strokeWidth="1.5" strokeDasharray="7 7" />
+            <path d="M82 218 C96 197 112 186 136 177" fill="none" stroke="#3d4a50" strokeWidth="12" />
+            <path d="M82 218 C96 197 112 186 136 177" fill="none" stroke="#d8d6bd" strokeWidth="1.2" strokeDasharray="5 5" />
+            <path d="M382 185 C408 194 425 205 440 222" fill="none" stroke="#3d4a50" strokeWidth="12" />
+            <path d="M382 185 C408 194 425 205 440 222" fill="none" stroke="#d8d6bd" strokeWidth="1.2" strokeDasharray="5 5" />
+            <polygon points="77,184 126,156 160,176 111,205" fill="#56636a" stroke="#c4d0d1" strokeWidth="1.2" />
+            {Array.from({ length: 5 }, (_, index) => <path key={'parking-bay-' + index} d={`M${88 + index * 12},${180 - index * 6} l8,5`} stroke="#f0e9c9" strokeWidth="1.5" />)}
+            <polygon points="350,219 392,195 423,213 381,238" fill="#56636a" stroke="#c4d0d1" strokeWidth="1.2" />
+            {Array.from({ length: 4 }, (_, index) => <path key={'parking-bay-east-' + index} d={`M${360 + index * 11},${216 - index * 6} l8,5`} stroke="#f0e9c9" strokeWidth="1.5" />)}
+            <path d="M315 180 L348 199 L338 205 L305 186 Z" fill="#d9e3e2" stroke="#7e9294" strokeWidth="1" />
+            <path d="M312 180 L323 174 L356 193 L345 199 Z" fill="#b8d7e2" stroke="#eaf8fc" strokeWidth="1" />
+          </g>
+          <g fill="#78a66d" stroke="#c3dfa6" strokeWidth="1.2">
+            <circle cx="75" cy="115" r="8"/><circle cx="92" cy="126" r="6"/><circle cx="430" cy="91" r="8"/>
+            <circle cx="448" cy="105" r="6"/><circle cx="175" cy="255" r="7"/><circle cx="194" cy="262" r="6"/>
+            <circle cx="332" cy="255" r="7"/><circle cx="350" cy="249" r="6"/>
+          </g>
+          <g fill="#e5efcf" fontSize="8" fontWeight="700" letterSpacing=".5">
+            <text x="82" y="211">PARKING</text>
+            <text x="368" y="246">PARKING</text>
+            <text x="276" y="269">CAMPUS ACCESS LOOP</text>
+          </g>
           {constructionStage >= 0 && <g fill="none" stroke="#f1d38b" strokeWidth="2" strokeDasharray="5 4" opacity=".95">
             <polygon points="90,150 260,52 430,150 260,252" />
             <path d="M115 165 L260 82 L405 165" />
