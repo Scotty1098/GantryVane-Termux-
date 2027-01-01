@@ -19,5 +19,13 @@ export default defineConfig({
     port: 4173,
     strictPort: true,
     proxy: apiProxy
+  },
+  build: {
+    rollupOptions: {
+      input: {
+        main: 'index.html',
+        personalAiDemo: 'personal-ai-demo.html'
+      }
+    }
   }
 })
