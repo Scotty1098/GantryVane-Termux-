@@ -125,8 +125,19 @@ function createAriaHostRuntime({
     compareResults: compareAgentResults
   });
 
-  const effectiveProviderClient = effectiveOpenAIClient || providerClientSet.clients.openai || null;
-  const effectiveProviderModel = providerModel || (openaiProvider ? openaiProvider.model : providerClientSet.models.openai);
+  const primaryProviderId = typeof hostEnv.ARIA_PRIMARY_PROVIDER === 'string' &&
+    hostEnv.ARIA_PRIMARY_PROVIDER.trim()
+    ? hostEnv.ARIA_PRIMARY_PROVIDER.trim().toLowerCase()
+    : 'openai';
+  const effectiveProviderClient = providerClient || (
+    primaryProviderId === 'openai'
+      ? (effectiveOpenAIClient || providerClientSet.clients.openai || null)
+      : (providerClientSet.clients[primaryProviderId] || null)
+  );
+  const effectiveProviderModel = providerModel ||
+    (primaryProviderId === 'openai' && openaiProvider
+      ? openaiProvider.model
+      : providerClientSet.models[primaryProviderId] || null);
 
   let effectiveRunner = typeof runAgentTurn === 'function' ? runAgentTurn : null;
   let runnerSource = effectiveRunner ? 'injected_host_runner' : 'unavailable';
@@ -138,8 +149,11 @@ function createAriaHostRuntime({
       ...(systemPrompt ? { systemPrompt } : {}),
       maxToolRounds
     });
-    runnerSource = openaiProvider && openaiProvider.status === 'configured' && effectiveProviderClient === openaiProvider.client
-      ? 'host_openai_api' : 'injected_openai_compatible_provider';
+    runnerSource = primaryProviderId === 'openai' &&
+      openaiProvider && openaiProvider.status === 'configured' &&
+      effectiveProviderClient === openaiProvider.client
+      ? 'host_openai_api'
+      : (providerClient ? 'injected_openai_compatible_provider' : 'host_' + primaryProviderId + '_compatible_api');
   }
 
   let worker = null;
@@ -217,10 +231,15 @@ function createAriaHostRuntime({
       agentId,
       providers: Object.freeze(resolvedProviderStatuses.map(item => Object.freeze({ ...item }))),
       specialistWorkers: Object.freeze([...specialistWorkers.entries()].map(([id, item]) => Object.freeze({ agentId: id, ...item.status() }))),
+      primaryProvider: Object.freeze({
+        id: primaryProviderId,
+        status: effectiveProviderClient ? 'configured' : (providerClientSet.statuses[primaryProviderId] || 'unavailable'),
+        model: effectiveProviderModel || null
+      }),
       openaiRuntime: Object.freeze({
         status: providerClient ? 'injected_provider' : (openaiProvider && openaiProvider.status === 'configured'
           ? 'configured' : (providerClientSet.statuses.openai || (openaiProvider ? openaiProvider.status : 'not_selected'))),
-        model: effectiveProviderModel || null
+        model: providerClientSet.models.openai || (openaiProvider ? openaiProvider.model : null)
       }),
       agentRoutes: taskDispatcher.listRoutes(),
       communication: Object.freeze({
