@@ -17,13 +17,21 @@ The module can create isolated development branches, commit proposed files to th
 
 ## Server configuration
 
-Set these values in the Aria runtime's server-side secret manager:
+Set these values only in the trusted GANTRY host/server secret manager (never in Aria's runtime or context):
 
 - `GANTRY_HANDOFF_GITHUB_OWNER`
 - `GANTRY_HANDOFF_GITHUB_REPO`
 - `GANTRY_HANDOFF_GITHUB_TOKEN`
 
 Use a fine-grained GitHub token scoped only to this repository with Issues: read/write; Contents: read/write; Pull requests: read/write. Keep access restricted to this repository. Branch writes are limited in code to `gantry/aria-*` and `handoff/aria-*`; pull requests are always created as drafts. Do not put the token in browser code, mobile app configuration, issues, logs, or chat. The module never returns the token in its results.
+
+## Cross-agent capability bridge
+
+The generic host-side broker is `server/agent-capability-bridge.js`. It supports structured messages between registered agents, bounded message bodies, host-managed attachment references, capability discovery, and permission-checked capability invocation. An agent can be granted multiple capabilities, such as web research, repository reading, code analysis, or document processing, when the trusted host registers the corresponding handlers.
+
+This is the mechanism for allowing Aria to send a request to ChatGPT or another registered agent with context and attachment references, and for the recipient to return a correlated result. It does not make ChatGPT's or Grok's entire toolset automatically available: each capability must be explicitly registered by the host and authorized for the calling agent. External tool access, account access, sending messages outside GANTRY, and consequential writes require their own permission and approval checks. Attachment references are opaque host-managed asset IDs; agents cannot submit arbitrary URLs or local filesystem paths as attachments.
+
+The broker is an in-memory module foundation in this PR. Durable inbox storage, an actual model-to-model transport adapter, host runtime registration, and live end-to-end tests are still required before describing cross-agent messaging as operational.
 
 ## Example
 
@@ -48,7 +56,7 @@ await bridge.replyToHandoff(created.number, 'Review completed; findings follow.'
 Run:
 
 ```bash
-node --test tests/ai-agent-handoff-bridge.test.js
+node --test tests/ai-agent-handoff-bridge.test.js tests/agent-capability-bridge.test.js
 ```
 
 The tests use a mocked GitHub API; they do not require a token or contact GitHub.
