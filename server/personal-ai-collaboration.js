@@ -85,18 +85,34 @@ async function runAgent(agent, task, priorRuns = []) {
   }
 }
 
+function detectDisagreementSignals(runs = []) {
+  const patterns = [
+    { label: "explicit_disagreement", regex: /\\b(disagree|disagreement|contradict(?:s|ion|ory)?|conflict(?:s|ing)?)\\b/i },
+    { label: "qualification_or_correction", regex: /\\b(however|incorrect|inaccurate|not supported|unsupported claim|cannot conclude)\\b/i },
+    { label: "evidence_gap", regex: /\\b(insufficient evidence|evidence gap|unverified|needs verification)\\b/i }
+  ];
+  return runs
+    .filter(run => run.status === "completed" && typeof run.output === "string")
+    .flatMap(run => patterns
+      .filter(pattern => pattern.regex.test(run.output))
+      .map(pattern => ({ agentId: run.agentId, agentName: run.agentName, signal: pattern.label })));
+}
+
 function buildCollaborationSynthesis(runs = []) {
   const completed = runs.filter(run => run.status === "completed" && typeof run.output === "string" && run.output.trim());
+  const signals = detectDisagreementSignals(completed);
   return {
     status: completed.length ? "ready_for_human_review" : "no_agent_output",
-    method: "combined_agent_outputs",
+    method: "attributed_combination_with_keyword_signal_screen",
     summary: completed.length
       ? completed.map(run => run.agentName + ":\\n" + run.output).join("\\n\\n---\\n\\n")
       : "No agent produced a response.",
     contributions: completed.map(run => ({ agentId: run.agentId, agentName: run.agentName })),
     unavailableAgents: runs.filter(run => run.status === "unavailable").map(run => run.agentName),
     failedAgents: runs.filter(run => run.status === "failed").map(run => run.agentName),
-    disagreementAssessment: "not_assessed",
+    disagreementAssessment: signals.length ? "potential_signals_found" : completed.length ? "no_explicit_signals_detected" : "not_assessed",
+    potentialDisagreementSignals: signals,
+    disagreementDetectionLimit: "Keyword screening only; it can miss real disagreements or flag ordinary wording. It is not semantic verification.",
     requiresHumanReview: true
   };
 }
@@ -244,4 +260,4 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
   });
 }
 
-module.exports = { ensureCollaborationSchema, registerCollaborationRoutes, runCollaboration, getCollaborationAgents, buildCollaborationSynthesis };
+module.exports = { ensureCollaborationSchema, registerCollaborationRoutes, runCollaboration, getCollaborationAgents, buildCollaborationSynthesis, detectDisagreementSignals };
