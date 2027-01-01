@@ -27,6 +27,7 @@ const { ensureSubscriptionSchema } = require("./subscription-schema");
 const { ensureOrganizationApprovalSchema } = require("./organization-approval-schema");
 const { ensureAgencyAccessSchema } = require("./agency-access-schema");
 const { ensurePersonalDataSchema } = require("./personal-data-schema");
+const { ensureNexusSchema, registerNexusRoutes } = require("./nexus");
 const { registerPhoneRoutes } = require("./phone");
 const { registerPhoneContactsRoutes } = require("./phone-contacts");
 const { registerPersonalAIRoutes } = require("./personal-ai");
@@ -72,6 +73,7 @@ async function startServer(options = {}) {
   ensureAccessCardSchema(db, save);
   ensurePersonalAISchema(db, save);
   ensurePersonalDataSchema(db, save);
+  ensureNexusSchema(db);
   ensureWorldSchema(db, save);
   ensureWorldKnowledgeSchema(db, save);
   ensureInvitationSchema(db, save);
@@ -266,6 +268,8 @@ async function startServer(options = {}) {
     queryOne,
     authenticate
   });
+
+  registerNexusRoutes(app, { db, save, queryOne, authenticate });
 
   registerPaymentRoutes(app);
 
