@@ -4,7 +4,8 @@ const assert = require("node:assert/strict");
 const {
   getCollaborationAgents,
   runCollaboration,
-  buildCollaborationSynthesis
+  buildCollaborationSynthesis,
+  detectDisagreementSignals
 } = require("../server/personal-ai-collaboration");
 
 const names = [
@@ -166,7 +167,7 @@ test("collaboration synthesis combines completed contributions and discloses una
   assert.match(synthesis.summary, /Reviewer:[\\s\\S]*Risk B/);
   assert.deepEqual(synthesis.unavailableAgents, ["Unavailable"]);
   assert.deepEqual(synthesis.failedAgents, ["Failed"]);
-  assert.equal(synthesis.disagreementAssessment, "not_assessed");
+  assert.equal(synthesis.disagreementAssessment, "no_explicit_signals_detected");
   assert.equal(synthesis.requiresHumanReview, true);
 });
 
@@ -197,4 +198,25 @@ test("SQLite returns the inserted collaboration task ID atomically", async () =>
   } finally {
     db.close();
   }
+});
+
+test("disagreement signal screen flags candidate wording without claiming semantic verification", () => {
+  const runs = [
+    { agentId: "a", agentName: "Analyst", status: "completed", output: "The approach is sound." },
+    { agentId: "b", agentName: "Reviewer", status: "completed", output: "I disagree: this claim is unsupported and needs verification." }
+  ];
+  const signals = detectDisagreementSignals(runs);
+  assert.ok(signals.some(signal => signal.agentId === "b" && signal.signal === "explicit_disagreement"));
+  assert.ok(signals.some(signal => signal.agentId === "b" && signal.signal === "evidence_gap"));
+  const synthesis = buildCollaborationSynthesis(runs);
+  assert.equal(synthesis.disagreementAssessment, "potential_signals_found");
+  assert.match(synthesis.disagreementDetectionLimit, /not semantic verification/);
+  assert.equal(synthesis.requiresHumanReview, true);
+});
+
+test("disagreement screen does not interpret unavailable agent output", () => {
+  const signals = detectDisagreementSignals([
+    { agentId: "offline", agentName: "Offline", status: "unavailable", output: "I disagree." }
+  ]);
+  assert.deepEqual(signals, []);
 });
