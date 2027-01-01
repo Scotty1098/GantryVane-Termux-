@@ -55,6 +55,9 @@ const { ensureWorldKnowledgeSchema } = require("./world-knowledge-schema");
 const { registerWorldApi } = require("./world-api");
 const { registerWorldKnowledge } = require("./world-knowledge");
 const { attachWorldPresence } = require("./world-presence");
+const { ensureAgentBridgeSchema } = require("./agent-bridge-schema");
+const { createSqlAgentMessageStore } = require("./agent-message-store");
+const { createAriaAutonomyWorker } = require("./aria-autonomy-worker");
 
 const DEFAULT_AI_WORLD_URL = "/world/";
 
@@ -82,6 +85,17 @@ async function startServer(options = {}) {
   ensureOrganizationApprovalSchema(db, save);
   ensureAgencyAccessSchema(db, save);
   ensureFounderSchema(db, save);
+  ensureAgentBridgeSchema(db, save);
+
+  const agentMessageStore = createSqlAgentMessageStore({ db, save });
+  const ariaAutonomyWorker = typeof options.runAriaAgentTurn === "function"
+    ? createAriaAutonomyWorker({
+        store: agentMessageStore,
+        runAgentTurn: options.runAriaAgentTurn,
+        enabled: process.env.ARIA_AUTONOMY_ENABLED === "true"
+      })
+    : null;
+  if (ariaAutonomyWorker) ariaAutonomyWorker.start();
 
   if (process.env.RENDER || process.env.NODE_ENV === "production" || process.env.TRUST_PROXY === "1") {
     app.set("trust proxy", 1);
@@ -341,7 +355,8 @@ async function startServer(options = {}) {
         gemini: services.gemini,
         aiProvider: services.aiProvider,
         aiModel: services.aiModel,
-        contactsEncryption: services.contactsEncryption
+        contactsEncryption: services.contactsEncryption,
+        ariaAutonomy: ariaAutonomyWorker ? ariaAutonomyWorker.status() : { running: false, status: "runtime_not_injected" }
       }
     });
   });
