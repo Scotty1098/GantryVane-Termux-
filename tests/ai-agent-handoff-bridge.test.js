@@ -169,7 +169,7 @@ test('writes files only to approved development branches and creates draft PRs',
     })
   });
   const write = await bridge.writeFileToDevelopmentBranch({
-    branch: 'handoff/aria/bridge-test',
+    branch: 'handoff/aria-bridge-test',
     path: 'docs/change.md',
     content: '# Test',
     message: 'Add handoff test'
@@ -177,7 +177,7 @@ test('writes files only to approved development branches and creates draft PRs',
   const pr = await bridge.createDraftPullRequest({
     title: 'Propose handoff change',
     body: 'Review this isolated change.',
-    head: 'handoff/aria/bridge-test',
+    head: 'handoff/aria-bridge-test',
     base: 'main'
   });
   assert.equal(write.commitSha, 'commit');
