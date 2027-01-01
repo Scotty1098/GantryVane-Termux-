@@ -76,6 +76,7 @@ import { VillageScene3D, type SelectedWorldObject } from './VillageScene3D'
 import { WorldDeviceSupport, type WorldXRSession } from './WorldDeviceSupport'
 import { WorldPrinterSupport } from './WorldPrinterSupport'
 import { SolarSystem3D } from './SolarSystem3D'
+import { PathfinderShip3D } from './PathfinderShip3D'
 
 type ViewId = 'village' | 'region' | 'globe' | 'space'
 type SpaceTab = 'solar' | 'other' | 'galaxies' | 'ship'
@@ -2575,20 +2576,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
                   <div><h2 style={{ margin:'0 0 .3rem' }}>GV-01 PATHFINDER</h2><span className="muted">Deep-space exploration and research vessel · Fictional GANTRY fleet</span></div>
                   <span className="chip active">Commanded by GANTRY</span>
                 </div>
-                <div style={{ minHeight:190, display:'grid', placeItems:'center', overflow:'hidden', borderRadius:14, background:'radial-gradient(ellipse at center,#1b4b72 0%,#07101f 62%,#020711 100%)' }}>
-                  <svg viewBox="0 0 760 230" role="img" aria-label="Illustration of the GV-01 Pathfinder exploration spacecraft" style={{ width:'100%', maxHeight:240 }}>
-                    <defs><linearGradient id="pathfinderHull" x1="0" x2="1"><stop offset="0" stopColor="#334d65"/><stop offset=".48" stopColor="#e1edf7"/><stop offset="1" stopColor="#466d8b"/></linearGradient><filter id="pathfinderGlow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-                    <g fill="#d9edff" opacity=".7">{Array.from({length:45},(_,i)=><circle key={i} cx={(i*97+31)%750+5} cy={(i*53+17)%220+5} r={i%8===0?1.8:.8}/>)}</g>
-                    <g transform="translate(380 112)" filter="url(#pathfinderGlow)">
-                      <path d="M-245 -22 L-105 -40 L-65 -24 L115 -22 L245 0 L115 22 L-65 24 L-105 40 L-245 22 L-190 0Z" fill="url(#pathfinderHull)" stroke="#9bdcff" strokeWidth="2"/>
-                      <path d="M-70 -22 L-28 -72 L35 -72 L76 -22Z M-70 22 L-28 72 L35 72 L76 22Z" fill="#173c5c" stroke="#65c8ff" strokeWidth="2"/>
-                      <path d="M-35 -18 L65 -18 L92 0 L65 18 L-35 18Z" fill="#4ec7ff" opacity=".62"/>
-                      <path d="M-245 -22 L-300 -54 L-280 -6 L-245 0 L-280 6 L-300 54 L-245 22Z" fill="#3985b8" stroke="#9bdcff" strokeWidth="2"/>
-                      <path d="M-105 -12 L-65 -12 M-105 12 L-65 12" stroke="#c9f2ff" strokeWidth="4"/>
-                      <path d="M245 0 L285 -8 L285 8Z" fill="#7de6ff"/>
-                    </g>
-                  </svg>
-                </div>
+                <PathfinderShip3D />
                 <div className="row">
                   <span className="chip">Range: Deep space</span><span className="chip">Crew capacity: 12</span><span className="chip">AI-assisted navigation</span><span className="chip">Science laboratory</span>
                 </div>
