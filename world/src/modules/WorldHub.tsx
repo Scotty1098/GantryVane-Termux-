@@ -99,6 +99,16 @@ function openKnowledge(tab: string) {
   window.location.hash = '#/knowledge'
 }
 
+function researchStorageKey(suffix: string) {
+  const token = localStorage.getItem('gv_session_token') || 'anonymous'
+  let hash = 2166136261
+  for (let index = 0; index < token.length; index += 1) {
+    hash ^= token.charCodeAt(index)
+    hash = Math.imul(hash, 16777619)
+  }
+  return `gv-research-${(hash >>> 0).toString(36)}-${suffix}`
+}
+
 export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const [world, setWorld] = useState<WorldSave>(() => {
     const saved = loadWorldSave()
@@ -150,8 +160,8 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const [researchInstrument, setResearchInstrument] = useState('Imaging spectrometer')
   const [researchHypothesis, setResearchHypothesis] = useState('')
   const [experimentNotes, setExperimentNotes] = useState('')
-  const [experimentRuns, setExperimentRuns] = useState<Array<{id:string;title:string;hypothesis:string;notes:string;destination:string;instrument:string;readingIds:string[];at:string}>>(() => loadJson('gv-research-experiment-runs', []))
-  useEffect(() => { saveJson('gv-research-experiment-runs', experimentRuns) }, [experimentRuns])
+  const [experimentRuns, setExperimentRuns] = useState<Array<{id:string;title:string;hypothesis:string;notes:string;destination:string;instrument:string;readingIds:string[];at:string}>>(() => loadJson(researchStorageKey('experiment-runs'), []))
+  useEffect(() => { if (researchAccountRef.current === researchStorageKey('account')) saveJson(researchStorageKey('experiment-runs'), experimentRuns) }, [experimentRuns])
   const saveResearchExperiment = (destination: (typeof PLANET_DESTINATIONS)[number]) => {
     const related=instrumentReadings.filter((item)=>item.destination===destination.name)
     if(!related.length){setStatus('Run an instrument interface test before saving an experiment record.');return}
@@ -162,8 +172,8 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
     setStatus('Research experiment record saved in this browser.')
     recordEvent('Research','Experiment Record',`Saved ${record.title} with ${record.readingIds.length} linked synthetic instrument runs.`)
   }
-  const [instrumentReadings, setInstrumentReadings] = useState<Array<{id:string;instrument:string;destination:string;site:string;channels:Array<{label:string;value:number;unit:string}>;at:string}>>(() => loadJson('gv-instrument-training-readings', []))
-  useEffect(() => { saveJson('gv-instrument-training-readings', instrumentReadings) }, [instrumentReadings])
+  const [instrumentReadings, setInstrumentReadings] = useState<Array<{id:string;instrument:string;destination:string;site:string;channels:Array<{label:string;value:number;unit:string}>;at:string}>>(() => loadJson(researchStorageKey('instrument-readings'), []))
+  useEffect(() => { if (researchAccountRef.current === researchStorageKey('account')) saveJson(researchStorageKey('instrument-readings'), instrumentReadings) }, [instrumentReadings])
   const runInstrumentTraining = (destination: (typeof PLANET_DESTINATIONS)[number]) => {
     const definitions:Record<string,Array<{label:string;unit:string;base:number;spread:number}>> = {
       'Imaging spectrometer':[{label:'Visible band response',unit:'relative units',base:0.62,spread:0.18},{label:'Near-infrared response',unit:'relative units',base:0.38,spread:0.2},{label:'Thermal channel',unit:'relative units',base:0.27,spread:0.16}],
@@ -179,7 +189,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
     setStatus(`Synthetic ${researchInstrument} training run saved.`)
     recordEvent('Research','Instrument Training',`Saved synthetic ${researchInstrument} channel values for ${destination.name} at ${planetSurveySite}.`)
   }
-  const [scienceRecords, setScienceRecords] = useState<Array<{id:string;destination:string;site:string;kind:'scan'|'sample';detail:string;at:string}>>(() => loadJson('gv-science-field-records', []))
+  const [scienceRecords, setScienceRecords] = useState<Array<{id:string;destination:string;site:string;kind:'scan'|'sample';detail:string;at:string}>>(() => loadJson(researchStorageKey('field-records'), []))
   const [sharedResearchRecords, setSharedResearchRecords] = useState<Array<{id:string;type:string;title:string;payload:Record<string,unknown>;createdAt:number;updatedAt:number}>>([])
   const [researchSyncStatus, setResearchSyncStatus] = useState('Sign in to sync research records securely to your GANTRY account.')
   const [reviewRecordId, setReviewRecordId] = useState('')
@@ -225,23 +235,61 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
       setResearchSyncStatus('Synced to your authenticated GANTRY account.')
     } catch(error) { setResearchSyncStatus(error instanceof Error?error.message:'Research sync unavailable; local record retained.') }
   }
-  useEffect(()=>{
-    const token=localStorage.getItem('gv_session_token')
-    if(!token)return
-    let active=true
-    fetch('/api/research/records',{headers:{Authorization:`Bearer ${token}`}})
-      .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not load shared records.');if(active){
-        const records=data.records||[]
+  const researchAccountRef = useRef(researchStorageKey('account'))
+  useEffect(() => {
+    let active = true
+    let lastToken = localStorage.getItem('gv_session_token') || ''
+    const loadAccountRecords = async (token: string) => {
+      if (!token) {
+        setSharedResearchRecords([])
+        setReviewRecordId('')
+        setReviewVersions([])
+        setReviewStatus('')
+        setInstrumentReadings(loadJson(researchStorageKey('instrument-readings'), []))
+        setScienceRecords(loadJson(researchStorageKey('field-records'), []))
+        setExperimentRuns(loadJson(researchStorageKey('experiment-runs'), []))
+        setResearchSyncStatus('Not signed in: research records are stored separately in this browser.')
+        return
+      }
+      try {
+        const response = await fetch('/api/research/records', { headers: { Authorization: `Bearer ${token}` } })
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error || 'Could not load shared records.')
+        if (!active || token !== (localStorage.getItem('gv_session_token') || '')) return
+        const records = data.records || []
         setSharedResearchRecords(records)
-        setInstrumentReadings(records.filter((item:{type:string})=>item.type==='instrument_run').map((item:{payload:Record<string,unknown>})=>item.payload as unknown as typeof instrumentReadings[number]))
-        setScienceRecords(records.filter((item:{type:string})=>item.type==='field_record').map((item:{payload:Record<string,unknown>})=>item.payload as unknown as typeof scienceRecords[number]))
-        setExperimentRuns(records.filter((item:{type:string})=>item.type==='experiment').map((item:{payload:Record<string,unknown>})=>item.payload as unknown as typeof experimentRuns[number]))
+        setInstrumentReadings(records.filter((item: {type:string}) => item.type === 'instrument_run').map((item: {payload:Record<string,unknown>}) => item.payload as unknown as typeof instrumentReadings[number]))
+        setScienceRecords(records.filter((item: {type:string}) => item.type === 'field_record').map((item: {payload:Record<string,unknown>}) => item.payload as unknown as typeof scienceRecords[number]))
+        setExperimentRuns(records.filter((item: {type:string}) => item.type === 'experiment').map((item: {payload:Record<string,unknown>}) => item.payload as unknown as typeof experimentRuns[number]))
         setResearchSyncStatus('Connected: private research records loaded from your authenticated GANTRY account.')
-      }})
-      .catch(error=>{if(active)setResearchSyncStatus(error instanceof Error?error.message:'Research sync unavailable.')})
-    return()=>{active=false}
-  },[])
-  useEffect(() => { saveJson('gv-science-field-records', scienceRecords) }, [scienceRecords])
+      } catch (error) {
+        if (active && token === (localStorage.getItem('gv_session_token') || '')) setResearchSyncStatus(error instanceof Error ? error.message : 'Research sync unavailable.')
+      }
+    }
+    void loadAccountRecords(lastToken)
+    const checkSession = () => {
+      const nextToken = localStorage.getItem('gv_session_token') || ''
+      if (nextToken === lastToken) return
+      lastToken = nextToken
+      researchAccountRef.current = researchStorageKey('account')
+      setSharedResearchRecords([])
+      setReviewRecordId('')
+      setReviewVersions([])
+      setReviewStatus('')
+      setInstrumentReadings([])
+      setScienceRecords([])
+      setExperimentRuns([])
+      void loadAccountRecords(nextToken)
+    }
+    window.addEventListener('storage', checkSession)
+    const interval = window.setInterval(checkSession, 750)
+    return () => {
+      active = false
+      window.removeEventListener('storage', checkSession)
+      window.clearInterval(interval)
+    }
+  }, [])
+  useEffect(() => { if (researchAccountRef.current === researchStorageKey('account')) saveJson(researchStorageKey('field-records'), scienceRecords) }, [scienceRecords])
   const collectResearchSample = (destination: (typeof PLANET_DESTINATIONS)[number]) => {
     const sampleTypes: Record<string,string> = { europa:'Surface ice analogue', titan:'Organic-rich surface analogue', enceladus:'Ice and plume-particle analogue', io:'Volcanic material analogue', ganymede:'Icy regolith analogue', callisto:'Impact-regolith analogue', triton:'Nitrogen-ice analogue', phobos:'Rocky regolith analogue', deimos:'Rocky regolith analogue' }
     const detail = sampleTypes[destination.id] ?? 'Surface material analogue'
