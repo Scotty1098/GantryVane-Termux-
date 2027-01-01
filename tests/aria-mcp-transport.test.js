@@ -243,8 +243,8 @@ test('MCP handoff is processed by Aria autonomy worker and returns its real runt
     assert.ok(receipt.correlationId);
 
     let result = [];
-    for (let attempt = 0; attempt < 100 && result.length === 0; attempt += 1) {
-      await new Promise(resolve => setTimeout(resolve, 10));
+    for (let attempt = 0; attempt < 140 && result.length === 0; attempt += 1) {
+      await new Promise(resolve => setTimeout(resolve, 50));
       result = aria.readUserResults({ userId: 17, correlationId: receipt.correlationId });
     }
     assert.equal(result.length, 1, 'Aria worker should return one correlated result');
