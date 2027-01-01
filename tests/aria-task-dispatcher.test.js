@@ -57,7 +57,7 @@ test('does not route to unregistered or disabled agents', async () => {
 test('validates route definitions and task body', () => {
   assert.throws(() => createAriaTaskDispatcher({ bridge: {} }), /bridge/);
   assert.throws(() => createAriaTaskDispatcher({
-    bridge: bridgeStub(), agentDirectory: [{}], providerStatuses: []
+    bridge: bridgeStub(), agentDirectory: [{ enabled: true }], providerStatuses: []
   }), /requires/);
   const dispatcher = createAriaTaskDispatcher({
     bridge: bridgeStub(),
