@@ -82,3 +82,31 @@ test("custom registry rejects duplicate and unsupported agent entries", async ()
     assert.equal(agents[0].id, "same-agent");
   });
 });
+
+test("configured compatible agent can complete through the provider adapter without a real network call", async () => {
+  await withCleanAgentEnv(async () => {
+    const originalFetch = global.fetch;
+    try {
+      process.env.GANTRY_AGENT_REGISTRY_JSON = JSON.stringify([
+        { id: "test-analyst", name: "Test Analyst", role: "analysis", adapter: "openai-compatible", apiKeyEnv: "GANTRY_AGENT_A_API_KEY", modelEnv: "GANTRY_AGENT_A_MODEL", prompt: "Be concise." }
+      ]);
+      process.env.GANTRY_AGENT_A_API_KEY = "unit-test-key";
+      process.env.GANTRY_AGENT_A_MODEL = "unit-test-model";
+      global.fetch = async () => new Response(JSON.stringify({
+        id: "chatcmpl-unit-test",
+        object: "chat.completion",
+        created: 1,
+        model: "unit-test-model",
+        choices: [{ index: 0, message: { role: "assistant", content: "Reviewed proposal." }, finish_reason: "stop" }]
+      }), { status: 200, headers: { "content-type": "application/json" } });
+
+      const result = await runCollaboration("Review a harmless proposal");
+      assert.equal(result.status, "completed");
+      assert.equal(result.runs.length, 1);
+      assert.equal(result.runs[0].status, "completed");
+      assert.equal(result.runs[0].output, "Reviewed proposal.");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+});
