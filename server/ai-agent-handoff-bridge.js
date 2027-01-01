@@ -170,7 +170,7 @@ class AIAgentHandoffBridge {
 
   validateDevelopmentBranch(branch) {
     const value = requiredString(branch, 'branch', 200);
-    if (!/^(?:gantry|handoff)\\/aria-[a-z0-9][a-z0-9._/-]{0,150}$/.test(value) ||
+    if (!/^(?:gantry|handoff)\/aria-[a-z0-9][a-z0-9._/-]{0,150}$/.test(value) ||
         value.includes('..') || value.endsWith('/') || value.includes('//')) {
       throw new TypeError('writes are restricted to gantry/aria-* or handoff/aria-* branches');
     }
