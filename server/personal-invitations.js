@@ -442,8 +442,9 @@ function registerPersonalInvitationRoutes(app, options) {
         contactValue,
         status: "pending",
         expiresAt,
-        developmentActivationToken:
-          process.env.NODE_ENV === "production" ? undefined : token,
+        // The raw token is returned once to the authenticated founder who
+        // created this invitation. Only its SHA-256 hash is stored server-side.
+        activationToken: token,
         deliveryStatus: "not_sent",
         notice: "Invitation created. No email or text message has been sent."
       });
