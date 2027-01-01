@@ -10,6 +10,7 @@ const { registerAgentCommunicationTools } = require('./agent-capability-runtime-
 const { registerAriaGitHubTools } = require('./aria-github-runtime-registration');
 const { createAriaAutonomyWorker } = require('./aria-autonomy-worker');
 const { createCompatibleAgentRunner } = require('./compatible-agent-runner');
+const { resolveAriaProviderStatuses } = require('./aria-provider-registry');
 
 function createAriaHostRuntime({
   registerTool,
@@ -26,7 +27,8 @@ function createAriaHostRuntime({
   autonomyEnabled = false,
   intervalMs = 5000,
   batchSize = 3,
-  onEvent = () => {}
+  onEvent = () => {},
+  providerStatuses = null
 } = {}) {
   if (typeof registerTool !== 'function') {
     throw new TypeError('host registerTool function is required');
@@ -99,6 +101,7 @@ function createAriaHostRuntime({
   function status() {
     return Object.freeze({
       agentId,
+      providers: Object.freeze((providerStatuses || resolveAriaProviderStatuses()).map(item => Object.freeze({ ...item }))),
       communication: Object.freeze({
         status: 'registered',
         tools: communication.registered
