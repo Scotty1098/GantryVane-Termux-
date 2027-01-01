@@ -55,6 +55,15 @@ const { ensureWorldKnowledgeSchema } = require("./world-knowledge-schema");
 const { registerWorldApi } = require("./world-api");
 const { registerWorldKnowledge } = require("./world-knowledge");
 const { attachWorldPresence } = require("./world-presence");
+const { ensureAgentBridgeSchema } = require("./agent-bridge-schema");
+const { createSqlAgentMessageStore } = require("./agent-message-store");
+const { createAriaServerRuntime } = require("./aria-server-runtime");
+const {
+  ensureAriaConnectorTokenSchema,
+  createAriaConnectorTokenService,
+  ALLOWED_SCOPES
+} = require("./aria-connector-tokens");
+const { registerAriaMcpRoute } = require("./aria-mcp-transport");
 
 const DEFAULT_AI_WORLD_URL = "/world/";
 
@@ -82,6 +91,26 @@ async function startServer(options = {}) {
   ensureOrganizationApprovalSchema(db, save);
   ensureAgencyAccessSchema(db, save);
   ensureFounderSchema(db, save);
+  ensureAgentBridgeSchema(db, save);
+  ensureAriaConnectorTokenSchema(db, save);
+
+  const agentMessageStore = createSqlAgentMessageStore({ db, save });
+  const ariaServerRuntime = createAriaServerRuntime({
+    messageStore: agentMessageStore,
+    env: options.ariaEnv || process.env,
+    agentDirectory: options.ariaAgentDirectory || [],
+    registerTool: options.registerAriaTool || (() => {}),
+    authorizeSend: options.authorizeAriaSend || null,
+    authorizeCapability: options.authorizeAriaCapability || null,
+    audit: options.auditAriaEvent || null,
+    runAgentTurn: options.runAriaAgentTurn || null,
+    providerClient: options.ariaProviderClient || null,
+    providerModel: options.ariaProviderModel || null,
+    providerClients: options.ariaProviderClients || {},
+    githubBridge: options.ariaGitHubBridge || null,
+    isWriteApproved: options.isAriaWriteApproved || null,
+    onEvent: options.onAriaEvent || (() => {})
+  });
 
   if (process.env.RENDER || process.env.NODE_ENV === "production" || process.env.TRUST_PROXY === "1") {
     app.set("trust proxy", 1);
@@ -167,6 +196,53 @@ async function startServer(options = {}) {
     }
   }
 
+  function queryAll(sql, params = []) {
+    const statement = db.prepare(sql);
+    const rows = [];
+    try {
+      statement.bind(params);
+      while (statement.step()) rows.push(statement.getAsObject());
+      return rows;
+    } finally {
+      statement.free();
+    }
+  }
+
+  const ariaConnectorTokens = createAriaConnectorTokenService({ db, save, queryOne, queryAll });
+
+  function connectorAuthenticate(req, res, next) {
+    const header = req.headers.authorization || "";
+    const match = header.match(/^Bearer (gpa_[A-Za-z0-9_-]{43})$/);
+    const credential = match ? ariaConnectorTokens.authenticate(match[1]) : null;
+    if (!credential) {
+      return res.status(401).json({ success: false, error: "Connector token invalid, revoked, or expired" });
+    }
+    req.connector = credential;
+    next();
+  }
+
+  function requireConnectorScope(scope) {
+    return (req, res, next) => {
+      if (!req.connector || !req.connector.scopes.includes(scope)) {
+        return res.status(403).json({ success: false, error: "Connector token scope required" });
+      }
+      next();
+    };
+  }
+
+  const ariaMcpLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 60,
+    standardHeaders: true,
+    legacyHeaders: false
+  });
+  registerAriaMcpRoute(app, {
+    authenticateToken: ariaConnectorTokens.authenticate,
+    ariaRuntime: ariaServerRuntime,
+    limiter: ariaMcpLimiter,
+    allowedOrigins: (process.env.MCP_ALLOWED_ORIGINS || '').split(',').map(value => value.trim()).filter(Boolean)
+  });
+
   function createLoginSession(userId) {
     const token = createSessionToken();
     const tokenHash = hashSessionToken(token);
@@ -217,6 +293,105 @@ async function startServer(options = {}) {
     req.tokenHash = tokenHash;
     next();
   }
+
+  app.post("/api/aria/connector-tokens", authenticate, authLimiter, (req, res) => {
+    try {
+      const label = typeof req.body.label === "string" ? req.body.label : "ChatGPT bridge";
+      const scopes = Array.isArray(req.body.scopes) ? req.body.scopes : [...ALLOWED_SCOPES];
+      const ttlDays = req.body.ttlDays === undefined ? 30 : Number(req.body.ttlDays);
+      const issued = ariaConnectorTokens.issue({ userId: req.user.id, label, scopes, ttlDays });
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Pragma", "no-cache");
+      return res.status(201).json({ success: true, ...issued, warning: "Copy this token now. It cannot be retrieved again." });
+    } catch (error) {
+      return res.status(400).json({ success: false, error: error.message || "Could not create connector token" });
+    }
+  });
+
+  app.get("/api/aria/connector-tokens", authenticate, (req, res) => {
+    return res.json({ success: true, tokens: ariaConnectorTokens.list({ userId: req.user.id }) });
+  });
+
+  app.delete("/api/aria/connector-tokens/:id", authenticate, authLimiter, (req, res) => {
+    const revoked = ariaConnectorTokens.revoke({ userId: req.user.id, id: req.params.id });
+    return revoked
+      ? res.json({ success: true, revoked: true })
+      : res.status(404).json({ success: false, error: "Active connector token not found" });
+  });
+
+  app.post("/api/aria/connector/tasks", connectorAuthenticate, requireConnectorScope("aria:tasks:submit"), async (req, res) => {
+    try {
+      const body = typeof req.body.body === "string" ? req.body.body : "";
+      const subject = typeof req.body.subject === "string" ? req.body.subject : "ChatGPT handoff";
+      const result = await ariaServerRuntime.submitUserTask({ userId: req.connector.userId, body, subject });
+      if (!result.ok) return res.status(403).json({ success: false, error: "Aria task submission was not authorized" });
+      return res.status(202).json({ success: true, status: "queued", correlationId: result.correlationId });
+    } catch (error) {
+      return res.status(400).json({
+        success: false,
+        error: error && error.message === "task body must be a non-empty string up to 50000 characters"
+          ? error.message : "Could not queue Aria task"
+      });
+    }
+  });
+
+  app.get("/api/aria/connector/tasks/:correlationId", connectorAuthenticate, requireConnectorScope("aria:tasks:read"), (req, res) => {
+    const correlationId = req.params.correlationId;
+    if (!/^task-[a-f0-9-]{36}$/.test(correlationId)) {
+      return res.status(400).json({ success: false, error: "Invalid task correlation ID" });
+    }
+    const results = ariaServerRuntime.readUserResults({
+      userId: req.connector.userId,
+      correlationId,
+      limit: 20
+    });
+    return res.json({ success: true, correlationId, results });
+  });
+
+  app.post("/api/aria/tasks", authenticate, authLimiter, async (req, res) => {
+    try {
+      const body = typeof req.body.body === "string" ? req.body.body : "";
+      const subject = typeof req.body.subject === "string" ? req.body.subject : "Personal AI task";
+      const result = await ariaServerRuntime.submitUserTask({
+        userId: req.user.id,
+        body,
+        subject
+      });
+      if (!result.ok) {
+        return res.status(403).json({ success: false, error: "Aria task submission was not authorized" });
+      }
+      return res.status(202).json({
+        success: true,
+        status: "queued",
+        correlationId: result.correlationId,
+        messageId: result.messageId
+      });
+    } catch (error) {
+      return res.status(400).json({
+        success: false,
+        error: error && error.message === "task body must be a non-empty string up to 50000 characters"
+          ? error.message
+          : "Could not queue Aria task"
+      });
+    }
+  });
+
+  app.get("/api/aria/tasks/:correlationId", authenticate, (req, res) => {
+    try {
+      const correlationId = req.params.correlationId;
+      if (!/^task-[a-f0-9-]{36}$/.test(correlationId)) {
+        return res.status(400).json({ success: false, error: "Invalid task correlation ID" });
+      }
+      const results = ariaServerRuntime.readUserResults({
+        userId: req.user.id,
+        correlationId,
+        limit: 20
+      });
+      return res.json({ success: true, correlationId, results });
+    } catch {
+      return res.status(400).json({ success: false, error: "Could not read Aria task results" });
+    }
+  });
 
   registerPersonalAIRoutes(app, {
     db,
@@ -341,7 +516,14 @@ async function startServer(options = {}) {
         gemini: services.gemini,
         aiProvider: services.aiProvider,
         aiModel: services.aiModel,
-        contactsEncryption: services.contactsEncryption
+        contactsEncryption: services.contactsEncryption,
+        aria: {
+          status: ariaServerRuntime.status().autonomy.status,
+          health: ariaServerRuntime.status().autonomy.health || null,
+          openai: ariaServerRuntime.status().openaiRuntime.status,
+          model: ariaServerRuntime.status().openaiRuntime.model,
+          registeredSpecialists: ariaServerRuntime.status().agentRoutes.length
+        }
       }
     });
   });
@@ -1123,6 +1305,7 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
   console.log("App is free: no subscriptions or in-app purchases");
 
   async function close() {
+    ariaServerRuntime.stop();
     await new Promise(resolve => presence.close(resolve));
     await new Promise(resolve => server.close(resolve));
     save();
@@ -1137,7 +1320,7 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
     process.on("SIGTERM", shutdown);
   }
 
-  return { app, server, db, save, close, port: actualPort };
+  return { app, server, db, save, close, port: actualPort, ariaRuntime: ariaServerRuntime };
 }
 
 if (require.main === module) {
