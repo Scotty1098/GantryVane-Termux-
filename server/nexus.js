@@ -233,7 +233,15 @@ function registerNexusRoutes(app, { db, save, queryOne, authenticate }) {
       return res.status(403).json({ success: false, error: "Enable the private file-writing capability before executing this task" });
     }
 
-    db.run("UPDATE nexus_tasks SET status = 'running', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?", [taskId, req.user.id]);
+    // Claim atomically so two concurrent requests cannot execute the same task.
+    // RETURNING is supported by the SQLite and PostgreSQL versions used by this service.
+    const claimed = queryAll(db,
+      "UPDATE nexus_tasks SET status = 'running', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ? AND status IN ('queued', 'failed') RETURNING id",
+      [taskId, req.user.id]
+    );
+    if (claimed.length !== 1) {
+      return res.status(409).json({ success: false, error: "Task was already claimed or is no longer executable" });
+    }
     audit(req.user.id, taskId, "task.started", { adapter: plan.adapter });
     try {
       const result = createPrivateFile(req.user.id, plan.action.path, plan.action.content);
