@@ -1168,22 +1168,45 @@ function organizationPortalPage() {
       title: "Government & Public Services",
       intro: "A GANTRY demonstration space for exploring public information, civic services, and responsible technology collaboration.",
       sections: [
-        ["Public information", "Explore public agency information, services, announcements, and published resources."],
-        ["Civic services", "Find official public-service destinations and understand how residents can contact the appropriate agency."],
-        ["Research & innovation", "Showcase open data, accessibility, digital services, and responsible AI collaboration."]
+        ["Federal agencies & public information", "Browse federal departments, agency responsibilities, official announcements, public reports, and government-wide directories."],
+        ["Benefits & everyday services", "Find official starting points for benefits, taxes, health services, education, jobs, travel, consumer support, and help for families."],
+        ["State, local & tribal services", "Navigate to state, county, city, and tribal government resources. Confirm jurisdiction and service availability with the responsible office."],
+        ["Open government & research", "Explore public datasets, regulations, records-request guidance, grants, and published research. GANTRY does not submit government applications on a visitor's behalf."]
       ],
-      links: [["USA.gov", "https://www.usa.gov/"], ["U.S. Government Manual", "https://www.usgovernmentmanual.gov/"]]
+      links: [
+        ["USA.gov — Government services", "https://www.usa.gov/"],
+        ["U.S. Government Manual", "https://www.usgovernmentmanual.gov/"],
+        ["Benefits.gov information via USA.gov", "https://www.usa.gov/benefits"],
+        ["Grants.gov", "https://www.grants.gov/"],
+        ["Federal Register", "https://www.federalregister.gov/"],
+        ["FOIA.gov", "https://www.foia.gov/"],
+        ["Data.gov — Open government data", "https://data.gov/"],
+        ["State & Local Government", "https://www.usa.gov/state-local-governments"]
+      ]
     },
     "Military": {
       eyebrow: "DEFENSE & SERVICE · PUBLIC INFORMATION DEMO",
       title: "Military & Defense Information",
       intro: "A public-information demonstration for learning about the U.S. Armed Forces, service branches, education, and publicly released news.",
       sections: [
-        ["Service branches", "Browse public information from the Army, Navy, Air Force, Marine Corps, Space Force, and Coast Guard."],
-        ["Service & careers", "Explore official recruiting, education, veteran, and family-support resources."],
-        ["Public releases", "Present publicly released announcements and educational material only. No operational, classified, or restricted systems are represented."]
+        ["Service branches & missions", "Explore public information from the Army, Navy, Air Force, Marine Corps, Space Force, and Coast Guard, including each branch's published mission and history."],
+        ["Service, education & careers", "Find official recruiting, service-academy, reserve, education, transition, and veteran-support resources."],
+        ["News, publications & history", "Browse publicly released announcements, press briefings, historical archives, and educational material."],
+        ["Family & veteran resources", "Locate public support information for service members, veterans, and eligible family members through the responsible official agencies."],
+        ["Public information only", "This page does not represent operational command systems, classified information, restricted networks, personnel records, or military credentials."]
       ],
-      links: [["Department of Defense", "https://www.defense.gov/"], ["U.S. Army", "https://www.army.mil/"], ["U.S. Navy", "https://www.navy.mil/"], ["U.S. Air Force", "https://www.af.mil/"], ["U.S. Marine Corps", "https://www.marines.mil/"], ["U.S. Space Force", "https://www.spaceforce.mil/"], ["U.S. Coast Guard", "https://www.uscg.mil/"]]
+      links: [
+        ["Department of Defense", "https://www.defense.gov/"],
+        ["DoD News", "https://www.defense.gov/News/"],
+        ["U.S. Army", "https://www.army.mil/"],
+        ["U.S. Navy", "https://www.navy.mil/"],
+        ["U.S. Air Force", "https://www.af.mil/"],
+        ["U.S. Marine Corps", "https://www.marines.mil/"],
+        ["U.S. Space Force", "https://www.spaceforce.mil/"],
+        ["U.S. Coast Guard", "https://www.uscg.mil/"],
+        ["Military OneSource", "https://www.militaryonesource.mil/"],
+        ["U.S. Department of Veterans Affairs", "https://www.va.gov/"]
+      ]
     },
     "Local Law Enforcement": {
       eyebrow: "COMMUNITY SAFETY · PUBLIC INFORMATION DEMO",
@@ -1208,22 +1231,47 @@ function organizationPortalPage() {
       title: "NASA Exploration & Science",
       intro: "A GANTRY demonstration hub for public NASA missions, science, imagery, open data, education, and space exploration.",
       sections: [
-        ["Missions & exploration", "Explore publicly released mission information, human spaceflight, planetary science, and aeronautics."],
-        ["Science & open data", "Connect visitors to public datasets, research resources, imagery, and scientific discoveries."],
-        ["Learning & collaboration", "Showcase STEM education, public events, technology transfer, and potential collaboration concepts."]
+        ["Missions & exploration", "Explore public mission updates, Artemis and human spaceflight, the International Space Station, planetary exploration, heliophysics, and aeronautics."],
+        ["Science, imagery & open data", "Discover public science archives, Earth-observation resources, mission imagery, technical reports, and research datasets."],
+        ["APIs, software & technology", "Find developer APIs, open-source code, technology portfolios, patents, and technology-transfer opportunities. API usage may require a separate NASA developer key."],
+        ["Learning & public engagement", "Connect students, educators, families, and lifelong learners with STEM activities, public events, and educational resources."],
+        ["Collaborate through public channels", "Explore published partnership and technology-transfer information. This demonstration does not create a NASA partnership or provide access to internal NASA systems."]
       ],
-      links: [["NASA", "https://www.nasa.gov/"], ["NASA Science", "https://science.nasa.gov/"], ["NASA Open Data", "https://data.nasa.gov/"], ["NASA Images", "https://images.nasa.gov/"]]
+      links: [
+        ["NASA", "https://www.nasa.gov/"],
+        ["NASA Missions", "https://www.nasa.gov/missions/"],
+        ["NASA Science", "https://science.nasa.gov/"],
+        ["NASA Open Data", "https://data.nasa.gov/"],
+        ["NASA APIs", "https://api.nasa.gov/"],
+        ["NASA Open-Source Code", "https://code.nasa.gov/"],
+        ["NASA Images", "https://images.nasa.gov/"],
+        ["NASA Technology Transfer", "https://technology.nasa.gov/"],
+        ["NASA Technical Reports Server", "https://ntrs.nasa.gov/"],
+        ["NASA STEM", "https://www.nasa.gov/learning-resources/"]
+      ]
     },
     "SpaceX": {
       eyebrow: "COMMERCIAL SPACEFLIGHT · PUBLIC COMPANY DEMO",
       title: "SpaceX Exploration & Launch",
       intro: "A GANTRY demonstration hub for publicly available SpaceX information, launch updates, vehicles, and commercial spaceflight education.",
       sections: [
-        ["Launch & missions", "Present public launch information, mission summaries, and publicly released updates."],
-        ["Vehicles & technology", "Introduce launch vehicles, spacecraft, and publicly documented technology at a high level."],
-        ["Careers & industry", "Direct visitors to official company information, careers, and public announcements."]
+        ["Launches & mission updates", "Follow publicly announced launches, mission milestones, payload information, and company updates. This page links to public material and does not provide live mission-control data."],
+        ["Launch vehicles & spacecraft", "Explore public information about Falcon 9, Falcon Heavy, Dragon, Starship, and related launch and spacecraft systems."],
+        ["Human spaceflight", "Find public information about crewed missions, commercial human spaceflight, and publicly announced mission programs."],
+        ["Starlink & connectivity", "Explore public company information about Starlink services, coverage, and announcements."],
+        ["Careers & industry", "Find official company career information and public announcements. GANTRY is not affiliated with SpaceX and cannot submit applications or represent the company."]
       ],
-      links: [["SpaceX", "https://www.spacex.com/"], ["SpaceX Updates", "https://www.spacex.com/updates/"], ["SpaceX Careers", "https://www.spacex.com/careers/"]]
+      links: [
+        ["SpaceX", "https://www.spacex.com/"],
+        ["SpaceX Updates", "https://www.spacex.com/updates/"],
+        ["Falcon 9", "https://www.spacex.com/vehicles/falcon-9/"],
+        ["Falcon Heavy", "https://www.spacex.com/vehicles/falcon-heavy/"],
+        ["Dragon", "https://www.spacex.com/vehicles/dragon/"],
+        ["Starship", "https://www.spacex.com/vehicles/starship/"],
+        ["Human Spaceflight", "https://www.spacex.com/human-spaceflight/"],
+        ["Starlink", "https://www.starlink.com/"],
+        ["SpaceX Careers", "https://www.spacex.com/careers/"]
+      ]
     }
   };
   const portal = portals[selectedOrganization] || portals["Government"];
