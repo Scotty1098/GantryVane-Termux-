@@ -60,3 +60,16 @@ node --test tests/ai-agent-handoff-bridge.test.js tests/agent-capability-bridge.
 ```
 
 The tests use a mocked GitHub API; they do not require a token or contact GitHub.
+
+
+## Aria background autonomy
+
+`server/aria-autonomy-worker.js` provides a cloud-side worker that polls Aria's durable inbox, claims tasks, calls a host-injected model runner, and records completion/failure. It is independent of the Android app being open. The server startup wires the SQL queue and worker behind two gates: a host must inject `options.runAriaAgentTurn`, and `ARIA_AUTONOMY_ENABLED=true` must be explicitly set. Health reports whether the worker is actually running or whether the runtime was not injected.
+
+This is intentionally not a phone-resident always-on process. Android can suspend or kill background apps; continuous autonomous work belongs on an always-on cloud worker. The phone is a companion for notifications, approvals, voice, and controls. A future Android foreground service may provide a user-visible active session, but it is not required for cloud autonomy and cannot guarantee uninterrupted execution after force-stop or device power-off.
+
+The model runner is not supplied by this module. No AI provider is called until the host injects a real, tested runner. Do not set the enable flag in production until provider configuration, task authorization, audit, retry/recovery, and isolated-branch enforcement have passed end-to-end tests.
+
+## Project authority and change boundaries
+
+Aria is the designated autonomous development agent for GANTRY Personal AI and GANTRY AI World. Her development work must remain on isolated branches and draft pull requests. She may inspect, propose, test, and prepare code changes through explicitly registered capabilities. Production deployments, merges, account/database migrations, credential changes, payment activation, and external communications remain separately gated founder actions. AI World and Personal AI services/data remain separate and connect only through approved APIs.
