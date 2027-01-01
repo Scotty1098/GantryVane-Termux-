@@ -65,28 +65,36 @@ test('keeps GitHub unavailable when no trusted executor is injected', () => {
   assert.equal(runtime.status().github.status, 'trusted_executor_unavailable');
 });
 
-test('does not start background processing without explicit enablement', () => {
+test('wires an injected OpenAI-compatible provider to the registered tool set', async () => {
   const registrations = [];
+  let providerRequest;
+  const providerClient = {
+    chat: { completions: { create: async request => {
+      providerRequest = request;
+      return { choices: [{ message: { role: 'assistant', content: 'Aria provider runner ready.' } }] };
+    } } }
+  };
   const runtime = createAriaHostRuntime({
     registerTool: definition => registrations.push(definition),
     agentBridge: agentBridgeStub(),
     messageStore: storeStub(),
-    runAgentTurn: async () => ({ summary: 'processed' }),
+    providerClient,
+    providerModel: 'test-model',
     autonomyEnabled: false
   });
 
-  assert.equal(runtime.status().autonomy.running, false);
-  assert.equal(runtime.status().autonomy.intervalMs, 5000);
+  assert.equal(runtime.status().autonomy.runnerSource, 'injected_openai_compatible_provider');
+  assert.equal(runtime.status().autonomy.status, 'disabled_by_configuration');
+  const { createCompatibleAgentRunner } = require('../server/compatible-agent-runner');
+  const run = createCompatibleAgentRunner({
+    client: providerClient,
+    model: 'test-model',
+    getRegisteredTools: () => registrations
+  });
+  const result = await run({ id: 'task-provider', from: 'scott', body: 'Return a readiness message.' });
+  assert.equal(result.summary, 'Aria provider runner ready.');
+  assert.ok(providerRequest);
   runtime.stop();
-});
-
-test('requires host registrar, scoped bridge, and durable store', () => {
-  assert.throws(() => createAriaHostRuntime(), /registerTool/);
-  assert.throws(() => createAriaHostRuntime({ registerTool() {} }), /agent bridge/);
-  assert.throws(() => createAriaHostRuntime({
-    registerTool() {},
-    agentBridge: agentBridgeStub()
-  }), /durable agent message store/);
 });
 
 test('does not permit unapproved GitHub writes through composed registration', async () => {
@@ -103,4 +111,13 @@ test('does not permit unapproved GitHub writes through composed registration', a
   const result = await tool.handler({ branch: 'gantry/aria-test' });
   assert.equal(result.ok, false);
   assert.equal(result.status, 'approval_required');
+});
+
+test('requires host registrar, scoped bridge, and durable store', () => {
+  assert.throws(() => createAriaHostRuntime(), /registerTool/);
+  assert.throws(() => createAriaHostRuntime({ registerTool() {} }), /agent bridge/);
+  assert.throws(() => createAriaHostRuntime({
+    registerTool() {},
+    agentBridge: agentBridgeStub()
+  }), /durable agent message store/);
 });
