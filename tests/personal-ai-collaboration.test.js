@@ -344,6 +344,17 @@ test("a collaboration task accepts one final human review and rejects a contradi
     assert.match(second.payload.error, /already has a final review/);
     assert.equal(queryAll("SELECT decision FROM personal_ai_collaboration_reviews WHERE task_id = ? AND user_id = ?", [8, 41]).length, 1);
 
+    const historyHandlers = routes.get("GET /api/personal-ai/collaboration/tasks");
+    const historyResponse = response();
+    historyHandlers[0]({ query: { limit: "30" }, user: { id: 41 } }, historyResponse, () => historyHandlers[1]({ query: { limit: "30" }, user: { id: 41 } }, historyResponse));
+    assert.equal(historyResponse.payload.tasks.length, 1);
+    assert.equal(historyResponse.payload.tasks[0].id, 8);
+
+    const foreignHistoryResponse = response();
+    const foreignHistoryRequest = { query: { limit: "30" }, user: { id: 42 } };
+    historyHandlers[0](foreignHistoryRequest, foreignHistoryResponse, () => historyHandlers[1](foreignHistoryRequest, foreignHistoryResponse));
+    assert.deepEqual(foreignHistoryResponse.payload.tasks, []);
+
     const getHandlers = routes.get("GET /api/personal-ai/collaboration/tasks/:id");
     const foreignRequest = { params: { id: "8" }, user: { id: 42 }, testUserId: 42 };
     const foreignResponse = response();
