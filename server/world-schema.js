@@ -38,8 +38,8 @@ function ensureWorldSchema(db, save) {
       id TEXT PRIMARY KEY,
       user_id INTEGER NOT NULL,
       project_json TEXT NOT NULL,
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL,
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL,
       FOREIGN KEY (user_id) REFERENCES users(id)
     );
   `);
