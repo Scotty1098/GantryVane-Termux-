@@ -395,3 +395,27 @@ a { color: #00e5ff; }
 @media (min-width: 900px) {
   .gantry-bottom-nav { margin-top: 24px; }
 }
+
+
+/* GANTRY Office Studio */
+.gantry-office{display:grid;gap:1rem;min-width:0}
+.gantry-office-tabs,.gantry-office-toolbar,.gantry-office-formatbar,.gantry-slide-controls{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.gantry-office-toolbar{padding:.8rem;border:1px solid var(--border-color,rgba(140,160,190,.25));border-radius:12px}
+.gantry-office-toolbar label{display:flex;gap:.5rem;align-items:center;flex:1;min-width:180px}
+.gantry-office-toolbar input{min-width:0;flex:1}
+.gantry-office-tabs button.active{outline:2px solid var(--accent-color,#6b9cff)}
+.gantry-office-editor{min-width:0;overflow:auto}
+.gantry-office-formatbar{padding:.55rem;background:rgba(120,140,170,.09);border-radius:10px 10px 0 0}
+.gantry-writer-page{background:#fff;color:#18202b;min-height:520px;max-width:850px;margin:0 auto;padding:clamp(1.2rem,5vw,4rem);border-radius:3px;box-shadow:0 4px 24px rgba(0,0,0,.16);outline:none;line-height:1.65}
+.gantry-writer-page:focus{box-shadow:0 0 0 2px var(--accent-color,#6b9cff),0 4px 24px rgba(0,0,0,.16)}
+.gantry-sheet-wrap{overflow:auto;border:1px solid var(--border-color,rgba(140,160,190,.25));border-radius:10px}
+.gantry-sheet{border-collapse:collapse;min-width:720px;width:100%;background:var(--panel-bg,transparent)}
+.gantry-sheet th,.gantry-sheet td{border:1px solid rgba(130,150,180,.28);padding:0;min-width:76px}
+.gantry-sheet th{padding:.45rem;background:rgba(120,140,170,.12);font-size:.8rem}
+.gantry-sheet td input{width:100%;min-width:76px;border:0;border-radius:0;background:transparent;padding:.55rem;color:inherit}
+.gantry-sheet td input:focus{outline:2px solid var(--accent-color,#6b9cff);outline-offset:-2px}
+.gantry-slide-canvas{display:grid;gap:1rem;align-content:center;min-height:340px;max-width:850px;margin:1rem auto;padding:clamp(1.2rem,5vw,4rem);aspect-ratio:16/9;background:linear-gradient(135deg,#172b49,#31577b);color:white;border-radius:12px;box-shadow:0 6px 26px rgba(0,0,0,.2)}
+.gantry-slide-title,.gantry-slide-body{width:100%;background:transparent;color:inherit;border:1px solid rgba(255,255,255,.24);padding:.8rem}
+.gantry-slide-title{font-size:clamp(1.4rem,3vw,2.5rem);font-weight:700}
+.gantry-slide-body{min-height:120px;resize:vertical;font-size:1.05rem}
+@media(max-width:650px){.gantry-office-toolbar{align-items:stretch}.gantry-office-toolbar label{flex-basis:100%}.gantry-writer-page{min-height:420px}.gantry-slide-canvas{aspect-ratio:auto;min-height:300px}}
