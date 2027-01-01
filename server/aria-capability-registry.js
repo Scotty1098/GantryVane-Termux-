@@ -87,6 +87,7 @@ function createAriaCapabilityRegistry({
       label: item.label,
       category: item.category,
       description: item.description,
+      inputSchema: item.inputSchema,
       risk: item.risk,
       status: 'registered'
     })));
