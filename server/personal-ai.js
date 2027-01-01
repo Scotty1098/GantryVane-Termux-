@@ -17,7 +17,7 @@ const MODE_INSTRUCTIONS = {
 function normalizeDisplayName(value) {
   if (typeof value !== "string") return null;
   const name = value.trim();
-  if (!name || name.length > 80 || /[\\u0000-\\u001f\\u007f]/.test(name)) return null;
+  if (!name || name.length > 80 || /[\x00-\x1f\x7f]/.test(name)) return null;
   return name;
 }
 
