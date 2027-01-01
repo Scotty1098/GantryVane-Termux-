@@ -141,6 +141,7 @@ export async function renderPersonalAI(app, profile = {}) {
         <button type="button" data-gantry-tab="chat" class="active">Assistant</button>
         <button type="button" data-gantry-tab="timer">Timer</button>
         <button type="button" data-gantry-tab="music">Music</button>
+        <button type="button" data-gantry-tab="textnow">TextNow</button>
         <button type="button" data-gantry-tab="bluetooth">Bluetooth</button>
         <button type="button" data-gantry-tab="world">AI World</button>
         <button type="button" data-gantry-tab="tools">Tools</button>
@@ -174,6 +175,19 @@ export async function renderPersonalAI(app, profile = {}) {
           </article>
         </div>
         <p id="gantryMusicStatus" class="gantry-small" aria-live="polite">No music service needs to be connected to use GANTRY. Sign in with the provider when it opens.</p>
+      </section>
+
+      <section id="gantryTextNowPanel" class="workspace-card" hidden aria-label="TextNow calling and texting">
+        <h2>TextNow · Free calling &amp; texting</h2>
+        <p>Use TextNow as an optional second phone line. Its free plan supports calling and texting over Wi-Fi or data, subject to TextNow's availability, account rules, and supported regions.</p>
+        <div class="gantry-panel">
+          <strong>Connect through the official TextNow app</strong>
+          <p>Install or open TextNow, create or sign in to your TextNow account, and choose your number there. GANTRY does not access your TextNow messages, calls, or account credentials.</p>
+          <button id="gantryOpenTextNowApp" type="button">Get TextNow for Android</button>
+          <button id="gantryOpenTextNowWeb" type="button">Open TextNow website</button>
+        </div>
+        <p class="gantry-small">TextNow is a separate service. The free plan is supported by ads; wireless data, international calling, and some features may cost extra. GANTRY currently provides a secure launch shortcut, not in-app SMS/call control.</p>
+        <p class="gantry-small"><a href="https://www.textnow.com/terms" target="_blank" rel="noopener noreferrer">TextNow terms</a> · <a href="https://www.textnow.com/privacy" target="_blank" rel="noopener noreferrer">Privacy policy</a></p>
       </section>
 
       <section id="gantryOnboarding" class="workspace-card" hidden>
@@ -410,6 +424,7 @@ export async function renderPersonalAI(app, profile = {}) {
     const chat = document.querySelector("#gantryChatPanel");
     const timer = document.querySelector("#gantryTimerPanel");
     const music = document.querySelector("#gantryMusicPanel");
+    const textNow = document.querySelector("#gantryTextNowPanel");
     const bluetooth = document.querySelector("#gantryBluetoothHost");
     const tools = document.querySelector(".gantry-sidebar");
     const world = document.querySelector("#gantryWorldPanel");
@@ -426,6 +441,7 @@ export async function renderPersonalAI(app, profile = {}) {
     chat.hidden = tab !== "chat";
     timer.hidden = tab !== "timer";
     if (music) music.hidden = tab !== "music";
+    if (textNow) textNow.hidden = tab !== "textnow";
     if (bluetooth) bluetooth.hidden = tab !== "bluetooth";
     Object.entries(extra).forEach(([name, panel]) => {
       if (panel) panel.hidden = tab !== name;
@@ -564,6 +580,12 @@ export async function renderPersonalAI(app, profile = {}) {
     status.textContent = aiName + " is thinking...";
 
     try {
+      if (/\\b(open|launch)\\s+textnow\\b/i.test(value)) {
+        addMessage("assistant", "Opening TextNow. Sign in there to use your TextNow number.", aiName);
+        showTab("textnow");
+        await openExternal("https://www.textnow.com/");
+        return;
+      }
       const musicCommand = value.match(/^\\s*(?:hey gantry[, ]*)?(?:please\\s+)?(?:play|find|search for)\\s+(.+?)(?:\\s+on\\s+(spotify|youtube music|apple music))?\\s*$/i);
       if (musicCommand && (musicCommand[2] || /\\b(music|song|songs|artist|album|playlist)\\b/i.test(value))) {
         const requested = musicCommand[1].replace(/\\s+on\\s+(spotify|youtube music|apple music)\\s*$/i, "").trim();
@@ -788,6 +810,13 @@ export async function renderPersonalAI(app, profile = {}) {
     status.textContent = "Opening " + names[provider] + ". Sign in there if prompted.";
     await openExternal(url);
   }
+
+  document.querySelector("#gantryOpenTextNowApp").addEventListener("click", () => {
+    openExternal("https://play.google.com/store/apps/details?id=com.enflick.android.TextNow");
+  });
+  document.querySelector("#gantryOpenTextNowWeb").addEventListener("click", () => {
+    openExternal("https://www.textnow.com/");
+  });
 
   document.querySelector("#gantryMusicSearchForm").addEventListener("submit", event => {
     event.preventDefault();
