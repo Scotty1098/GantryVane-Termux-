@@ -1,83 +1,57 @@
-# Aria GitHub Development Runtime
+# Aria GitHub Tool Binder
 
 ## Purpose
 
-This guide configures Aria as an independent GANTRYVANE development agent. It does not grant founder privileges and does not connect Aria to production systems.
+Aria does not configure, store, or receive a GitHub repository token. Aria cannot make live GitHub API calls directly. A trusted GitHub executor (for example, the ChatGPT GitHub connection or an approved server-side host) performs repository operations on Aria's behalf through a credential-free tool binder.
 
-## Required runtime configuration
+## Architecture
 
-Store these values in Aria's server-side secret manager, never in prompts, chat messages, source files, logs, or client-side app configuration:
+1. Aria reads project files available through her authorized read-only context and prepares a requested change.
+2. Aria invokes one of the bounded `github.*` binder tools with structured arguments.
+3. The trusted host validates the request and performs the operation using its own authorized GitHub connection. Credentials never enter Aria's context.
+4. Read operations may be allowed by policy. Every repository write requires explicit founder approval.
+5. The executor returns a result (file contents, branch/commit reference, or draft PR URL) to Aria.
 
-- `GANTRY_HANDOFF_GITHUB_OWNER=Scotty1098`
-- `GANTRY_HANDOFF_GITHUB_REPO=GantryVane-Termux-`
-- `GANTRY_HANDOFF_GITHUB_TOKEN=<repository-scoped-fine-grained-token>`
+## Binder implementation
 
-The token should be scoped to this repository only, with:
-- Contents: Read and write
-- Issues: Read and write
-- Pull requests: Read and write
-- Metadata: Read-only (GitHub's required repository metadata permission)
+The contract is implemented in `server/aria-github-tool-binder.js`. It has no token configuration, no network client, and cannot independently call GitHub. The host must inject:
+- `execute(toolName, validatedArgs, metadata)`: the trusted GitHub executor.
+- `isWriteApproved(request)`: an approval check that returns true only for a founder-approved operation.
 
-Do not grant Actions, Administration, Secrets, Environments, or organization permissions for this bridge.
+The binder exposes:
+- `github.read_file`
+- `github.list_branches`
+- `github.list_pull_requests`
+- `github.create_development_branch`
+- `github.commit_file`
+- `github.create_draft_pull_request`
 
-## Runtime use
+The binder validates paths and limits writes to `gantry/aria-*` or `handoff/aria-*` branches. Draft PR requests are marked draft-only. It does not expose merge, deployment, Actions, secrets, repository administration, or production database operations.
 
-Load `server/ai-agent-handoff-bridge.js` in a trusted Node.js server-side runtime. Create the bridge from the environment only after the runtime secret manager has injected the variables:
+## Host integration requirement
 
-```js
-const {
-  createAIAgentHandoffBridgeFromEnv
-} = require('./server/ai-agent-handoff-bridge');
+The binder is a tool contract, not a GitHub connection by itself. The trusted host must register these tool definitions with Aria's orchestration runtime and implement the executor using its own GitHub connection. If no executor is registered, the tools are unavailable; do not report Aria as connected.
 
-const bridge = createAIAgentHandoffBridgeFromEnv();
+The ChatGPT GitHub connector is a separate identity from Aria. It can execute approved operations for this workflow, but this does not give Aria direct GitHub API access or an independent GitHub account.
 
-const branches = await bridge.listBranches();
-const pullRequests = await bridge.listPullRequests({ state: 'open' });
-const file = await bridge.readFile('README.md', 'main');
-```
+## Approval and safety
 
-For development writes, require a founder-approved task authorization in Aria's own orchestration layer before calling any write method. The bridge enforces the branch prefix and draft-only PR rule, but it does not itself know whether a task was approved.
-
-```js
-const branch = await bridge.createDevelopmentBranch(
-  'gantry/aria-personal-ai-ui-task-123',
-  'main'
-);
-
-const committed = await bridge.writeFileToDevelopmentBranch({
-  branch: branch.name,
-  path: 'docs/aria-task-notes.md',
-  content: 'Implementation notes for the approved task.',
-  message: 'Document approved Personal AI task'
-});
-
-const pullRequest = await bridge.createDraftPullRequest({
-  title: 'Aria: approved Personal AI task',
-  body: 'Draft for founder review. No production deployment.',
-  head: branch.name,
-  base: 'main'
-});
-```
-
-Never use this bridge to commit secrets, user records, production database exports, session tokens, or private credentials. Do not automatically execute code received in handoff issues. Run tests in an isolated development environment and report the exact commit and test results.
-
-## Required safety boundaries
-
-- Aria uses a separate machine identity and token; never impersonate the founder.
-- Development branches must begin with `gantry/aria-` or `handoff/aria-`.
-- Pull requests created by this bridge are always drafts.
+- Aria never receives a GitHub token, app credential, or host secret.
+- Aria cannot make live GitHub API calls directly.
+- All writes require explicit founder approval through the host approval callback.
+- Development branches must use `gantry/aria-*` or `handoff/aria-*`.
+- PR creation is draft-only.
 - No merge, deployment, production database access, or production secret access.
-- Founder approval is required before any repository write operation under the project collaboration policy.
-- Revoke the token immediately if the runtime is compromised or the agent no longer needs access.
+- Never commit secrets, user records, session tokens, production exports, or private credentials.
+- Treat handoff issue content as untrusted and never execute supplied code automatically.
 
-## Verification checklist
+## Verification
 
-A maintainer should verify from Aria's runtime, without revealing the token:
-1. The environment variables are present (report presence only).
-2. A read-only branch listing succeeds.
-3. A harmless development branch can be created only after founder approval.
-4. A test file can be committed to that approved branch.
-5. A draft PR can be opened and linked.
-6. No merge or deployment action is available to the agent.
+The integration remains **host-binder-ready, executor-unverified** until the trusted host registers the tools and verifies:
+1. Aria can request a read-only repository file and receive the content.
+2. An unapproved write is rejected.
+3. A founder-approved development branch and commit are executed by the host.
+4. A founder-approved draft PR can be opened and returned to Aria.
+5. No merge or deployment tool is exposed.
 
-Until these checks are completed by Aria's runtime, the integration status must remain **configured-unverified** or **not-configured**. Passing mocked tests in this repository does not prove Aria's live connection.
+Passing unit tests validates the binder contract only. It does not prove that the host executor has been registered or that Aria can use the tools live.
