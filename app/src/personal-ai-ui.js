@@ -895,6 +895,8 @@ export async function renderPersonalAI(app, profile = {}) {
       runsHost.appendChild(card);
     });
     const reviewForm = document.querySelector("#gantryCollaborationReviewForm");
+    reviewForm.querySelectorAll("button").forEach(button => { button.disabled = false; });
+    document.querySelector("#gantryCollaborationReviewNotes").value = "";
     reviewForm.hidden = !result.reviewRequired;
     document.querySelector("#gantryCollaborationReviewStatus").textContent =
       synthesis.requiresHumanReview ? "Human review required. Approval records your decision only; it does not authorize an external action." : "";
@@ -926,6 +928,7 @@ export async function renderPersonalAI(app, profile = {}) {
     const task = document.querySelector("#gantryCollaborationTask").value.trim();
     if (!task) return;
     collaborationBusy = true;
+    collaborationTaskId = null;
     const button = document.querySelector("#gantryCollaborationRun");
     const status = document.querySelector("#gantryCollaborationStatus");
     button.disabled = true;
