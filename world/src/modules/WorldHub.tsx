@@ -79,7 +79,7 @@ import { SolarSystem3D } from './SolarSystem3D'
 import { PathfinderShip3D } from './PathfinderShip3D'
 
 type ViewId = 'village' | 'region' | 'globe' | 'space'
-type SpaceTab = 'solar' | 'other' | 'galaxies' | 'ship'
+type SpaceTab = 'solar' | 'other' | 'galaxies' | 'ship' | 'systems'
 
 function download(filename: string, text: string, type: string) {
   const blob = new Blob([text], { type })
@@ -2497,6 +2497,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
             <button className={`tab ${spaceTab === 'other' ? 'active' : ''}`} onClick={() => setSpaceTab('other')}>Other Worlds</button>
             <button className={`tab ${spaceTab === 'galaxies' ? 'active' : ''}`} onClick={() => setSpaceTab('galaxies')}>Galaxy Atlas</button>
             <button className={`tab ${spaceTab === 'ship' ? 'active' : ''}`} onClick={() => setSpaceTab('ship')}>GANTRY Ship & Crew</button>
+            <button className={`tab ${spaceTab === 'systems' ? 'active' : ''}`} onClick={() => setSpaceTab('systems')}>Star Systems</button>
           </div>
           {spaceTab === 'solar' && (
             <>
@@ -2567,6 +2568,51 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
               </div>
               {world.probes.map((probe) => <div className="card" key={probe.id}>{probe.name} · {probe.zone} · {probe.note}</div>)}
             </>
+          )}
+          {spaceTab === 'systems' && (
+            <section className="stack" aria-label="Nearby star systems atlas">
+              <div className="banner"><strong>Nearby Star Systems</strong> · Real astronomical destinations in our local stellar neighborhood.</div>
+              <p className="muted">Distances are approximate and measured from the Sun. This educational navigation view is schematic, not a scale map. Voyage durations are simulated gameplay.</p>
+              <div className="card stack">
+                <h3 style={{ margin:0 }}>Local stellar neighborhood</h3>
+                <svg viewBox="0 0 720 330" role="img" aria-label="Schematic map of nearby star systems" style={{ width:'100%', height:'auto', borderRadius:12, background:'radial-gradient(ellipse at center,#102b4a,#030812 75%)' }}>
+                  {Array.from({length:90},(_,i)=><circle key={i} cx={(i*97+13)%700+10} cy={(i*53+19)%310+10} r={i%9===0?1.6:.7} fill="#cce6ff" opacity=".65"/>)}
+                  <circle cx="350" cy="165" r="8" fill="#ffd36a"/><text x="365" y="169" fill="#fff1c2" fontSize="13">Sol · Sun</text>
+                  {[
+                    {x:250,y:110,name:'Alpha Centauri'},
+                    {x:230,y:220,name:"Barnard's Star"},
+                    {x:500,y:80,name:'Sirius'},
+                    {x:515,y:230,name:'Tau Ceti'},
+                    {x:345,y:55,name:'Proxima Centauri'}
+                  ].map((star)=><g key={star.name}><path d={`M350 165 L${star.x} ${star.y}`} stroke="#3c8bc2" strokeDasharray="4 6" opacity=".65"/><circle cx={star.x} cy={star.y} r="5" fill="#8dd8ff" stroke="#e5f7ff" strokeWidth="1.5"/><text x={star.x+9} y={star.y-8} fill="#e7f3ff" fontSize="12">{star.name}</text></g>)}
+                </svg>
+              </div>
+              <div className="grid" style={{ gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))', gap:'.7rem' }}>
+                {[
+                  {id:'proxima-centauri',name:'Proxima Centauri',distance:'about 4.24 light-years',kind:'Red dwarf · Alpha Centauri system',note:'The nearest known star to the Sun. Proxima has known exoplanets, including Proxima b.'},
+                  {id:'alpha-centauri',name:'Alpha Centauri',distance:'about 4.37 light-years',kind:'Triple-star system',note:'A nearby system containing Alpha Centauri A, Alpha Centauri B, and Proxima Centauri.'},
+                  {id:'barnards-star',name:"Barnard's Star",distance:'about 5.96 light-years',kind:'Red dwarf',note:'A nearby fast-moving red dwarf star.'},
+                  {id:'sirius',name:'Sirius',distance:'about 8.6 light-years',kind:'Binary star system',note:'The brightest star in Earth’s night sky, consisting of Sirius A and white dwarf Sirius B.'},
+                  {id:'tau-ceti',name:'Tau Ceti',distance:'about 11.9 light-years',kind:'Sun-like star',note:'A nearby Sun-like star studied in searches for planets and planetary system characteristics.'}
+                ].map((star)=>(
+                  <article className="card stack" key={star.id}>
+                    <strong>{star.name}</strong>
+                    <span className="muted">{star.kind} · {star.distance}</span>
+                    <p style={{ margin:0 }}>{star.note}</p>
+                    <button className="primary" onClick={()=>{
+                      const note=`Simulated voyage destination: ${star.name} (${star.distance}). ${star.note}`
+                      addGps({name:star.name,domain:'Space',country:'',continent:'',lat:null,lon:null,body:star.id,note,legKm:0})
+                      setFieldCard(note)
+                      setGantryGuideReply(`Pathfinder navigation locked on ${star.name}. The destination is added to the exploration waypoint log. This is a simulated voyage.`)
+                      setGantryGuideOpen(true)
+                      setStatus(`Star system selected: ${star.name}. Simulated navigation only.`)
+                      recordEvent('Space','Star Systems',`Selected ${star.name} as a simulated voyage destination.`)
+                    }}>Set Pathfinder Destination</button>
+                  </article>
+                ))}
+              </div>
+              <div className="banner warn">Catalog entries describe real astronomical systems. The plotted positions are illustrative and are not precise 3D coordinates.</div>
+            </section>
           )}
           {spaceTab === 'ship' && (
             <section className="stack" aria-label="GANTRY ship and crew">
