@@ -2,7 +2,7 @@
 
 const { createAIAgentHandoffBridgeFromEnv } = require('./ai-agent-handoff-bridge');
 
-function registerPersonalAIGitHubHandoffRoute(app, { db, save, queryOne, authenticate, rateLimit }) {
+function registerPersonalAIGitHubHandoffRoute(app, { db, save, queryOne, authenticate, rateLimit, createBridge = createAIAgentHandoffBridgeFromEnv }) {
   const limiter = rateLimit({ windowMs: 60 * 1000, limit: 3 });
 
   app.post('/api/personal-ai/collaboration/tasks/:id/github-handoff', limiter, authenticate, async (req, res) => {
@@ -56,7 +56,7 @@ function registerPersonalAIGitHubHandoffRoute(app, { db, save, queryOne, authent
     }
 
     try {
-      const bridge = createAIAgentHandoffBridgeFromEnv();
+      const bridge = createBridge();
       const handoff = await bridge.submitHandoff({
         sender: 'GANTRY Personal AI',
         recipient,
@@ -79,10 +79,9 @@ function registerPersonalAIGitHubHandoffRoute(app, { db, save, queryOne, authent
         note: 'A GitHub handoff issue was created. This did not execute code, push a branch, merge a pull request, or deploy.'
       });
     } catch (error) {
-      const status = error instanceof TypeError ? 400 : 503;
-      return res.status(status).json({
+      return res.status(503).json({
         success: false,
-        error: status === 400 ? error.message : 'GitHub handoff is not configured or the repository request failed'
+        error: 'GitHub handoff is not configured or the repository request failed'
       });
     }
   });
