@@ -162,3 +162,42 @@ test('integrates specialist routes and refuses dispatch to unavailable providers
   assert.equal(runtime.listAgentRoutes()[0].providerStatus, 'configured');
   runtime.stop();
 });
+
+test('wires isolated proposal checks and reports sandbox readiness', async () => {
+  let sandboxRequest;
+  const runtime = createAriaHostRuntime({
+    registerTool() {},
+    agentBridge: agentBridgeStub(),
+    messageStore: storeStub(),
+    sandboxProposalExecutor: async request => {
+      sandboxRequest = request;
+      return { passed: true, summary: 'Syntax and unit tests passed.', checks: ['syntax', 'unit'] };
+    },
+    agentDirectory: [{ agentId: 'grok-reviewer', enabled: true }]
+  });
+  assert.equal(runtime.status().proposalChecks.status, 'trusted_sandbox_executor_configured');
+  const staged = runtime.stageAgentPatch({
+    agentId: 'grok-reviewer',
+    id: 'host-sandbox-proposal',
+    branch: 'gantry/aria-runtime-test',
+    path: 'server/example.js',
+    content: 'module.exports = true;',
+    message: 'Add example'
+  });
+  assert.equal(staged.ok, true);
+  const result = await runtime.runChangeChecks(staged.proposal.id);
+  assert.equal(result.status, 'checks_passed');
+  assert.equal(sandboxRequest.network, 'disabled');
+  assert.equal(sandboxRequest.credentials, 'none');
+  runtime.stop();
+});
+
+test('rejects ambiguous proposal check executor configuration', () => {
+  assert.throws(() => createAriaHostRuntime({
+    registerTool() {},
+    agentBridge: agentBridgeStub(),
+    messageStore: storeStub(),
+    runChangeChecks: async () => ({ passed: true }),
+    sandboxProposalExecutor: async () => ({ passed: true })
+  }), /either runChangeChecks or sandboxProposalExecutor/);
+});
