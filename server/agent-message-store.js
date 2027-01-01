@@ -71,6 +71,11 @@ function createSqlAgentMessageStore({ db, save } = {}) {
   }
 
   function claim(messageId, recipientAgent) {
+    const pending = queryAll(
+      'SELECT * FROM agent_bridge_messages WHERE id = ? AND recipient_agent = ? AND status = ?',
+      [messageId, recipientAgent, 'pending']
+    )[0];
+    if (!pending) return null;
     const now = new Date().toISOString();
     db.run(
       `UPDATE agent_bridge_messages
