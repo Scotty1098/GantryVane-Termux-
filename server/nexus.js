@@ -268,6 +268,26 @@ function registerNexusRoutes(app, { db, save, queryOne, authenticate }) {
     }
   });
 
+  app.post("/api/nexus/tasks/:id/cancel", authenticate, (req, res) => {
+    const taskId = Number(req.params.id);
+    if (!Number.isSafeInteger(taskId) || taskId < 1) {
+      return res.status(400).json({ success: false, error: "Invalid task ID" });
+    }
+    // The current adapter runs synchronously inside the request. Only queued work
+    // can be cancelled; a claimed/running task needs a worker cancellation signal.
+    const cancelled = queryAll(db,
+      "UPDATE nexus_tasks SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ? AND status = 'queued' RETURNING id",
+      [taskId, req.user.id]
+    );
+    if (cancelled.length !== 1) {
+      const owned = queryOne("SELECT status FROM nexus_tasks WHERE id = ? AND user_id = ?", [taskId, req.user.id]);
+      if (!owned) return res.status(404).json({ success: false, error: "Task not found" });
+      return res.status(409).json({ success: false, error: "Only queued tasks can be cancelled in this runtime version" });
+    }
+    audit(req.user.id, taskId, "task.cancelled", { reason: "user_requested" });
+    return res.json({ success: true, taskId, status: "cancelled" });
+  });
+
   app.get("/api/nexus/tasks", authenticate, (req, res) => {
     const tasks = queryAll(db, `
       SELECT id, request, status, plan_json, result_text, created_at, updated_at
