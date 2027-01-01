@@ -1,5 +1,7 @@
 'use strict';
 
+const net = require('node:net');
+
 const MAX_QUERY_LENGTH = 2000;
 const MAX_RESULTS = 10;
 const MAX_SNIPPET_LENGTH = 2000;
