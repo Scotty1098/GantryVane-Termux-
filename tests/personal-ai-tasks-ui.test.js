@@ -59,7 +59,7 @@ test("collaboration UI preserves human review and no-external-action boundary", 
   assert.match(collaborationUi, /Human review required/);
   assert.match(collaborationUi, /does not execute external actions/);
   assert.match(collaborationUi, /outputs are proposals/i);
-  assert.match(collaborationUi, /configured status does not mean connected/i);
+  assert.match(collaborationUi, /not live-verified until you test it/i);
   assert.match(collaborationUi, /Agent handoffs/);
   assert.match(collaborationUi, /Collaboration audit trail/);
 
