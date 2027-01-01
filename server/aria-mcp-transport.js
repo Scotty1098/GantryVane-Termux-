@@ -88,6 +88,12 @@ function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime } = {}) {
           });
         }
         if (params.name === 'aria_get_task_result' && credential.scopes.includes('aria:tasks:read')) {
+          if (typeof args.correlationId !== 'string' || !/^task-[a-f0-9-]{36}$/.test(args.correlationId)) {
+            return res.json({
+              jsonrpc: '2.0', id: message.id,
+              error: { code: -32602, message: 'A valid task correlation ID is required' }
+            });
+          }
           result = ariaRuntime.readUserResults({
             userId: credential.userId,
             correlationId: args.correlationId,
