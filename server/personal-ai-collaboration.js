@@ -358,9 +358,9 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
     if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ success: false, error: "Invalid task ID" });
     const task = queryOne("SELECT id, task, status, created_at FROM personal_ai_collaboration_tasks WHERE id = ? AND user_id = ?", [id, req.user.id]);
     if (!task) return res.status(404).json({ success: false, error: "Task not found" });
-    const runs = queryAll(db, "SELECT agent_id, agent_name, status, output, error, created_at FROM personal_ai_agent_runs WHERE task_id = ? AND user_id = ? ORDER BY id", [id, req.user.id]);
+    const runs = queryAll(db, "SELECT agent_id AS agentId, agent_name AS agentName, status, output, error, created_at FROM personal_ai_agent_runs WHERE task_id = ? AND user_id = ? ORDER BY id", [id, req.user.id]);
     const reviews = queryAll(db, "SELECT decision, notes, created_at FROM personal_ai_collaboration_reviews WHERE task_id = ? AND user_id = ? ORDER BY id", [id, req.user.id]);
-    const messages = queryAll(db, "SELECT from_agent_id, to_agent_id, content, created_at FROM personal_ai_collaboration_messages WHERE task_id = ? AND user_id = ? ORDER BY id", [id, req.user.id]);
+    const messages = queryAll(db, "SELECT from_agent_id AS fromAgentId, to_agent_id AS toAgentId, content, created_at FROM personal_ai_collaboration_messages WHERE task_id = ? AND user_id = ? ORDER BY id", [id, req.user.id]);
     const savedSynthesis = queryOne("SELECT synthesis_json FROM personal_ai_collaboration_syntheses WHERE task_id = ? AND user_id = ?", [id, req.user.id]);
     let synthesis = buildCollaborationSynthesis(runs);
     if (savedSynthesis?.synthesis_json) {
