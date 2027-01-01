@@ -8,6 +8,7 @@ function storeWith(messages = []) {
   const queue = messages.map(item => ({ ...item, status: 'pending' }));
   return {
     queue,
+    enqueue(envelope) { const item = { ...envelope, id: 'reply-' + queue.length, status: 'pending' }; queue.push(item); return item; },
     listInbox(agent, { status, limit }) {
       return queue.filter(item => item.to === agent && item.status === status).slice(0, limit);
     },
@@ -58,6 +59,9 @@ test('worker processes only claimed messages addressed to Aria', async () => {
   assert.equal(store.queue[1].status, 'pending');
   assert.equal(worker.status().processed, 1);
   assert.equal(events[0].type, 'task_completed');
+  assert.equal(store.queue[2].kind, 'result');
+  assert.equal(store.queue[2].to, 'chatgpt');
+  assert.equal(store.queue[2].correlationId, 'task-1');
 });
 
 test('worker records task failures without stopping the queue', async () => {
@@ -78,6 +82,8 @@ test('worker records task failures without stopping the queue', async () => {
   assert.equal(store.queue[0].errorCode, 'TypeError');
   assert.equal(store.queue[1].status, 'completed');
   assert.equal(worker.status().failures, 1);
+  assert.equal(store.queue[2].kind, 'result');
+  assert.match(store.queue[2].body, /TypeError/);
 });
 
 test('worker validates dependencies and reports cloud worker mode', () => {
