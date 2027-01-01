@@ -75,4 +75,15 @@ function getAIWorldPlanCatalog() {
   }))
 }
 
-module.exports = { AI_WORLD_PLANS, getAIWorldPlan, getAIWorldPlanCatalog }
+function registerAIWorldPlanRoutes(app) {
+  app.get('/api/ai-world/plans', (req, res) => {
+    res.json({
+      success: true,
+      checkoutEnabled: false,
+      currency: 'USD',
+      plans: getAIWorldPlanCatalog()
+    })
+  })
+}
+
+module.exports = { AI_WORLD_PLANS, getAIWorldPlan, getAIWorldPlanCatalog, registerAIWorldPlanRoutes }
