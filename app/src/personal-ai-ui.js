@@ -389,6 +389,8 @@ export async function renderPersonalAI(app, profile = {}) {
   mountOfficeStudio(document.querySelector("#gantryOfficeStudio"), { api });
   const { mountRecordingStudio } = await import("./recording-studio.js");
   mountRecordingStudio(document.querySelector("#gantryRecordingStudio"));
+  const { mountStudioEditor } = await import("./studio-editor.js");
+  mountStudioEditor(document.querySelector("#gantryStudioEditor"));
 
   const messages = document.querySelector("#gantryMessages");
   const input = document.querySelector("#gantryMessageInput");
