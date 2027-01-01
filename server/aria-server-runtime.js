@@ -26,6 +26,16 @@ function createAriaServerRuntime({
 } = {}) {
   if (!messageStore) throw new TypeError('durable messageStore is required');
   if (!Array.isArray(agentDirectory)) throw new TypeError('trusted agentDirectory must be an array');
+  if (agentDirectory.length === 0 && typeof env.ARIA_AGENT_DIRECTORY_JSON === 'string' &&
+      env.ARIA_AGENT_DIRECTORY_JSON.trim()) {
+    let parsed;
+    try { parsed = JSON.parse(env.ARIA_AGENT_DIRECTORY_JSON); }
+    catch { throw new TypeError('ARIA_AGENT_DIRECTORY_JSON must contain valid JSON'); }
+    if (!Array.isArray(parsed) || parsed.length > 20) {
+      throw new TypeError('ARIA_AGENT_DIRECTORY_JSON must be an array of at most 20 agents');
+    }
+    agentDirectory = parsed;
+  }
 
   const registeredUserAgents = new Set();
   const bridge = createAgentCapabilityBridge({
