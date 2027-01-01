@@ -1,4 +1,5 @@
 const OpenAI = require("openai");
+const { GEMINI_BASE_URL, DEFAULT_GEMINI_MODEL } = require("./ai-provider");
 
 const DEFAULT_AGENTS = [
   {
@@ -29,9 +30,20 @@ function configFromEnvironment(entry) {
   const baseUrlEnv = entry.baseUrlEnv;
   if (![apiKeyEnv, modelEnv].every(value => typeof value === "string" && ENV_NAME.test(value))) return null;
   if (baseUrlEnv !== undefined && (typeof baseUrlEnv !== "string" || !ENV_NAME.test(baseUrlEnv))) return null;
-  const apiKey = String(process.env[apiKeyEnv] || "").trim();
-  const model = String(process.env[modelEnv] || "").trim();
-  const baseURL = baseUrlEnv ? String(process.env[baseUrlEnv] || "").trim() : "";
+  let apiKey = String(process.env[apiKeyEnv] || "").trim();
+  let model = String(process.env[modelEnv] || "").trim();
+  let baseURL = baseUrlEnv ? String(process.env[baseUrlEnv] || "").trim() : "";
+
+  // The two built-in specialists may use the already-configured Personal AI
+  // Gemini connection when dedicated specialist credentials are not supplied.
+  // They remain separate, sequential, role-prompted agent runs; they share
+  // the same provider account/model unless dedicated credentials are set.
+  if (!apiKey && apiKeyEnv.startsWith("GANTRY_AGENT_")) {
+    apiKey = String(process.env.GEMINI_API_KEY || "").trim();
+    model = model || String(process.env.GEMINI_MODEL || "").trim() || DEFAULT_GEMINI_MODEL;
+    baseURL = baseURL || GEMINI_BASE_URL;
+  }
+
   if (!apiKey || !model) return null;
   return { adapter: "openai-compatible", apiKey, model, baseURL: baseURL || undefined };
 }
