@@ -2,10 +2,14 @@
 
 const crypto = require('crypto');
 
-function createSqlAgentMessageStore({ db, save } = {}) {
+function createSqlAgentMessageStore({ db, save, claimLeaseMs = 300000 } = {}) {
   if (!db || typeof db.run !== 'function' || typeof db.prepare !== 'function' ||
       typeof save !== 'function') {
     throw new TypeError('database, prepare/run methods, and save callback are required');
+  }
+
+  if (!Number.isInteger(claimLeaseMs) || claimLeaseMs < 1000 || claimLeaseMs > 86400000) {
+    throw new TypeError('claimLeaseMs must be between 1000 and 86400000');
   }
 
   function queryAll(sql, params = []) {
@@ -61,8 +65,14 @@ function createSqlAgentMessageStore({ db, save } = {}) {
       throw new TypeError('invalid message status');
     }
     const count = Number.isInteger(limit) ? Math.min(Math.max(limit, 1), 100) : 20;
-    const where = status === 'all' ? 'recipient_agent = ?' : 'recipient_agent = ? AND status = ?';
-    const params = status === 'all' ? [agentId, count] : [agentId, status, count];
+    const staleBefore = new Date(Date.now() - claimLeaseMs).toISOString();
+    const where = status === 'all'
+      ? 'recipient_agent = ?'
+      : status === 'pending'
+        ? "recipient_agent = ? AND (status = 'pending' OR (status = 'claimed' AND claimed_at <= ?))"
+        : 'recipient_agent = ? AND status = ?';
+    const params = status === 'all' ? [agentId, count]
+      : status === 'pending' ? [agentId, staleBefore, count] : [agentId, status, count];
     const rows = queryAll(
       `SELECT * FROM agent_bridge_messages WHERE ${where}
        ORDER BY created_at ASC LIMIT ?`, params
@@ -71,18 +81,18 @@ function createSqlAgentMessageStore({ db, save } = {}) {
   }
 
   function claim(messageId, recipientAgent) {
-    const pending = queryAll(
-      'SELECT * FROM agent_bridge_messages WHERE id = ? AND recipient_agent = ? AND status = ?',
-      [messageId, recipientAgent, 'pending']
-    )[0];
-    if (!pending) return null;
     const now = new Date().toISOString();
+    const staleBefore = new Date(Date.now() - claimLeaseMs).toISOString();
     db.run(
       `UPDATE agent_bridge_messages
        SET status = 'claimed', claimed_at = ?
-       WHERE id = ? AND recipient_agent = ? AND status = 'pending'`,
-      [now, messageId, recipientAgent]
+       WHERE id = ? AND recipient_agent = ?
+         AND (status = 'pending' OR (status = 'claimed' AND claimed_at <= ?))`,
+      [now, messageId, recipientAgent, staleBefore]
     );
+    // sql.js exposes getRowsModified(); use it to distinguish a successful
+    // lease acquisition from a concurrent worker's already-claimed row.
+    if (typeof db.getRowsModified === 'function' && db.getRowsModified() === 0) return null;
     save();
     return queryAll(
       'SELECT * FROM agent_bridge_messages WHERE id = ? AND recipient_agent = ? AND status = ?',
@@ -106,7 +116,7 @@ function createSqlAgentMessageStore({ db, save } = {}) {
     ).map(mapRow)[0] || null;
   }
 
-  return Object.freeze({ enqueue, listInbox, claim, complete });
+  return Object.freeze({ enqueue, listInbox, claim, complete, claimLeaseMs });
 }
 
 module.exports = { createSqlAgentMessageStore };

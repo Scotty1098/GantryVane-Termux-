@@ -259,6 +259,34 @@ export async function renderPersonalAI(app, profile = {}) {
           </select>
           <input id="gantryLanguage" type="text" maxlength="80" placeholder="Target language, e.g. Spanish">
 
+          <div class="gantry-panel gantry-connector-panel">
+            <strong>ChatGPT ↔ Aria Bridge</strong>
+            <p>Connect an external MCP-compatible AI client to your Aria account with a separate, revocable credential.</p>
+            <label for="gantryConnectorLabel">Connection label</label>
+            <input id="gantryConnectorLabel" maxlength="80" value="ChatGPT bridge" autocomplete="off">
+            <label for="gantryConnectorDays">Credential lifetime</label>
+            <select id="gantryConnectorDays">
+              <option value="7">7 days</option>
+              <option value="14">14 days</option>
+              <option value="30" selected>30 days</option>
+            </select>
+            <button id="gantryConnectorCreate" type="button">Create connector credential</button>
+            <p id="gantryConnectorStatus" class="gantry-small" aria-live="polite">No connector credential created in this session.</p>
+            <div id="gantryConnectorSecretWrap" hidden>
+              <label for="gantryConnectorSecret">One-time credential — copy it now</label>
+              <textarea id="gantryConnectorSecret" rows="3" readonly autocomplete="off" spellcheck="false"></textarea>
+              <button id="gantryConnectorCopy" type="button">Copy credential</button>
+              <p class="gantry-small">This credential grants task submission and result reading. Never share it in a chat, screenshot, or support request.</p>
+            </div>
+            <button id="gantryConnectorRevoke" type="button" disabled>Revoke this credential</button>
+            <div id="gantryConnectorInventory" class="gantry-small" aria-live="polite">Loading saved connector credentials...</div>
+            <div class="gantry-panel">
+              <strong>MCP server address</strong>
+              <p id="gantryConnectorEndpoint">/mcp</p>
+              <p class="gantry-small">The external client must support MCP over HTTPS and secure bearer-token authentication. Creating a credential does not automatically connect ChatGPT.</p>
+            </div>
+          </div>
+
           <h3>Personal Systems</h3>
           <div class="gantry-panel">
             <strong>Personal Memory</strong>
@@ -802,6 +830,119 @@ export async function renderPersonalAI(app, profile = {}) {
       showTab(workshop);
     });
   });
+  const connectorCreate = document.querySelector("#gantryConnectorCreate");
+  const connectorStatus = document.querySelector("#gantryConnectorStatus");
+  const connectorSecretWrap = document.querySelector("#gantryConnectorSecretWrap");
+  const connectorSecret = document.querySelector("#gantryConnectorSecret");
+  const connectorRevoke = document.querySelector("#gantryConnectorRevoke");
+  let connectorTokenId = null;
+
+  connectorCreate.addEventListener("click", async () => {
+    connectorCreate.disabled = true;
+    connectorStatus.textContent = "Creating a dedicated credential...";
+    connectorSecretWrap.hidden = true;
+    connectorSecret.value = "";
+    try {
+      const result = await api("/api/aria/connector-tokens", {
+        method: "POST",
+        body: JSON.stringify({
+          label: document.querySelector("#gantryConnectorLabel").value.trim() || "ChatGPT bridge",
+          scopes: ["aria:tasks:submit", "aria:tasks:read"],
+          ttlDays: Number(document.querySelector("#gantryConnectorDays").value)
+        })
+      });
+      connectorTokenId = result.id;
+      connectorSecret.value = result.token;
+      connectorSecretWrap.hidden = false;
+      connectorRevoke.disabled = false;
+      connectorStatus.textContent = "Credential created. Copy it now; it will not be shown again after you leave this screen.";
+      await refreshConnectorInventory();
+    } catch (error) {
+      connectorStatus.textContent = error.message || "Could not create connector credential.";
+    } finally {
+      connectorCreate.disabled = false;
+    }
+  });
+
+  document.querySelector("#gantryConnectorCopy").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(connectorSecret.value);
+      connectorStatus.textContent = "Credential copied. Store it only in your connector's secure credential settings.";
+    } catch {
+      connectorSecret.focus();
+      connectorSecret.select();
+      connectorStatus.textContent = "Select and copy the credential manually. Keep it private.";
+    }
+  });
+
+  connectorRevoke.addEventListener("click", async () => {
+    if (!connectorTokenId) return;
+    connectorRevoke.disabled = true;
+    try {
+      await api("/api/aria/connector-tokens/" + encodeURIComponent(connectorTokenId), { method: "DELETE" });
+      connectorTokenId = null;
+      connectorSecret.value = "";
+      connectorSecretWrap.hidden = true;
+      connectorStatus.textContent = "Connector credential revoked.";
+      await refreshConnectorInventory();
+    } catch (error) {
+      connectorRevoke.disabled = false;
+      connectorStatus.textContent = error.message || "Could not revoke connector credential.";
+    }
+  });
+
+  const connectorInventory = document.querySelector("#gantryConnectorInventory");
+
+  async function refreshConnectorInventory() {
+    if (!connectorInventory) return;
+    connectorInventory.textContent = "Loading saved connector credentials...";
+    try {
+      const result = await api("/api/aria/connector-tokens");
+      connectorInventory.replaceChildren();
+      if (!Array.isArray(result.tokens) || result.tokens.length === 0) {
+        connectorInventory.textContent = "No connector credentials have been issued for this account.";
+        return;
+      }
+      for (const item of result.tokens) {
+        const row = document.createElement("div");
+        row.className = "gantry-connector-token-row";
+        const details = document.createElement("span");
+        details.textContent = item.label + " · " + item.status + " · expires " + new Date(item.expiresAt).toLocaleString();
+        row.appendChild(details);
+        if (item.status === "active") {
+          const revoke = document.createElement("button");
+          revoke.type = "button";
+          revoke.textContent = "Revoke";
+          revoke.addEventListener("click", async () => {
+            revoke.disabled = true;
+            try {
+              await api("/api/aria/connector-tokens/" + encodeURIComponent(item.id), { method: "DELETE" });
+              if (connectorTokenId === item.id) {
+                connectorTokenId = null;
+                connectorSecret.value = "";
+                connectorSecretWrap.hidden = true;
+                connectorRevoke.disabled = true;
+              }
+              connectorStatus.textContent = "Connector credential revoked.";
+              await refreshConnectorInventory();
+            } catch (error) {
+              revoke.disabled = false;
+              connectorStatus.textContent = error.message || "Could not revoke connector credential.";
+            }
+          });
+          row.appendChild(revoke);
+        }
+        connectorInventory.appendChild(row);
+      }
+    } catch (error) {
+      connectorInventory.textContent = error.message || "Could not load connector credentials.";
+    }
+  }
+
+  const connectorEndpoint = document.querySelector("#gantryConnectorEndpoint");
+  if (connectorEndpoint) connectorEndpoint.textContent = window.location.origin + "/mcp";
+  refreshConnectorInventory();
+
   document.querySelector("#gantryOpenTimer").addEventListener("click", () => showTab("timer"));
 
   document.querySelector("#gantryStartCall").addEventListener("click", () => {

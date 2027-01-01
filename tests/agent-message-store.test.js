@@ -7,10 +7,13 @@ const { createSqlAgentMessageStore } = require('../server/agent-message-store');
 function createDb() {
   const rows = new Map();
   const calls = [];
+  let changedRows = 0;
   return {
     rows,
     calls,
+    getRowsModified() { return changedRows; },
     run(sql, params) {
+      changedRows = 0;
       calls.push({ sql, params });
       if (sql.includes('INSERT INTO agent_bridge_messages')) {
         const [id, sender, recipient, kind, subject, body, attachments, correlation, created] = params;
@@ -21,16 +24,18 @@ function createDb() {
           claimed_at: null, completed_at: null, error_code: null
         });
       } else if (sql.includes('UPDATE agent_bridge_messages')) {
-        const [statusOrDate, dateOrId, errorOrRecipient, idOrStatus, recipient] = params;
         if (sql.includes("SET status = 'claimed'")) {
-          const row = rows.get(dateOrId);
-          if (row && row.recipient_agent === errorOrRecipient && row.status === 'pending') {
-            row.status = 'claimed'; row.claimed_at = statusOrDate;
+          const [claimedAt, id, recipient, staleBefore] = params;
+          const row = rows.get(id);
+          if (row && row.recipient_agent === recipient &&
+              (row.status === 'pending' || (row.status === 'claimed' && row.claimed_at <= staleBefore))) {
+            row.status = 'claimed'; row.claimed_at = claimedAt; changedRows = 1;
           }
         } else {
-          const row = rows.get(idOrStatus);
+          const [status, completedAt, errorCode, id, recipient] = params;
+          const row = rows.get(id);
           if (row && row.recipient_agent === recipient && row.status === 'claimed') {
-            row.status = statusOrDate; row.completed_at = dateOrId; row.error_code = errorOrRecipient;
+            row.status = status; row.completed_at = completedAt; row.error_code = errorCode; changedRows = 1;
           }
         }
       }
@@ -43,7 +48,9 @@ function createDb() {
           params = values;
           if (sql.includes('WHERE recipient_agent')) {
             result = [...rows.values()].filter(row => row.recipient_agent === params[0] &&
-              (params.length === 2 || row.status === params[1])).slice(0, params.at(-1));
+              (sql.includes("status = 'pending'")
+                ? (row.status === 'pending' || (row.status === 'claimed' && row.claimed_at <= params[1]))
+                : (params.length === 2 || row.status === params[1]))).slice(0, params.at(-1));
           } else if (sql.includes('WHERE id = ?')) {
             result = [...rows.values()].filter(row => row.id === params[0] &&
               row.recipient_agent === params[1] && row.status === params[2]);
@@ -102,4 +109,25 @@ test('store validates database and status filters', () => {
   assert.throws(() => createSqlAgentMessageStore({}), /database/);
   const store = createSqlAgentMessageStore({ db: createDb(), save() {} });
   assert.throws(() => store.listInbox('aria', { status: 'other' }), /status/);
+});
+
+test('reclaims a claimed task after its lease expires', () => {
+  const db = createDb();
+  const store = createSqlAgentMessageStore({ db, save() {}, claimLeaseMs: 1000 });
+  store.enqueue({ id: 'msg-lease-1', from: 'aria', to: 'chatgpt', kind: 'task', body: 'Recover me', attachments: [] });
+  const first = store.claim('msg-lease-1', 'chatgpt');
+  assert.equal(first.status, 'claimed');
+  const row = db.rows.get('msg-lease-1');
+  row.claimed_at = new Date(Date.now() - 5000).toISOString();
+  const expiredClaimedAt = row.claimed_at;
+  const pending = store.listInbox('chatgpt', { status: 'pending' });
+  assert.equal(pending.length, 1);
+  assert.equal(pending[0].id, 'msg-lease-1');
+  const recovered = store.claim('msg-lease-1', 'chatgpt');
+  assert.equal(recovered.status, 'claimed');
+  assert.ok(recovered.claimedAt > expiredClaimedAt);
+});
+
+test('rejects unsafe claim lease configuration', () => {
+  assert.throws(() => createSqlAgentMessageStore({ db: createDb(), save() {}, claimLeaseMs: 10 }), /claimLeaseMs/);
 });
