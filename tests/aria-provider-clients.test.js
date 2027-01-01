@@ -30,7 +30,7 @@ test('creates only explicitly enabled OpenAI-compatible provider clients', () =>
   assert.equal(result.models.gemini, 'gemini-test');
   assert.equal(constructed.length, 3);
   assert.equal(constructed[0].baseURL, 'https://openrouter.ai/api/v1');
-  assert.equal(constructed[0].baseURL, 'https://api.x.ai/v1');
+  assert.equal(constructed[1].baseURL, 'https://api.x.ai/v1');
   assert.equal(constructed[1].baseURL, 'https://generativelanguage.googleapis.com/v1beta/openai/');
   assert.equal(JSON.stringify(result).includes('secret'), false);
 });
