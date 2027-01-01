@@ -165,17 +165,16 @@ export async function renderPersonalAI(app, profile = {}) {
       </section>
 
       <section id="gantryOnboarding" class="workspace-card" hidden>
-        <h2>Welcome to GANTRY Personal AI</h2>
-        <p>This app is free. Every signed-in user gets chat, memory, notes, files, goals, translation, and voice.</p>
-        <ol>
-          <li>Talk in the chat box, or press Speak to dictate.</li>
-          <li>Say “Remember this: …” to save a personal memory.</li>
-          <li>Use Coding, Research, Writing, or Translation modes when you want a focused reply.</li>
-          <li>Turn on spoken replies if you want GANTRY to talk back.</li>
-          <li>Hey Gantry is optional and only listens while this app is open.</li>
-          <li>Open Timer for countdowns and a stopwatch, or say “set a timer for 10 minutes”.</li>
-        </ol>
-        <button id="gantryOnboardingDone" type="button">Got it</button>
+        <div id="gantryPersonalWelcome" class="gv-personal-welcome" data-scene="0">
+          <div class="gv-welcome-cosmos" aria-hidden="true"><span class="gv-welcome-orb"></span><span class="gv-welcome-ring"></span><span class="gv-welcome-star"></span></div>
+          <p class="gv-welcome-eyebrow">A PERSONAL INTRODUCTION</p>
+          <h2 id="gantryWelcomeTitle">Welcome to GANTRY Personal AI</h2>
+          <p id="gantryWelcomeCaption" aria-live="polite">Preparing your personal introduction…</p>
+          <p id="gantryWelcomeTeam" class="gv-welcome-team"></p>
+          <div class="gv-welcome-actions"><button id="gantryWelcomeReplay" type="button">Replay introduction</button><button id="gantryOnboardingDone" type="button">Enter GANTRY</button></div>
+          <p class="gv-welcome-note">Personalized animated introduction · plays once on this account</p>
+        </div>
+        <ol class="gv-welcome-quickstart"><li>Talk in the chat box, or press Speak to dictate.</li><li>Say “Remember this: …” to save a personal memory.</li><li>Use Coding, Research, Writing, or Translation modes for focused help.</li><li>Hey Gantry is optional and only listens while this app is open.</li></ol>
       </section>
 
             <section id="gantryWorldPanel" class="gantry-world-command" hidden aria-label="AI World Command Center">
@@ -550,9 +549,63 @@ export async function renderPersonalAI(app, profile = {}) {
   document.querySelector("#gantryVoiceToggle").textContent =
     voiceReplies ? "🔊 Voice replies: On" : "🔇 Voice replies: Off";
 
-  if (!localStorage.getItem("gv_onboarding_done")) {
-    document.querySelector("#gantryOnboarding").hidden = false;
+  const welcomeUserKey = String(profile.userId || profile.user_id || profile.id || aiName).replace(/[^a-zA-Z0-9_-]/g, "_");
+  const welcomeSeenKey = "gv_onboarding_done_" + welcomeUserKey;
+  const welcomePanel = document.querySelector("#gantryOnboarding");
+  const welcomeCaption = document.querySelector("#gantryWelcomeCaption");
+  const welcomeTitle = document.querySelector("#gantryWelcomeTitle");
+  const welcomeTeam = document.querySelector("#gantryWelcomeTeam");
+  const welcomeScene = document.querySelector("#gantryPersonalWelcome");
+  let welcomeTimer = null;
+  let welcomeRun = 0;
+  const welcomeLines = [
+    "Welcome, " + aiName + ". Your GANTRY Personal AI workspace is ready to help you think, create, learn, and get things done.",
+    "Your assistant can help with conversations, research, writing, coding, translation, notes, goals, and memory.",
+    "Your AI team is assigned to your account. You stay in control of your information and approve consequential actions.",
+    "When you are ready, explore GANTRY AI World and keep building new ideas with your personal AI."
+  ];
+  function startPersonalWelcome() {
+    const run = ++welcomeRun;
+    if (welcomeTimer) clearTimeout(welcomeTimer);
+    let step = 0;
+    const showNext = () => {
+      if (run !== welcomeRun) return;
+      welcomeScene.dataset.scene = String((Number(welcomeScene.dataset.sceneIndex) + step) % 4);
+      welcomeCaption.textContent = welcomeLines[step];
+      speak(welcomeLines[step], true);
+      step += 1;
+      if (step < welcomeLines.length) welcomeTimer = setTimeout(showNext, 5200);
+      else welcomeTimer = null;
+    };
+    showNext();
   }
+  async function preparePersonalWelcome() {
+    const identity = welcomeUserKey + "|" + aiName;
+    let seed = 0;
+    for (let i = 0; i < identity.length; i += 1) seed = (seed * 31 + identity.charCodeAt(i)) >>> 0;
+    welcomeScene.dataset.sceneIndex = String(seed % 4);
+    welcomeScene.dataset.scene = String(seed % 4);
+    welcomeTitle.textContent = "Welcome, " + aiName;
+    try {
+      const result = await api("/api/personal-ai/collaboration/agents");
+      const names = (result.agents || []).filter(agent => agent.assigned).map(agent => agent.name).filter(Boolean);
+      welcomeTeam.textContent = names.length ? "Your assigned AI team: " + names.join(" · ") : "Your personal AI workspace is ready.";
+    } catch { welcomeTeam.textContent = "Your personal AI workspace is ready."; }
+    if (!localStorage.getItem(welcomeSeenKey)) {
+      welcomePanel.hidden = false;
+      startPersonalWelcome();
+    }
+  }
+  function finishPersonalWelcome() {
+    welcomeRun += 1;
+    if (welcomeTimer) clearTimeout(welcomeTimer);
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    localStorage.setItem(welcomeSeenKey, "1");
+    welcomePanel.hidden = true;
+  }
+  document.querySelector("#gantryWelcomeReplay").addEventListener("click", startPersonalWelcome);
+  document.querySelector("#gantryOnboardingDone").addEventListener("click", finishPersonalWelcome);
+  preparePersonalWelcome();
 
   function addMessage(role, content, speaker) {
     const item = document.createElement("div");
