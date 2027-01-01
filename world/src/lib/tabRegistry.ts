@@ -252,6 +252,7 @@ export const TAB_REGISTRY: TabEntry[] = [
     { id: 'economy', label: 'Economy', keywords: ['economy', 'gdp', 'prices', 'wages', 'household budget', 'co-op', 'bank', 'loan', 'atm'] },
   ], nav: true },
   { id: 'plans', label: 'Plans', icon: 'plans', title: 'Plans & access', blurb: 'Free for everyone. Every module stays $0. Synced accounts are company or employee only.', category: 'Tools & Logs', keywords: ['free', 'plans'], sections: [], nav: true },
+  { id: 'ai-world-membership', label: 'AI World Membership', icon: 'plans', title: 'AI World Membership & VR Access', blurb: 'Preview proposed AI World subscriptions and the cross-device VR compatibility roadmap. Checkout is not active.', category: 'Tools & Logs', keywords: ['AI World membership', 'subscription', 'pricing', 'VR', 'headsets', 'OpenXR', 'WebXR'], sections: [], nav: false },
   { id: 'team', label: 'Team', icon: 'team', title: 'Team Ideas & Review', blurb: 'Optional workspace for any team. Prototype role switcher only.', category: 'Tools & Logs', keywords: ['team'], sections: [], nav: true },
   { id: 'privacy', label: 'Privacy', icon: 'privacy', title: 'Privacy, Encryption & Data Protection', blurb: 'Production encryption standards and a local Web Crypto note encryptor.', category: 'Connections & Security', keywords: ['privacy'], sections: [], nav: true },
   { id: 'settings', label: 'Settings', icon: 'settings', title: 'Settings', blurb: 'Theme, AI Provider Ready notes, and local data.', category: 'Tools & Logs', keywords: ['settings', 'theme'], sections: [], nav: true },
