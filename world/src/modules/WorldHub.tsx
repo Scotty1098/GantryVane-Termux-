@@ -84,6 +84,7 @@ import { RecruitingStation } from './RecruitingStation'
 import { CountryResearchAtlas } from './CountryResearchAtlas'
 import { GlobalMobilityHub } from './GlobalMobilityHub'
 import { SpaceIndustryStations } from './SpaceIndustryStations'
+import { DeviceOperationsCenter } from './DeviceOperationsCenter'
 
 type ViewId = 'village' | 'region' | 'globe' | 'space'
 type SpaceTab = 'solar' | 'other' | 'galaxies' | 'ship' | 'systems'
@@ -439,6 +440,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const [showCountryAtlas, setShowCountryAtlas] = useState(false)
   const [showMobilityHub, setShowMobilityHub] = useState(false)
   const [showIndustryStations, setShowIndustryStations] = useState(false)
+  const [showDeviceOperations, setShowDeviceOperations] = useState(false)
   const [gantryGuideMessage, setGantryGuideMessage] = useState('')
   const [gantryGuideReply, setGantryGuideReply] = useState('Welcome. I am GANTRY, your guide. I can help you explore, work, build, and travel between Earth and space.')
   const [status, setStatus] = useState('')
@@ -1631,13 +1633,15 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
           <button className={showRecruiting ? 'active' : ''} onClick={() => { setShowRecruiting((open) => !open); setGantryGuideOpen(true); setGantryGuideReply('Welcome to GANTRY Recruiting. I will guide the Personal AI onboarding process.'); }}>✦ Recruiting</button>
           <button className={showCountryAtlas ? 'active' : ''} onClick={() => { setShowCountryAtlas((open) => !open); setShowMobilityHub(false); setGantryGuideOpen(false); }}>◎ Countries</button>
           <button className={showMobilityHub ? 'active' : ''} onClick={() => { setShowMobilityHub((open) => !open); setShowIndustryStations(false); setShowCountryAtlas(false); setShowRecruiting(false); setGantryGuideOpen(false); }}>✈ Travel & AI</button>
-          <button className={showIndustryStations ? 'active' : ''} onClick={() => { setShowIndustryStations((open) => !open); setShowMobilityHub(false); setShowCountryAtlas(false); setShowRecruiting(false); setView('space'); setGantryGuideOpen(false); }}>🚀 NASA & SpaceX</button>
+          <button className={showIndustryStations ? 'active' : ''} onClick={() => { setShowIndustryStations((open) => !open); setShowDeviceOperations(false); setShowMobilityHub(false); setShowCountryAtlas(false); setShowRecruiting(false); setView('space'); setGantryGuideOpen(false); }}>🚀 NASA & SpaceX</button>
+          <button className={showDeviceOperations ? 'active' : ''} onClick={() => { setShowDeviceOperations((open) => !open); setShowIndustryStations(false); setShowMobilityHub(false); setShowCountryAtlas(false); setShowRecruiting(false); setGantryGuideOpen(false); }}>⚙ Robots & Machines</button>
         </nav>
       </header>
       {showRecruiting && <div style={{ padding: '1rem', maxWidth: 1180, margin: '0 auto', width: '100%' }}><RecruitingStation /></div>}
       {showCountryAtlas && <div style={{ padding: '1rem', maxWidth: 1320, margin: '0 auto', width: '100%' }}><CountryResearchAtlas /></div>}
       {showMobilityHub && <div style={{ padding: '1rem', maxWidth: 1400, margin: '0 auto', width: '100%' }}><GlobalMobilityHub /></div>}
       {showIndustryStations && <div style={{ padding: '1rem', maxWidth: 1440, margin: '0 auto', width: '100%' }}><SpaceIndustryStations /></div>}
+      {showDeviceOperations && <div style={{ padding: '1rem', maxWidth: 1480, margin: '0 auto', width: '100%' }}><DeviceOperationsCenter /></div>}
       {gantryGuideOpen && (
         <aside className="gantry-guide" aria-label="GANTRY AI guide">
           <div className="gantry-guide-head">
