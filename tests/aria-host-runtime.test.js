@@ -51,6 +51,20 @@ test('composes communication and GitHub tools in the injected host runtime', () 
   assert.equal(status.github.status, 'registered');
   assert.equal(status.github.tools.length, 6);
   assert.equal(status.autonomy.status, 'model_runner_unavailable');
+  assert.ok(Array.isArray(status.providers));
+  assert.equal(status.providers.some(item => Object.hasOwn(item, 'apiKey')), false);
+});
+
+test('reports injected provider readiness without exposing credentials', () => {
+  const runtime = createAriaHostRuntime({
+    registerTool() {},
+    agentBridge: agentBridgeStub(),
+    messageStore: storeStub(),
+    providerStatuses: [{ id: 'grok', label: 'Grok', status: 'configured', credentialPresent: true }]
+  });
+  assert.deepEqual(runtime.status().providers, [{
+    id: 'grok', label: 'Grok', status: 'configured', credentialPresent: true
+  }]);
 });
 
 test('keeps GitHub unavailable when no trusted executor is injected', () => {
