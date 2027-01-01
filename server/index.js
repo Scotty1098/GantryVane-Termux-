@@ -99,6 +99,7 @@ async function startServer(options = {}) {
     runAgentTurn: options.runAriaAgentTurn || null,
     providerClient: options.ariaProviderClient || null,
     providerModel: options.ariaProviderModel || null,
+    providerClients: options.ariaProviderClients || {},
     githubBridge: options.ariaGitHubBridge || null,
     isWriteApproved: options.isAriaWriteApproved || null,
     onEvent: options.onAriaEvent || (() => {})
