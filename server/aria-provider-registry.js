@@ -5,6 +5,7 @@
  * never returns secret values, endpoint credentials, or environment contents.
  */
 const DEFAULT_PROVIDER_DEFINITIONS = Object.freeze([
+  Object.freeze({ id: 'openrouter', label: 'OpenRouter', credentialEnv: 'OPENROUTER_API_KEY', enabledEnv: 'ARIA_OPENROUTER_ENABLED' }),
   Object.freeze({ id: 'openai', label: 'OpenAI', credentialEnv: 'OPENAI_API_KEY' }),
   Object.freeze({ id: 'grok', label: 'Grok', credentialEnv: 'XAI_API_KEY' }),
   Object.freeze({ id: 'gemini', label: 'Gemini', credentialEnv: 'GEMINI_API_KEY' }),
