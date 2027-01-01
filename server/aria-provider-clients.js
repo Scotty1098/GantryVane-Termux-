@@ -6,6 +6,7 @@
  * its supported API contract is supplied by the host.
  */
 const PROVIDERS = Object.freeze({
+  openrouter: Object.freeze({ credentialEnv: 'OPENROUTER_API_KEY', modelEnv: 'ARIA_OPENROUTER_MODEL', fallbackModel: 'openai/gpt-4.1-mini', baseURL: 'https://openrouter.ai/api/v1' }),
   openai: Object.freeze({ credentialEnv: 'OPENAI_API_KEY', modelEnv: 'ARIA_OPENAI_MODEL', fallbackModel: 'gpt-4.1-mini' }),
   grok: Object.freeze({ credentialEnv: 'XAI_API_KEY', modelEnv: 'ARIA_GROK_MODEL', fallbackModel: 'grok-3-mini', baseURL: 'https://api.x.ai/v1' }),
   gemini: Object.freeze({ credentialEnv: 'GEMINI_API_KEY', modelEnv: 'ARIA_GEMINI_MODEL', fallbackModel: 'gemini-2.5-flash', baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/' })
