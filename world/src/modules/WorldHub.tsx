@@ -7,6 +7,7 @@ import { findPii } from '../lib/pii'
 import { GPS_LABEL, bearingDeg, compass, exportGpx, formatLatLon, haversineKm, interpolateGreatCircle, type GpsWaypoint } from '../lib/gps'
 import { buildEarthTexture, drawGlobe, hitCountry, screenToLatLon, sunPosition } from '../lib/globe'
 import { SPACE_BODIES } from '../lib/space'
+import { PLANET_DESTINATIONS } from '../lib/planetDestinations'
 import { TILES, TILE_LABEL, TILE_REACTIONS, blocked, findPath, landmarks, type TileId } from '../lib/world'
 import {
   JOBS,   PET_SPECIES, SAFETY_ACTIONS, SAFETY_BANNER, SAFETY_EMERGENCY, STARTER_PIN, chooseJobs, classicVillageTiles, createStarterVillage, ecoCampusTiles,
@@ -142,6 +143,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const [spaceTab, setSpaceTab] = useState<SpaceTab>(() => (readSectionParam() === 'other' ? 'other' : 'solar'))
   const [selectedGalaxyId, setSelectedGalaxyId] = useState('milky-way')
   const [pathfinderDeck, setPathfinderDeck] = useState('Bridge')
+  const [selectedPlanetDestination, setSelectedPlanetDestination] = useState('europa')
   const [pathfinderMission, setPathfinderMission] = useState<string | null>(null)
   const [pathfinderMissionPhase, setPathfinderMissionPhase] = useState<'idle' | 'briefed' | 'underway' | 'completed'>('idle')
   const [pathfinderElapsed, setPathfinderElapsed] = useState(0)
@@ -2537,6 +2539,24 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
                     if (body.id === 'earth') setStatus(`Earth card: Open Globe View or Enter ${world.townName || world.name}.`)
                   }}>{body.name}</button>
                 ))}
+              </div>
+              <div className="card stack">
+                <h3 style={{margin:0}}>Planetary moons · exploration catalogue</h3>
+                <p className="muted">Real, confirmed Solar System moons. Distances are approximate orbital distances from the parent planet's centre. Objectives are fictional GANTRY gameplay tasks, not current mission plans.</p>
+                <div className="row">
+                  {PLANET_DESTINATIONS.map((destination)=><button key={destination.id} className={selectedPlanetDestination===destination.id?'chip active':'chip'} onClick={()=>setSelectedPlanetDestination(destination.id)}>{destination.name}</button>)}
+                </div>
+                {(() => {
+                  const destination=PLANET_DESTINATIONS.find((item)=>item.id===selectedPlanetDestination)??PLANET_DESTINATIONS[0]
+                  return <article className="card stack" style={{border:'1px solid #328bc4'}}>
+                    <div className="row" style={{justifyContent:'space-between',alignItems:'center'}}><strong>{destination.name}</strong><span className="chip active">{destination.status} world</span></div>
+                    <span className="muted">{destination.kind} · Orbits {destination.parent} · {destination.distance}</span>
+                    <p style={{margin:0}}>{destination.environment}</p>
+                    <div><strong>Science context</strong><p style={{margin:'.25rem 0 0'}}>{destination.science}</p></div>
+                    <div><strong>Simulated mission objective</strong><p style={{margin:'.25rem 0 0'}}>{destination.objective}</p></div>
+                    <button className="primary" onClick={()=>{const mission=`Survey ${destination.name}`;setPathfinderMission(mission);setPathfinderElapsed(0);setPathfinderMissionPhase('briefed');logPathfinderMission(mission,'Briefed');setSpaceTab('ship');setGantryGuideOpen(true);setGantryGuideReply(`Pathfinder briefing prepared for ${destination.name}, orbiting ${destination.parent}. Science context: ${destination.science} Objective: ${destination.objective} This is simulated exploration gameplay.`);setStatus(`Pathfinder mission briefed: ${mission}.`);recordEvent('Space','Planetary Mission',`Prepared simulated survey of ${destination.name}.`)}}>Prepare Pathfinder mission</button>
+                  </article>
+                })()}
               </div>
               <label className="row"><input type="checkbox" checked={world.scifi} onChange={(event) => persist({ ...world, scifi: event.target.checked })} /> Sci-Fi Possibilities (fictional)</label>
               {world.scifi && (
