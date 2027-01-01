@@ -1405,28 +1405,39 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   return (
     <div className="stack world-hub gantry-universe">
       <style>{`
-        .gantry-universe { position:relative; min-height:100vh; width:100%; max-width:none; margin:0; padding:0 0 2rem; background:#050b16; color:#eef5ff; overflow-x:hidden; }
-        .gantry-universe .universe-bar { position:sticky; top:0; z-index:30; display:flex; align-items:center; justify-content:space-between; gap:.7rem; flex-wrap:wrap; padding:.8rem 1rem; background:rgba(4,10,20,.94); border-bottom:1px solid rgba(113,174,255,.28); backdrop-filter:blur(14px); }
-        .gantry-universe .universe-brand { font-weight:800; letter-spacing:.16em; color:#d7eaff; }
-        .gantry-universe .universe-switch { display:flex; gap:.45rem; flex-wrap:wrap; }
-        .gantry-universe .universe-switch button { border:1px solid #45627f; background:#10243a; color:#eaf4ff; border-radius:999px; padding:.55rem .9rem; }
-        .gantry-universe .universe-switch button.active { background:#1b5a82; border-color:#7dd3fc; }
-        .gantry-universe .gantry-guide { position:fixed; right:1rem; bottom:1rem; z-index:40; width:min(340px,calc(100vw - 2rem)); border:1px solid rgba(109,190,255,.5); border-radius:18px; background:rgba(5,17,32,.94); box-shadow:0 12px 48px #0009; padding:1rem; }
+        .gantry-universe { position:relative; min-height:100vh; width:100%; max-width:none; margin:0; padding:0 0 2rem; background:radial-gradient(ellipse at 50% 0%,#102b49 0%,#050b16 58%); color:#eef5ff; overflow-x:hidden; }
+        .gantry-universe .universe-bar { position:sticky; top:0; z-index:50; display:grid; grid-template-columns:minmax(190px,1.15fr) auto minmax(150px,.8fr); align-items:center; gap:.8rem; padding:.55rem 1rem; background:rgba(2,7,15,.97); border-bottom:1px solid rgba(74,169,255,.55); box-shadow:0 5px 24px #0009; backdrop-filter:blur(18px); }
+        .gantry-universe .universe-brand { display:flex; align-items:center; gap:.7rem; font-weight:850; letter-spacing:.12em; color:#f2f8ff; white-space:nowrap; }
+        .gantry-universe .universe-brand:before { content:'◉'; display:grid; place-items:center; width:40px; height:40px; border:1px solid #7dd3fc; border-radius:50%; color:#7dd3fc; font-size:1.45rem; box-shadow:0 0 16px #168de977,inset 0 0 12px #168de944; }
+        .gantry-universe .universe-switch { display:flex; align-items:stretch; justify-content:center; gap:.2rem; flex-wrap:wrap; }
+        .gantry-universe .universe-switch button { border:1px solid transparent; border-radius:9px; background:transparent; color:#dcecff; padding:.58rem .68rem; font-size:.83rem; font-weight:650; }
+        .gantry-universe .universe-switch button:hover,.gantry-universe .universe-switch button.active { background:linear-gradient(180deg,#123c60,#0b2038); border-color:#38a9f5; box-shadow:0 0 15px #168de955; color:#fff; }
+        .gantry-universe .universe-switch button:nth-child(3),.gantry-universe .universe-switch button:nth-child(4),.gantry-universe .universe-switch button:nth-child(5),.gantry-universe .universe-switch button:nth-child(6) { display:inline-flex; }
+        .gantry-universe .gantry-guide { position:fixed; left:1rem; bottom:4.6rem; z-index:45; width:min(390px,calc(100vw - 2rem)); border:1px solid rgba(109,190,255,.7); border-radius:18px; background:linear-gradient(145deg,rgba(7,22,40,.97),rgba(3,10,21,.97)); box-shadow:0 14px 55px #000b,0 0 22px #168de933; padding:1rem; }
         .gantry-universe .gantry-guide-head { display:flex; align-items:center; gap:.8rem; }
-        .gantry-universe .gantry-avatar { flex:0 0 48px; width:48px; height:48px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#e6fbff 0 5%,#7dd3fc 13%,#1675ad 43%,#081d3b 72%); box-shadow:0 0 20px #38bdf899, inset 0 0 12px #d9f4ff; border:1px solid #a5e6ff; }
+        .gantry-universe .gantry-avatar { flex:0 0 54px; width:54px; height:54px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#e6fbff 0 5%,#7dd3fc 13%,#1675ad 43%,#081d3b 72%); box-shadow:0 0 20px #38bdf899,inset 0 0 12px #d9f4ff; border:1px solid #a5e6ff; }
         .gantry-universe .gantry-guide p { margin:.65rem 0; color:#d2e5f8; font-size:.92rem; }
         .gantry-universe .gantry-guide input { width:100%; min-width:0; }
         .gantry-universe .gantry-guide-actions { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.6rem; }
         .gantry-universe .gantry-guide-actions button { font-size:.82rem; }
-        @media(max-width:600px) { .gantry-universe .gantry-guide { right:.5rem; bottom:.5rem; width:min(310px,calc(100vw - 1rem)); } .gantry-universe .universe-bar { padding:.65rem; } }
+        .gantry-universe .gps-hud { position:sticky; bottom:0; z-index:35; display:flex; gap:.6rem; align-items:center; flex-wrap:nowrap; overflow-x:auto; padding:.7rem .85rem; border:1px solid #24527a; border-radius:13px; background:rgba(2,9,19,.96); box-shadow:0 -8px 28px #0008; }
+        .gantry-universe .gps-hud span { flex:0 0 auto; padding:.3rem .55rem; border:1px solid #254b6d; border-radius:999px; color:#dcecff; font-size:.76rem; }
+        .gantry-universe .world-map-wrap { min-height:65vh; border:1px solid #24527a; border-radius:15px; overflow:hidden; box-shadow:0 14px 40px #0008; }
+        .gantry-universe .world-map-wrap canvas { display:block; width:100%; min-height:55vh; }
+        @media(max-width:850px) { .gantry-universe .universe-bar { grid-template-columns:1fr; justify-items:center; gap:.35rem; } .gantry-universe .universe-brand { justify-self:start; } .gantry-universe .universe-switch { justify-content:flex-start; width:100%; overflow-x:auto; flex-wrap:nowrap; } .gantry-universe .universe-switch button { flex:0 0 auto; } .gantry-universe .gantry-guide { left:.5rem; bottom:4.3rem; width:min(350px,calc(100vw - 1rem)); } }
       `}</style>
       <header className="universe-bar">
-        <div className="universe-brand">GANTRYVANE · AI WORLD</div>
-        <div className="universe-switch" aria-label="Universe navigation">
-          <button className={view !== 'space' ? 'active' : ''} onClick={() => setView('village')}>Earth · AI World</button>
-          <button className={view === 'space' ? 'active' : ''} onClick={() => setView('space')}>Space · Explore</button>
+        <div className="universe-brand"><span>GANTRYVANE</span><small style={{ display:'block', fontSize:'.58rem', letterSpacing:'.42em', color:'#8fb7d8' }}>AI WORLD</small></div>
+        <nav className="universe-switch" aria-label="Universe navigation">
+          <button className={view !== 'space' ? 'active' : ''} onClick={() => setView('village')}>⌂ AI World</button>
+          <button className={view === 'space' && spaceTab === 'solar' ? 'active' : ''} onClick={() => { setView('space'); setSpaceTab('solar') }}>◉ Space</button>
+          <button className={view === 'space' && spaceTab === 'galaxies' ? 'active' : ''} onClick={() => { setView('space'); setSpaceTab('galaxies') }}>✧ Galactic Atlas</button>
+          <button onClick={() => { setView('village'); setShowJobs(true); window.location.hash = '#/world?section=jobs' }}>▣ Jobs</button>
+          <button onClick={() => { setView('village'); setGantryGuideReply('Choose a workshop in the world to begin building and learning.') }}>⚙ Workshops</button>
+          <button onClick={() => { setView('village'); window.location.hash = '#/world?section=research' }}>⌕ Research</button>
+          <button onClick={() => { setView('village'); setMode('build') }}>↗ Build</button>
           <button onClick={() => setGantryGuideOpen((open) => !open)}>{gantryGuideOpen ? 'Hide GANTRY' : 'Meet GANTRY'}</button>
-        </div>
+        </nav>
       </header>
       {gantryGuideOpen && (
         <aside className="gantry-guide" aria-label="GANTRY AI guide">
