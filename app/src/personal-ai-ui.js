@@ -140,6 +140,7 @@ export async function renderPersonalAI(app, profile = {}) {
       <nav class="gantry-tabs" aria-label="GANTRY sections">
         <button type="button" data-gantry-tab="chat" class="active">Assistant</button>
         <button type="button" data-gantry-tab="timer">Timer</button>
+        <button type="button" data-gantry-tab="music">Music</button>
         <button type="button" data-gantry-tab="bluetooth">Bluetooth</button>
         <button type="button" data-gantry-tab="world">AI World</button>
         <button type="button" data-gantry-tab="tools">Tools</button>
@@ -147,6 +148,33 @@ export async function renderPersonalAI(app, profile = {}) {
       <p id="gantryTimerAlert" class="gantry-timer-alert" hidden></p>
 
 
+
+      <section id="gantryMusicPanel" class="workspace-card" hidden aria-label="GANTRY Music">
+        <h2>GANTRY Music</h2>
+        <p>Choose a music service and search for a song, artist, album, or playlist. GANTRY opens the official service so playback stays under your account and its licensing rules.</p>
+        <form id="gantryMusicSearchForm" class="gantry-input-area">
+          <input id="gantryMusicQuery" type="search" maxlength="180" placeholder="What would you like to listen to?" aria-label="Music search">
+          <button type="submit">Find music</button>
+        </form>
+        <div class="gantry-music-services">
+          <article class="gantry-panel">
+            <strong>Spotify</strong>
+            <p>Search Spotify and continue in its official app or website.</p>
+            <button type="button" data-music-provider="spotify">Open Spotify</button>
+          </article>
+          <article class="gantry-panel">
+            <strong>YouTube Music</strong>
+            <p>Search YouTube Music and continue in its official app or website.</p>
+            <button type="button" data-music-provider="youtube">Open YouTube Music</button>
+          </article>
+          <article class="gantry-panel">
+            <strong>Apple Music</strong>
+            <p>Search Apple Music and continue in its official app or website.</p>
+            <button type="button" data-music-provider="apple">Open Apple Music</button>
+          </article>
+        </div>
+        <p id="gantryMusicStatus" class="gantry-small" aria-live="polite">No music service needs to be connected to use GANTRY. Sign in with the provider when it opens.</p>
+      </section>
 
       <section id="gantryOnboarding" class="workspace-card" hidden>
         <h2>Welcome to GANTRY Personal AI</h2>
@@ -381,6 +409,7 @@ export async function renderPersonalAI(app, profile = {}) {
   function showTab(tab) {
     const chat = document.querySelector("#gantryChatPanel");
     const timer = document.querySelector("#gantryTimerPanel");
+    const music = document.querySelector("#gantryMusicPanel");
     const bluetooth = document.querySelector("#gantryBluetoothHost");
     const tools = document.querySelector(".gantry-sidebar");
     const world = document.querySelector("#gantryWorldPanel");
@@ -396,6 +425,7 @@ export async function renderPersonalAI(app, profile = {}) {
     });
     chat.hidden = tab !== "chat";
     timer.hidden = tab !== "timer";
+    if (music) music.hidden = tab !== "music";
     if (bluetooth) bluetooth.hidden = tab !== "bluetooth";
     Object.entries(extra).forEach(([name, panel]) => {
       if (panel) panel.hidden = tab !== name;
@@ -724,6 +754,40 @@ export async function renderPersonalAI(app, profile = {}) {
     if (event.key === "Enter" || event.keyCode === 13) {
       submitChat(event);
     }
+  });
+
+  function musicUrl(provider, query) {
+    const term = encodeURIComponent(String(query || "").trim());
+    const urls = {
+      spotify: "https://open.spotify.com/search/" + term,
+      youtube: "https://music.youtube.com/search?q=" + term,
+      apple: "https://music.apple.com/us/search?term=" + term
+    };
+    return urls[provider] || "";
+  }
+
+  async function openMusicProvider(provider) {
+    const query = document.querySelector("#gantryMusicQuery").value.trim();
+    const status = document.querySelector("#gantryMusicStatus");
+    const url = musicUrl(provider, query);
+    if (!url) return;
+    const names = { spotify: "Spotify", youtube: "YouTube Music", apple: "Apple Music" };
+    status.textContent = "Opening " + names[provider] + ". Sign in there if prompted.";
+    await openExternal(url);
+  }
+
+  document.querySelector("#gantryMusicSearchForm").addEventListener("submit", event => {
+    event.preventDefault();
+    const query = document.querySelector("#gantryMusicQuery").value.trim();
+    if (!query) {
+      document.querySelector("#gantryMusicStatus").textContent = "Enter a song, artist, album, or playlist first.";
+      return;
+    }
+    openMusicProvider("spotify");
+  });
+
+  document.querySelectorAll("[data-music-provider]").forEach(button => {
+    button.addEventListener("click", () => openMusicProvider(button.dataset.musicProvider));
   });
 
   document.querySelectorAll("[data-gantry-tab]").forEach(button => {
