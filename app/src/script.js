@@ -2691,14 +2691,29 @@ async function invitationCenterPage() {
           (result.deliveryStatus || "not sent") +
           ". No email or text message has been sent.";
 
-        if (result.developmentActivationToken) {
+        if (result.activationToken) {
           const heading = document.createElement("h4");
-          heading.textContent = "Development-only activation token";
+          heading.textContent = "Secure invitation link — share this with the invited recipient";
           const tokenField = document.createElement("textarea");
           tokenField.readOnly = true;
-          tokenField.value = result.developmentActivationToken;
           tokenField.rows = 3;
-          tokenArea.append(heading, tokenField);
+          tokenField.value = window.location.origin + "/#/accept-invitation?token=" +
+            encodeURIComponent(result.activationToken);
+          tokenField.setAttribute("aria-label", "One-time invitation link");
+          const copy = document.createElement("button");
+          copy.type = "button";
+          copy.textContent = "Copy invitation link";
+          copy.addEventListener("click", async () => {
+            try {
+              await navigator.clipboard.writeText(tokenField.value);
+              message.textContent = "Invitation link copied. Share it only with the invited recipient.";
+            } catch {
+              tokenField.focus();
+              tokenField.select();
+              message.textContent = "Select and copy the invitation link. Share it only with the invited recipient.";
+            }
+          });
+          tokenArea.append(heading, tokenField, copy);
         }
 
         form.reset();
@@ -2725,6 +2740,78 @@ async function navigateAfterAuth(route) {
     return;
   }
   location.hash = route;
+}
+
+function invitationAcceptancePage(token) {
+  app.innerHTML = `
+    <main class="workspace-card">
+      <p class="gantry-small">GANTRY PERSONAL AI · SECURE INVITATION</p>
+      <h1>Accept your invitation</h1>
+      <p class="muted">Create your personal GANTRY account using the email address that received this invitation.</p>
+      <p id="invitationStatus" role="status" aria-live="polite">Checking invitation…</p>
+      <form id="invitationAcceptForm" hidden>
+        <label for="invitationEmail">Invited email address</label>
+        <input id="invitationEmail" name="email" type="email" autocomplete="email" maxlength="254" required>
+        <label for="invitationPassword">Create password</label>
+        <input id="invitationPassword" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+        <p class="muted">Use 12–128 characters. Keep your password private.</p>
+        <button type="submit">Create my GANTRY account</button>
+      </form>
+      <p><a href="/">Return to GANTRY</a></p>
+    </main>`;
+
+  const status = document.getElementById("invitationStatus");
+  const form = document.getElementById("invitationAcceptForm");
+  if (!/^[a-f0-9]{64}$/i.test(token || "")) {
+    status.textContent = "This invitation link is incomplete or invalid. Ask the sender for a new link.";
+    return;
+  }
+
+  fetch("/api/invitations/validate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token })
+  }).then(async response => {
+    const result = await response.json();
+    if (!response.ok || !result.valid) throw new Error(result.error || "Invitation could not be validated.");
+    status.textContent = result.inviteType === "personal_ai"
+      ? "Invitation verified. You can create your Personal AI account."
+      : "Invitation verified. This invitation requires additional founder approval after registration.";
+    form.hidden = false;
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const submit = form.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      status.textContent = "Creating your account…";
+      const data = new FormData(form);
+      try {
+        const accepted = await fetch("/api/invitations/accept", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            token,
+            email: String(data.get("email") || "").trim(),
+            password: String(data.get("password") || "")
+          })
+        });
+        const outcome = await accepted.json();
+        if (!accepted.ok || !outcome.success) throw new Error(outcome.error || "Account creation failed.");
+        if (outcome.session?.token) {
+          localStorage.setItem("gv_session_token", outcome.session.token);
+          status.textContent = "Your GANTRY Personal AI account is active. Opening your workspace…";
+          location.hash = "gantry";
+        } else {
+          status.textContent = outcome.notice || "Your application was submitted for founder approval. Restricted access has not been granted.";
+          form.hidden = true;
+        }
+      } catch (error) {
+        status.textContent = error.message || "Account creation failed. Please try again.";
+        submit.disabled = false;
+      }
+    });
+  }).catch(error => {
+    status.textContent = error.message || "This invitation is invalid, expired, revoked, or already used.";
+  });
 }
 
 async function render() {
