@@ -273,7 +273,19 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
       return res.status(500).json({ success: false, error: "Could not create collaboration task" });
     }
     audit(taskId, req.user.id, "task_created", { characterCount: task.length });
-    const result = await runCollaboration(task);
+    let result;
+    try {
+      result = await runCollaboration(task);
+    } catch {
+      // A provider or orchestration exception must not leave a durable task stuck as "running".
+      result = {
+        status: "failed",
+        runs: [],
+        handoffs: [],
+        synthesis: buildCollaborationSynthesis([])
+      };
+      audit(taskId, req.user.id, "task_execution_failed", { reason: "unexpected_orchestration_error" });
+    }
     for (const handoff of result.handoffs || []) {
       for (const item of handoff.context) {
         db.run("INSERT INTO personal_ai_collaboration_messages (task_id, user_id, from_agent_id, to_agent_id, content) VALUES (?, ?, ?, ?, ?)", [taskId, req.user.id, item.agentId, handoff.toAgentId, item.output]);
