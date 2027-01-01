@@ -1,0 +1,105 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { registerAriaMcpRoute, PROTOCOL_VERSION } = require('../server/aria-mcp-transport');
+
+function harness(scopes = ['aria:tasks:submit', 'aria:tasks:read']) {
+  let handler;
+  const app = { post(path, fn) { assert.equal(path, '/mcp'); handler = fn; } };
+  const calls = [];
+  const ariaRuntime = {
+    async submitUserTask(input) {
+      calls.push(['submit', input]);
+      return { ok: true, correlationId: 'task-12345678-1234-1234-1234-123456789abc' };
+    },
+    readUserResults(input) {
+      calls.push(['read', input]);
+      return [{ body: 'Completed safely.' }];
+    }
+  };
+  registerAriaMcpRoute(app, {
+    authenticateToken: token => token === 'valid'
+      ? { userId: 17, scopes }
+      : null,
+    ariaRuntime
+  });
+  return { handler, calls };
+}
+
+async function invoke(handler, { authorization = 'Bearer valid', body } = {}) {
+  let statusCode = 200;
+  let payload;
+  let ended = false;
+  const res = {
+    status(code) { statusCode = code; return this; },
+    json(value) { payload = value; return this; },
+    end() { ended = true; return this; }
+  };
+  await handler({ headers: { authorization }, body }, res);
+  return { statusCode, payload, ended };
+}
+
+test('initializes the MCP endpoint and advertises the negotiated protocol', async () => {
+  const { handler } = harness();
+  const response = await invoke(handler, {
+    body: { jsonrpc: '2.0', id: 1, method: 'initialize' }
+  });
+  assert.equal(response.payload.result.protocolVersion, PROTOCOL_VERSION);
+  assert.equal(response.payload.result.serverInfo.name, 'gantry-aria-bridge');
+});
+
+test('rejects missing and invalid connector credentials', async () => {
+  const { handler } = harness();
+  const response = await invoke(handler, {
+    authorization: 'Bearer invalid',
+    body: { jsonrpc: '2.0', id: 1, method: 'tools/list' }
+  });
+  assert.equal(response.statusCode, 401);
+});
+
+test('advertises only tools authorized by connector scopes', async () => {
+  const { handler } = harness(['aria:tasks:read']);
+  const response = await invoke(handler, {
+    body: { jsonrpc: '2.0', id: 2, method: 'tools/list' }
+  });
+  assert.deepEqual(response.payload.result.tools.map(tool => tool.name), ['aria_get_task_result']);
+});
+
+test('submits tasks only under the token owner account', async () => {
+  const { handler, calls } = harness(['aria:tasks:submit']);
+  const response = await invoke(handler, {
+    body: {
+      jsonrpc: '2.0', id: 3, method: 'tools/call',
+      params: { name: 'aria_submit_task', arguments: { body: 'Review my app.' } }
+    }
+  });
+  assert.equal(response.payload.result.isError, false);
+  assert.equal(calls[0][1].userId, 17);
+  assert.equal(calls[0][1].body, 'Review my app.');
+});
+
+test('reads results only for the token owner and requested correlation', async () => {
+  const { handler, calls } = harness(['aria:tasks:read']);
+  const correlationId = 'task-12345678-1234-1234-1234-123456789abc';
+  const response = await invoke(handler, {
+    body: {
+      jsonrpc: '2.0', id: 4, method: 'tools/call',
+      params: { name: 'aria_get_task_result', arguments: { correlationId } }
+    }
+  });
+  assert.equal(response.payload.result.content[0].type, 'text');
+  assert.deepEqual(calls[0][1], { userId: 17, correlationId, limit: 20 });
+});
+
+test('denies tool invocation when the token lacks the required scope', async () => {
+  const { handler, calls } = harness(['aria:tasks:read']);
+  const response = await invoke(handler, {
+    body: {
+      jsonrpc: '2.0', id: 5, method: 'tools/call',
+      params: { name: 'aria_submit_task', arguments: { body: 'Do something.' } }
+    }
+  });
+  assert.equal(response.payload.error.code, -32602);
+  assert.equal(calls.length, 0);
+});
