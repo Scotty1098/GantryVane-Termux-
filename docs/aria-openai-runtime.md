@@ -93,3 +93,47 @@ Capability invocation defaults to denied. Aria also has a bounded task-planning 
 ## Health
 
 `GET /api/health` includes a limited `services.aria` summary. The provider state `configured` means only that the host has initialized a client from a server-side credential. OpenRouter is not automatically treated as a direct OpenAI, Grok or Gemini connection; each direct provider needs its own credential and explicit enable flag. It does not mean a successful API call has occurred.
+
+
+## External ChatGPT / MCP connector bridge
+
+The host exposes an authenticated Model Context Protocol endpoint at:
+
+```text
+https://<your-isolated-gantry-host>/mcp
+```
+
+The endpoint supports MCP initialization, tool discovery, and tool calls over JSON-RPC HTTP. It currently exposes two account-scoped tools:
+- `aria_submit_task` submits a task to the authenticated user's Aria and returns a correlation ID.
+- `aria_get_task_result` reads results for a correlation ID belonging to that same authenticated account.
+
+### Create a connector credential
+
+A signed-in user creates a dedicated credential through the Personal AI API using their normal session token:
+
+```http
+POST /api/aria/connector-tokens
+Authorization: Bearer <normal-gantry-session-token>
+Content-Type: application/json
+
+{
+  "label": "ChatGPT bridge",
+  "scopes": ["aria:tasks:submit", "aria:tasks:read"],
+  "ttlDays": 30
+}
+```
+
+The server returns the connector token once. Store it only in the external connector's secure credential store. Do not paste it into a chat, issue, source file, screenshot, or client-side app. The database stores only a SHA-256 hash. Tokens expire after at most 30 days and can be revoked by the owning account:
+
+```http
+DELETE /api/aria/connector-tokens/<token-id>
+Authorization: Bearer <normal-gantry-session-token>
+```
+
+The MCP endpoint authenticates the dedicated token with `Authorization: Bearer <connector-token>`. The token is separate from the user's normal login session and is restricted to the selected scopes. Tokens are not readable again after issuance.
+
+### Connection status and limitations
+
+Adding this endpoint does not automatically connect a ChatGPT account. An MCP-capable client must be configured with the exact HTTPS endpoint and the dedicated credential, and a live initialize / tools-list / task-submit / result-read round trip must pass before the bridge is considered connected. This repository implementation is a first-party authenticated HTTP MCP transport; client compatibility and deployment configuration must still be verified against the target ChatGPT connector setup. Do not claim a connected state solely because the endpoint exists or a token was issued.
+
+The bridge currently provides task submission and result retrieval only. It does not expose arbitrary shell access, unrestricted GitHub writes, device access, account credentials, or production deployment controls. Aria's own model provider remains independently configured (OpenRouter in the current demo setup); this connector does not make ChatGPT a model provider inside Aria.
