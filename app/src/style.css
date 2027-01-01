@@ -453,3 +453,20 @@ a { color: #00e5ff; }
     flex-direction: column;
   }
 }
+
+.gantry-music-playlist {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.gantry-music-playlist button {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.gantry-music-playlist button.active {
+  border-color: #00e5ff;
+  background: #07516a;
+}
