@@ -13,6 +13,7 @@ const { createCompatibleAgentRunner } = require('./compatible-agent-runner');
 const { resolveAriaProviderStatuses } = require('./aria-provider-registry');
 const { createAriaTaskDispatcher } = require('./aria-task-dispatcher');
 const { createAriaMultiAgentCoordinator } = require('./aria-multi-agent-coordinator');
+const { createAriaChangeReviewGate } = require('./aria-change-review-gate');
 
 function createAriaHostRuntime({
   registerTool,
@@ -32,7 +33,9 @@ function createAriaHostRuntime({
   onEvent = () => {},
   providerStatuses = null,
   agentDirectory = [],
-  compareAgentResults = null
+  compareAgentResults = null,
+  executeApprovedChange = null,
+  auditChangeReview = () => {}
 } = {}) {
   if (typeof registerTool !== 'function') {
     throw new TypeError('host registerTool function is required');
@@ -71,6 +74,11 @@ function createAriaHostRuntime({
     messageStore,
     agentDirectory,
     providerStatuses: resolvedProviderStatuses
+  });
+
+  const changeReviewGate = createAriaChangeReviewGate({
+    executeApprovedChange,
+    audit: auditChangeReview
   });
 
   const multiAgentCoordinator = createAriaMultiAgentCoordinator({
@@ -146,6 +154,12 @@ function createAriaHostRuntime({
     collectTaskResults: taskDispatcher.collectResults,
     dispatchMultiAgentTask: multiAgentCoordinator.dispatchRound,
     collectMultiAgentResults: multiAgentCoordinator.collectRound,
+    proposeChange: changeReviewGate.propose,
+    recordChangeReview: changeReviewGate.recordReview,
+    prepareChangeApproval: changeReviewGate.prepareApproval,
+    approveAndApplyChange: changeReviewGate.approveAndApply,
+    rejectChange: changeReviewGate.reject,
+    getChangeProposal: changeReviewGate.get,
     listAgentRoutes: taskDispatcher.listRoutes
   });
 }
