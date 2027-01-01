@@ -19,6 +19,7 @@ import { KnowledgeHub } from './modules/KnowledgeHub'
 import { LearnHub } from './modules/LearnHub'
 import { LibraryPage } from './modules/LibraryPage'
 import { ConstructionHub } from './modules/ConstructionHub'
+import { BlueprintStudio } from './modules/BlueprintStudio'
 import { MathHub } from './modules/MathHub'
 import { GrokBridgeHub } from './modules/GrokBridgeHub'
 import { LanguageForgeHub } from './modules/LanguageForgeHub'
@@ -179,6 +180,7 @@ export default function App() {
     if (route === 'tab-library') return <TabLibrary onJump={go} />
     if (route === 'math') return <MathHub />
     if (route === 'construction') return <ConstructionHub />
+    if (route === 'blueprint-studio') return <BlueprintStudio />
     if (route === 'rockets') return <RocketHub />
     if (route === 'space') return <SpaceHub />
     if (route === 'measurements') return <MeasurementsHub />
