@@ -11,7 +11,7 @@
 </head>
 <body><div class="wrap">
 <header class="top"><div class="brand">GANTRYVANE <span style="color:var(--cyan)">/ AI NETWORK</span></div><span class="pill">SIMULATED CONNECTIONS · DEMO MODE</span></header>
-<section class="hero"><div class="eyebrow">ONE ECOSYSTEM · SIX COLLABORATING AGENTS</div><h1>Intelligence connected across Personal AI and AI World.</h1><p>Explore how the GANTRYVANE collaboration hub can coordinate specialist agents, route work between products and keep the user in control.</p></section>
+<section class="hero"><div class="eyebrow">ONE ECOSYSTEM · SEVEN COLLABORATING AGENTS</div><h1>Intelligence connected across Personal AI and AI World.</h1><p>Explore how the GANTRYVANE collaboration hub can coordinate specialist agents, route work between products and keep the user in control.</p></section>
 <section><div class="eyebrow">AGENT NETWORK</div><h2>Seven specialist agents</h2><div class="grid" id="agents">
 <article class="card agent"><div class="role">GENERAL REASONING</div><h3>ChatGPT</h3><p>Planning, reasoning and coordination.</p><span class="state">SIMULATED</span></article>
 <article class="card agent"><div class="role">INDEPENDENT ANALYSIS</div><h3>Grok Bot</h3><p>Challenges assumptions and offers a second perspective.</p><span class="state">SIMULATED</span></article>
@@ -19,12 +19,13 @@
 <article class="card agent"><div class="role">WORLD INTERACTION</div><h3>Virtual Reality Bots</h3><p>Supports AI World environments and simulation workflows.</p><span class="state">SIMULATED</span></article>
 <article class="card agent"><div class="role">ENGINEERING</div><h3>Antigravity</h3><p>Code analysis, implementation planning and engineering review.</p><span class="state">SIMULATED</span></article>
 <article class="card agent"><div class="role">RESEARCH</div><h3>Google Gemini</h3><p>Research synthesis and multimodal analysis.</p><span class="state">SIMULATED</span></article>
+<article class="card agent"><div class="role">EVIDENCE & QUALITY ASSURANCE</div><h3>NOVA</h3><p>Checks evidence, detects contradictions, grades confidence and flags claims needing human verification.</p><span class="state">SIMULATED</span></article>
 </div></section>
 <section class="two"><article class="panel"><div class="eyebrow">CONNECTED PRODUCTS</div><h2>Shared collaboration layer</h2><div class="node"><span class="dot"></span><div><b>GANTRY Personal AI</b><div class="muted">User requests · memory with permission · personal workspace</div></div></div><div class="node"><span class="dot"></span><div><b>VANE Collaboration Hub</b><div class="muted">Task routing · agent results · audit trail · human review</div></div></div><div class="node"><span class="dot"></span><div><b>GANTRY AI World</b><div class="muted">Research environments · simulations · engineering workspaces</div></div></div><p>Product services and databases remain separate; the hub represents a permission-scoped API connection.</p></article>
-<article class="panel"><div class="eyebrow">TRY A WORKFLOW</div><h2>Run a demo task</h2><p>Enter a harmless task and watch the six simulated agents contribute separate perspectives.</p><textarea id="task">Design a safe research workflow for testing a new robotics concept inside GANTRY AI World, with Personal AI coordinating the team.</textarea><div class="links"><button class="btn" id="run">Run collaboration demo</button><span class="muted" id="runState">No task running</span></div></article></section>
+<article class="panel"><div class="eyebrow">TRY A WORKFLOW</div><h2>Run a demo task</h2><p>Enter a harmless task and watch all seven simulated agents contribute separate perspectives.</p><textarea id="task">Design a safe research workflow for testing a new robotics concept inside GANTRY AI World, with Personal AI coordinating the team.</textarea><div class="links"><button class="btn" id="run">Run collaboration demo</button><span class="muted" id="runState">No task running</span></div></article></section>
 <section class="panel" style="margin-top:14px"><div class="eyebrow">LIVE DEMONSTRATION LOG</div><h2>Agent handoffs and review</h2><div class="log" id="log" aria-live="polite">Awaiting a demo task…</div><p class="muted">This demonstration generates illustrative agent activity locally. It does not contact external AI providers, access private accounts, or perform actions in AI World.</p></section>
 <div class="links"><a href="/personal-ai-demo.html">← Personal AI presentation</a><a href="/">Open Personal AI app ↗</a></div>
-<footer>GANTRYVANE · Connected AI Ecosystem Demonstration · All six agent connections shown here are simulated, not live integrations.</footer>
+<footer>GANTRYVANE · Connected AI Ecosystem Demonstration · All seven agent connections shown here are simulated, not live integrations.</footer>
 </div>
 <script>
 const roles=[
@@ -32,6 +33,7 @@ const roles=[
 ["ChatGPT","Builds a structured solution with assumptions, steps and success criteria."],
 ["Grok Bot","Challenges the proposal and identifies overlooked risks."],
 ["Google Gemini","Adds research questions, evidence needs and multimodal opportunities."],
+["NOVA","Checks evidence quality, detects contradictions and flags claims needing human verification."],
 ["Antigravity","Reviews engineering feasibility, interfaces and test coverage."],
 ["Virtual Reality Bots","Maps the work into AI World simulation and validation activities."],
 ["VANE","Combines the perspectives and returns the result for human review."]
