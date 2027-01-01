@@ -351,7 +351,7 @@ test("a collaboration task accepts one final human review and rejects a contradi
     assert.equal(historyResponse.payload.tasks[0].id, 8);
 
     const foreignHistoryResponse = response();
-    const foreignHistoryRequest = { query: { limit: "30" }, user: { id: 42 } };
+    const foreignHistoryRequest = { query: { limit: "30" }, user: { id: 42 }, testUserId: 42 };
     historyHandlers[0](foreignHistoryRequest, foreignHistoryResponse, () => historyHandlers[1](foreignHistoryRequest, foreignHistoryResponse));
     assert.deepEqual(foreignHistoryResponse.payload.tasks, []);
 
