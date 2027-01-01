@@ -288,6 +288,37 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
     res.status(201).json({ project: { id, ...result.project, createdAt: stamp, updatedAt: stamp } });
   });
 
+  app.patch("/api/civilization/projects/:id", authenticate, (req, res) => {
+    const existing = queryOne(
+      "SELECT id, project_json, created_at FROM civilization_projects WHERE id = ? AND user_id = ?",
+      [req.params.id, req.user.id]
+    );
+    if (!existing) return res.status(404).json({ error: "Civilization project not found." });
+
+    const current = JSON.parse(existing.project_json);
+    const { validateCivilizationProject } = require("./civilization-schema");
+    const result = validateCivilizationProject({
+      ...current,
+      simulationProgress: req.body.simulationProgress
+    });
+    if (!result.ok) return res.status(400).json({ error: result.error });
+
+    const stamp = now();
+    db.run(
+      "UPDATE civilization_projects SET project_json = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+      [JSON.stringify(result.project), stamp, req.params.id, req.user.id]
+    );
+    save();
+    res.json({
+      project: {
+        id: req.params.id,
+        ...result.project,
+        createdAt: existing.created_at,
+        updatedAt: stamp
+      }
+    });
+  });
+
   app.get("/api/presets", authenticate, (req, res) => res.json({ presets: [] }));
   app.get("/api/reports", authenticate, (req, res) => res.json({ reports: [] }));
   app.get("/api/lessons", authenticate, (req, res) => res.json({ lessons: [] }));
