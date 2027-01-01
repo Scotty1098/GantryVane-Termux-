@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { registerAriaMcpRoute, PROTOCOL_VERSION } = require('../server/aria-mcp-transport');
 const { createAriaServerRuntime } = require('../server/aria-server-runtime');
+const VALID_TOKEN = 'gpa_' + 'A'.repeat(43);
 
 function harness(scopes = ['aria:tasks:submit', 'aria:tasks:read'], allowedOrigins = []) {
   let handler;
@@ -32,7 +33,7 @@ function harness(scopes = ['aria:tasks:submit', 'aria:tasks:read'], allowedOrigi
     }
   };
   registerAriaMcpRoute(app, {
-    authenticateToken: token => token === 'valid'
+    authenticateToken: token => token === VALID_TOKEN
       ? { userId: 17, scopes }
       : null,
     ariaRuntime,
@@ -41,7 +42,7 @@ function harness(scopes = ['aria:tasks:submit', 'aria:tasks:read'], allowedOrigi
   return { handler, limiter, calls, getHandler };
 }
 
-async function invoke(handler, { limiter = (_req, _res, next) => next(), authorization = 'Bearer valid', body, origin } = {}) {
+async function invoke(handler, { limiter = (_req, _res, next) => next(), authorization = 'Bearer ' + VALID_TOKEN, body, origin } = {}) {
   let statusCode = 200;
   let payload;
   let ended = false;
@@ -219,7 +220,7 @@ test('MCP handoff is processed by Aria autonomy worker and returns its real runt
     };
     await handlerApp.handler({
       headers: {
-        authorization: 'Bearer valid',
+        authorization: 'Bearer ' + VALID_TOKEN,
         'content-type': 'application/json',
         accept: 'application/json, text/event-stream'
       },
