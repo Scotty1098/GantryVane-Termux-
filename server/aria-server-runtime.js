@@ -2,6 +2,7 @@
 
 const { createAgentCapabilityBridge } = require('./agent-capability-bridge');
 const { createAriaHostRuntime } = require('./aria-host-runtime');
+const { createAriaResearchCapability } = require('./aria-research-capability');
 
 /**
  * Assemble Aria's collaboration runtime inside the trusted Personal AI server.
@@ -67,6 +68,11 @@ function createAriaServerRuntime({
       displayName: item.displayName || item.agentId,
       capabilities: Array.isArray(item.capabilities) ? item.capabilities : []
     });
+  }
+
+  const effectiveCapabilityDefinitions = [...capabilityDefinitions];
+  if (typeof researchSearchProvider === 'function') {
+    effectiveCapabilityDefinitions.push(createAriaResearchCapability({ searchProvider: researchSearchProvider }));
   }
 
   const autonomyEnabled = String(env.ARIA_AUTONOMY_ENABLED || '').toLowerCase() === 'true';
