@@ -7,10 +7,13 @@ const { createSqlAgentMessageStore } = require('../server/agent-message-store');
 function createDb() {
   const rows = new Map();
   const calls = [];
+  let changedRows = 0;
   return {
     rows,
     calls,
+    getRowsModified() { return changedRows; },
     run(sql, params) {
+      changedRows = 0;
       calls.push({ sql, params });
       if (sql.includes('INSERT INTO agent_bridge_messages')) {
         const [id, sender, recipient, kind, subject, body, attachments, correlation, created] = params;
@@ -26,13 +29,13 @@ function createDb() {
           const row = rows.get(id);
           if (row && row.recipient_agent === recipient &&
               (row.status === 'pending' || (row.status === 'claimed' && row.claimed_at <= staleBefore))) {
-            row.status = 'claimed'; row.claimed_at = claimedAt;
+            row.status = 'claimed'; row.claimed_at = claimedAt; changedRows = 1;
           }
         } else {
           const [status, completedAt, errorCode, id, recipient] = params;
           const row = rows.get(id);
           if (row && row.recipient_agent === recipient && row.status === 'claimed') {
-            row.status = status; row.completed_at = completedAt; row.error_code = errorCode;
+            row.status = status; row.completed_at = completedAt; row.error_code = errorCode; changedRows = 1;
           }
         }
       }
