@@ -20,7 +20,7 @@ test('provider inventory reports configured and unavailable without exposing cre
     ['vanecompiler', 'unavailable']
   ]);
   assert.equal(JSON.stringify(statuses).includes(secret), false);
-  assert.equal(statuses[0].credentialPresent, true);
+  assert.equal(statuses[1].credentialPresent, true);
 });
 
 test('provider can be explicitly disabled even when credentials are present', () => {
