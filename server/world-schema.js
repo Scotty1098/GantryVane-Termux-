@@ -78,6 +78,43 @@ function ensureWorldSchema(db, save) {
       updated_at INTEGER NOT NULL,
       FOREIGN KEY (user_id) REFERENCES users(id)
     );
+
+    CREATE TABLE IF NOT EXISTS world_devices (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      device_type TEXT NOT NULL,
+      manufacturer TEXT NOT NULL DEFAULT '',
+      model TEXT NOT NULL DEFAULT '',
+      location TEXT NOT NULL DEFAULT '',
+      protocol TEXT NOT NULL DEFAULT 'manual',
+      connection_state TEXT NOT NULL DEFAULT 'unconfigured',
+      safety_class TEXT NOT NULL DEFAULT 'review_required',
+      metadata_json TEXT NOT NULL DEFAULT '{}',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_world_devices_owner_updated
+      ON world_devices(user_id, updated_at DESC);
+    CREATE TABLE IF NOT EXISTS world_device_work_orders (
+      id TEXT PRIMARY KEY,
+      device_id TEXT NOT NULL,
+      user_id INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      symptom TEXT NOT NULL,
+      status TEXT NOT NULL,
+      diagnosis TEXT NOT NULL DEFAULT '',
+      proposed_code TEXT NOT NULL DEFAULT '',
+      approval_state TEXT NOT NULL DEFAULT 'not_requested',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      FOREIGN KEY (device_id) REFERENCES world_devices(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_world_device_work_owner
+      ON world_device_work_orders(user_id, updated_at DESC);
+
     CREATE TABLE IF NOT EXISTS world_prefs (
       user_id INTEGER PRIMARY KEY,
       prefs_json TEXT NOT NULL DEFAULT '{}',
