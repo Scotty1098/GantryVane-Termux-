@@ -136,7 +136,6 @@ export function mountRecordingStudio(root) {
       recorder.onerror = () => { status.textContent = "The recording encountered an error."; releaseStream(); };
       recorder.onstop = () => {
         clearInterval(timer);
-        if (recorder.state === "recording") elapsed += Date.now() - startedAt;
         const blob = new Blob(chunks, { type: recorder.mimeType || (mode === "video" ? "video/webm" : "audio/webm") });
         if (blob.size) {
           const url = URL.createObjectURL(blob);
@@ -184,7 +183,10 @@ export function mountRecordingStudio(root) {
     }
   });
   stop.addEventListener("click", () => {
-    if (recorder && recorder.state !== "inactive") recorder.stop();
+    if (recorder && recorder.state !== "inactive") {
+      if (recorder.state === "recording") elapsed += Date.now() - startedAt;
+      recorder.stop();
+    }
   });
   root.querySelectorAll("[data-mode]").forEach(button => button.addEventListener("click", () => {
     if (recorder && recorder.state !== "inactive") return;
