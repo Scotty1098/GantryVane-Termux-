@@ -1190,11 +1190,18 @@ function organizationPortalPage() {
       title: "Local Law Enforcement",
       intro: "A community-facing demonstration for public safety information, agency directories, prevention resources, and non-emergency service guidance.",
       sections: [
-        ["Agency directory", "Provide a directory of participating local, county, tribal, and state law-enforcement agencies after their details are independently verified."],
+        ["Nationwide agency directory", "Browse municipal police departments, county and parish sheriff offices, tribal agencies, campus police, and state police across all 50 states. Confirm each listing against the agency's own website before relying on contact details."],
+        ["Find agencies by county or city", "Choose a state, then narrow your search by county, parish, city, or agency name using the linked public directories. Coverage and listing freshness vary by source."],
         ["Community resources", "Share public safety education, community events, prevention resources, and official public announcements."],
-        ["Public service requests", "Explain how residents can reach official non-emergency channels or request public records. For emergencies, contact 911 directly."]
+        ["Public service requests", "Use the agency's verified official website for non-emergency contacts and public-records requests. For emergencies, contact 911 directly."]
       ],
-      links: [["Nevada Department of Public Safety", "https://dps.nv.gov/"], ["Nevada State Police", "https://nhp.nv.gov/"]]
+      links: [
+        ["USA.gov — State & Local Government", "https://www.usa.gov/state-local-governments"],
+        ["Police1 — National Law Enforcement Directory", "https://www.police1.com/law-enforcement-directory/"],
+        ["Discover Policing — Agency Directory", "https://www.discoverpolicing.org/explore-the-field/search-the-agency-directory/"],
+        ["Nevada Department of Public Safety", "https://dps.nv.gov/"],
+        ["Nevada State Police", "https://nhp.nv.gov/"]
+      ]
     },
     "NASA": {
       eyebrow: "SPACE SCIENCE · PUBLIC RESEARCH DEMO",
@@ -1233,6 +1240,21 @@ function organizationPortalPage() {
         <p>${portal.intro}</p>
         <p class="muted"><strong>Independent demonstration:</strong> GANTRYVANE is not an official portal for ${selectedOrganization}, is not endorsed by or affiliated with that organization, and does not connect to its internal systems. Do not enter government, military, law-enforcement, NASA, or SpaceX credentials here.</p>
       </section>
+      ${selectedOrganization === "Local Law Enforcement" ? `
+        <section class="workspace-card" aria-labelledby="agencyDirectoryHeading">
+          <h3 id="agencyDirectoryHeading">Browse by state, county, or city</h3>
+          <p>Select a state to organize your search. Then use the national agency directories and official state/local government resources below to locate the correct department.</p>
+          <label for="lawEnforcementState">State</label>
+          <select id="lawEnforcementState">
+            <option value="">Choose a state</option>
+            ${["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming"].map(state => `<option value="${state}" ${state === "Nevada" ? "selected" : ""}>${state}</option>`).join("")}
+          </select>
+          <label for="lawEnforcementLocality">County, parish, city, or agency name (optional)</label>
+          <input id="lawEnforcementLocality" type="text" maxlength="100" placeholder="e.g. Lyon County or Fernley">
+          <p id="lawEnforcementDirectoryHint" class="muted" aria-live="polite">Selected state: Nevada. Check county and city jurisdiction before contacting an agency.</p>
+          <p class="muted">Directory listings are independent reference sources, not official government endorsements. Verify phone numbers, jurisdiction, and services on the agency's official website. Do not submit sensitive case details through this demo.</p>
+        </section>
+      ` : ""}
       <h2>Explore this portal</h2>
       <div class="cards">
         ${portal.sections.map(section => `
@@ -1261,6 +1283,21 @@ function organizationPortalPage() {
       </section>
     </main>
   `;
+  const statePicker = document.getElementById("lawEnforcementState");
+  const localityInput = document.getElementById("lawEnforcementLocality");
+  const directoryHint = document.getElementById("lawEnforcementDirectoryHint");
+  if (statePicker && directoryHint) {
+    const updateDirectoryHint = () => {
+      const state = statePicker.value || "No state selected";
+      const locality = localityInput ? localityInput.value.trim() : "";
+      directoryHint.textContent = "Selected state: " + state +
+        (locality ? " · Search area: " + locality : "") +
+        ". Use the public directories below and verify the agency's official contact page.";
+    };
+    statePicker.addEventListener("change", updateDirectoryHint);
+    if (localityInput) localityInput.addEventListener("input", updateDirectoryHint);
+    updateDirectoryHint();
+  }
 }
 
 async function agencyAccessPage() {
