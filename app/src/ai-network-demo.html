@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#06111e">
+<meta name="description" content="GANTRYVANE connected AI ecosystem demonstration.">
+<title>GANTRYVANE — Connected AI Ecosystem Demo</title>
+<style>
+:root{color-scheme:dark;--bg:#06111e;--panel:#0b1e30;--line:#21445d;--cyan:#55dfff;--muted:#a5bacb;--green:#5be0a5}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#123b52,transparent 40%),var(--bg);color:#f0f8ff;font:15px/1.55 system-ui,sans-serif}.wrap{max-width:1160px;margin:auto;padding:24px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:12px 0 20px}.brand{font-weight:850;letter-spacing:.12em}.pill,.status{border:1px solid #775b2a;color:#ffd98a;border-radius:99px;padding:6px 11px;font-size:11px;letter-spacing:.1em}.hero{padding:58px 0 30px}.eyebrow{color:var(--cyan);letter-spacing:.18em;font-size:11px;font-weight:800}.hero h1{font-size:clamp(38px,6vw,68px);line-height:1.04;max-width:850px;margin:12px 0}.muted,p{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}.card,.panel{background:#0a1b2b;border:1px solid var(--line);border-radius:14px;padding:19px}.agent{min-height:185px;position:relative}.agent h3{margin:4px 0 2px}.role{color:var(--cyan);font-size:12px}.state{display:inline-block;margin-top:13px;border-radius:6px;padding:5px 8px;background:#332719;color:#ffda93;font-size:11px}.state.live{background:#103627;color:#8df0bd}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}.node{display:flex;align-items:center;gap:10px;margin:10px 0;padding:12px;background:#0d2639;border:1px solid #1b4259;border-radius:9px}.dot{width:9px;height:9px;background:var(--cyan);border-radius:50%;box-shadow:0 0 14px #55dfff}.btn{background:var(--cyan);border:0;border-radius:8px;color:#04131f;font-weight:800;padding:12px 16px;cursor:pointer}.btn:disabled{opacity:.5;cursor:wait}textarea{width:100%;min-height:95px;background:#061421;color:#f4fbff;border:1px solid var(--line);border-radius:8px;padding:12px;font:inherit}.log{min-height:150px;max-height:300px;overflow:auto;background:#061421;border:1px solid var(--line);padding:13px;border-radius:8px;font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap}.links{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}.links a{color:var(--cyan)}footer{padding:30px 0;color:var(--muted);font-size:12px}@media(max-width:760px){.grid{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.wrap{padding:17px}}@media(max-width:480px){.grid{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body><div class="wrap">
+<header class="top"><div class="brand">GANTRYVANE <span style="color:var(--cyan)">/ AI NETWORK</span></div><span class="pill">SIMULATED CONNECTIONS · DEMO MODE</span></header>
+<section class="hero"><div class="eyebrow">ONE ECOSYSTEM · SIX COLLABORATING AGENTS</div><h1>Intelligence connected across Personal AI and AI World.</h1><p>Explore how the GANTRYVANE collaboration hub can coordinate specialist agents, route work between products and keep the user in control.</p></section>
+<section><div class="eyebrow">AGENT NETWORK</div><h2>Six specialist agents</h2><div class="grid" id="agents">
+<article class="card agent"><div class="role">GENERAL REASONING</div><h3>ChatGPT</h3><p>Planning, reasoning and coordination.</p><span class="state">SIMULATED</span></article>
+<article class="card agent"><div class="role">INDEPENDENT ANALYSIS</div><h3>Grok Bot</h3><p>Challenges assumptions and offers a second perspective.</p><span class="state">SIMULATED</span></article>
+<article class="card agent"><div class="role">ORCHESTRATION</div><h3>VANE</h3><p>Routes tasks, tracks work and coordinates reviews.</p><span class="state">SIMULATED</span></article>
+<article class="card agent"><div class="role">WORLD INTERACTION</div><h3>Virtual Reality Bots</h3><p>Supports AI World environments and simulation workflows.</p><span class="state">SIMULATED</span></article>
+<article class="card agent"><div class="role">ENGINEERING</div><h3>Antigravity</h3><p>Code analysis, implementation planning and engineering review.</p><span class="state">SIMULATED</span></article>
+<article class="card agent"><div class="role">RESEARCH</div><h3>Google Gemini</h3><p>Research synthesis and multimodal analysis.</p><span class="state">SIMULATED</span></article>
+</div></section>
+<section class="two"><article class="panel"><div class="eyebrow">CONNECTED PRODUCTS</div><h2>Shared collaboration layer</h2><div class="node"><span class="dot"></span><div><b>GANTRY Personal AI</b><div class="muted">User requests · memory with permission · personal workspace</div></div></div><div class="node"><span class="dot"></span><div><b>VANE Collaboration Hub</b><div class="muted">Task routing · agent results · audit trail · human review</div></div></div><div class="node"><span class="dot"></span><div><b>GANTRY AI World</b><div class="muted">Research environments · simulations · engineering workspaces</div></div></div><p>Product services and databases remain separate; the hub represents a permission-scoped API connection.</p></article>
+<article class="panel"><div class="eyebrow">TRY A WORKFLOW</div><h2>Run a demo task</h2><p>Enter a harmless task and watch the six simulated agents contribute separate perspectives.</p><textarea id="task">Design a safe research workflow for testing a new robotics concept inside GANTRY AI World, with Personal AI coordinating the team.</textarea><div class="links"><button class="btn" id="run">Run collaboration demo</button><span class="muted" id="runState">No task running</span></div></article></section>
+<section class="panel" style="margin-top:14px"><div class="eyebrow">LIVE DEMONSTRATION LOG</div><h2>Agent handoffs and review</h2><div class="log" id="log" aria-live="polite">Awaiting a demo task…</div><p class="muted">This demonstration generates illustrative agent activity locally. It does not contact external AI providers, access private accounts, or perform actions in AI World.</p></section>
+<div class="links"><a href="/personal-ai-demo.html">← Personal AI presentation</a><a href="/">Open Personal AI app ↗</a></div>
+<footer>GANTRYVANE · Connected AI Ecosystem Demonstration · All six agent connections shown here are simulated, not live integrations.</footer>
+</div>
+<script>
+const roles=[
+["VANE","Creates a scoped task plan and routes work to the specialist agents."],
+["ChatGPT","Builds a structured solution with assumptions, steps and success criteria."],
+["Grok Bot","Challenges the proposal and identifies overlooked risks."],
+["Google Gemini","Adds research questions, evidence needs and multimodal opportunities."],
+["Antigravity","Reviews engineering feasibility, interfaces and test coverage."],
+["Virtual Reality Bots","Maps the work into AI World simulation and validation activities."],
+["VANE","Combines the perspectives and returns the result for human review."]
+];
+const log=document.querySelector("#log"),button=document.querySelector("#run"),state=document.querySelector("#runState");
+button.addEventListener("click",async()=>{const task=document.querySelector("#task").value.trim();if(!task){state.textContent="Enter a task first";return}button.disabled=true;log.textContent="";state.textContent="Running simulated collaboration…";const add=(s)=>{log.textContent+=s+"\n";log.scrollTop=log.scrollHeight};add("TASK RECEIVED BY GANTRY PERSONAL AI");add("Context scope: user-entered task only · external actions disabled");for(let i=0;i<roles.length;i++){const [name,work]=roles[i];add("→ "+name+" · "+work);await new Promise(resolve=>setTimeout(resolve,380))}add("✓ VANE: perspectives consolidated; awaiting user approval.");add("AUDIT: demo_task_created · agent_handoffs_simulated · review_required");state.textContent="Demo complete · human review required";button.disabled=false});
+</script></body></html>
