@@ -204,3 +204,50 @@ test("provider authentication failures return sanitized errors without echoing s
     }
   });
 });
+
+test("provider connection tests are blocked before provider execution when authentication fails", async () => {
+  await withCleanProviderEnv(async () => {
+    const originalFetch = global.fetch;
+    let networkCalls = 0;
+    try {
+      process.env.XAI_API_KEY = "unit-test-xai-secret";
+      process.env.XAI_MODEL = "unit-test-grok-model";
+      global.fetch = async () => {
+        networkCalls += 1;
+        throw new Error("Provider must not be called for an unauthenticated request");
+      };
+
+      const routes = new Map();
+      const app = {
+        get(path, ...handlers) { routes.set("GET " + path, handlers); },
+        post(path, ...handlers) { routes.set("POST " + path, handlers); }
+      };
+      registerCollaborationRoutes(app, {
+        db: { run() {} },
+        save() {},
+        queryOne() { return null; },
+        queryAll() { return []; },
+        authenticate(_req, res) {
+          res.status(401).json({ success: false, error: "Authentication required" });
+        },
+        rateLimit() { return (_req, _res, next) => next(); }
+      });
+
+      const handlers = routes.get("POST /api/personal-ai/collaboration/agents/:id/test");
+      const req = { params: { id: "grok" }, body: {} };
+      const res = {
+        statusCode: 200,
+        payload: null,
+        status(code) { this.statusCode = code; return this; },
+        json(body) { this.payload = body; return this; }
+      };
+      await handlers[0](req, res, () => handlers[1](req, res, () => handlers[2](req, res)));
+
+      assert.equal(res.statusCode, 401);
+      assert.equal(res.payload.error, "Authentication required");
+      assert.equal(networkCalls, 0);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+});
