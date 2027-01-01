@@ -77,6 +77,7 @@ import { WorldDeviceSupport, type WorldXRSession } from './WorldDeviceSupport'
 import { WorldPrinterSupport } from './WorldPrinterSupport'
 import { SolarSystem3D } from './SolarSystem3D'
 import { PathfinderShip3D } from './PathfinderShip3D'
+import { PathfinderInterior3D } from './PathfinderInterior3D'
 
 type ViewId = 'village' | 'region' | 'globe' | 'space'
 type SpaceTab = 'solar' | 'other' | 'galaxies' | 'ship' | 'systems'
@@ -2661,7 +2662,9 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
                   return <article className="card stack" style={{border:'1px solid #328bc4',background:'linear-gradient(145deg,#0d2741,#07111f)'}}>
                     <div className="row" style={{justifyContent:'space-between',alignItems:'center'}}><strong>{deck.name}</strong><span className="chip">Assigned crew: {deck.crew}</span></div>
                     <p style={{margin:0}}>{deck.desc}</p>
-                    <div className="grid" style={{gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:'.55rem'}}>
+                    <PathfinderInterior3D deck={deck.name} />
+                    <p className="muted">Drag the 3D room preview to look around. Station controls below open crew briefings.</p>
+                    <div className="grid style={{gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:'.55rem'}}>
                       {deck.stations.map((station,index)=><button className="tab" key={station} onClick={()=>{setGantryGuideOpen(true);setGantryGuideReply(`Pathfinder ${deck.name}: ${station} selected. ${deck.crew} will provide a simulated briefing. No real spacecraft systems are being controlled.`);setStatus(`Opened ${station} on the Pathfinder.`)}}><span style={{display:'block',fontSize:'1.35rem',color:'#7dd3fc'}}>{['◈','⌁','✧'][index]}</span>{station}</button>)}
                     </div>
                     <button className="primary" onClick={()=>{setGantryGuideOpen(true);setGantryGuideReply(`Welcome to the ${deck.name}. ${deck.crew} are assigned here. I can explain the stations and prepare a simulated ship activity.`)}}>Request {deck.crew} briefing</button>
