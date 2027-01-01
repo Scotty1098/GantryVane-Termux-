@@ -13,6 +13,19 @@ ARIA_OPENAI_MODEL=gpt-4.1-mini
 ARIA_AUTONOMY_ENABLED=true
 ```
 
+Optional specialist providers (enable only when their credentials are configured in the isolated demo host):
+
+```env
+ARIA_GROK_ENABLED=true
+XAI_API_KEY=<server-side secret>
+ARIA_GROK_MODEL=grok-3-mini
+ARIA_GEMINI_ENABLED=true
+GEMINI_API_KEY=<server-side secret>
+ARIA_GEMINI_MODEL=gemini-2.5-flash
+```
+
+Grok and Gemini use their OpenAI-compatible chat-completions endpoints through trusted server clients. Vanecompiler remains adapter-injection-only until its supported API contract is supplied; the runtime does not guess its endpoint or protocol. Enabled specialist identities are provided through the trusted `ariaAgentDirectory` startup option. Each specialist gets a separate inbox worker and cannot use Aria's tools by default. Specialist workers start only when `ARIA_AUTONOMY_ENABLED=true`.
+
 Optional worker supervision:
 
 ```env
@@ -53,7 +66,7 @@ The result endpoint reads only the inbox associated with the authenticated accou
 
 ## Specialist agents and permissions
 
-Specialist identities must be supplied by trusted server configuration through the `ariaAgentDirectory` startup option. Each enabled entry needs an `agentId` and `providerId`; provider readiness is checked before dispatch. Registering an identity does not connect the provider or execute its tasks.
+Specialist identities must be supplied by trusted server configuration through the `ariaAgentDirectory` startup option. Each enabled entry needs an `agentId` and `providerId`; provider readiness is checked before dispatch. Registering an identity does not connect the provider or execute its tasks. When an enabled provider client and matching agent route are both present, the host starts an isolated specialist worker that consumes only that agent's inbox and sends correlated results back to Aria. Specialist agents receive no tool definitions by default.
 
 Capability invocation defaults to denied. The host must explicitly inject an authorization callback before granting an agent access to a capability. GitHub writes remain behind the existing approval gate.
 
