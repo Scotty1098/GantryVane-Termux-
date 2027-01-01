@@ -36,7 +36,7 @@ test('worker is disabled unless explicitly enabled by host configuration', () =>
 
 test('worker processes only claimed messages addressed to Aria', async () => {
   const store = storeWith([
-    { id: 'task-1', from: 'chatgpt', to: 'aria', body: 'Review PR' },
+    { id: 'task-1', from: 'user-42', to: 'aria', body: 'Review PR' },
     { id: 'task-2', from: 'grok', to: 'other-agent', body: 'Not for Aria' }
   ]);
   const events = [];
@@ -45,6 +45,7 @@ test('worker processes only claimed messages addressed to Aria', async () => {
     runAgentTurn: async (message, context) => {
       assert.equal(message.id, 'task-1');
       assert.equal(context.agentId, 'aria');
+      assert.equal(context.userId, '42');
       assert.equal(context.autonomyMode, 'background');
       return { summary: 'Reviewed safely' };
     },
@@ -57,7 +58,7 @@ test('worker processes only claimed messages addressed to Aria', async () => {
   assert.equal(worker.status().health, 'healthy');
   assert.equal(events[0].type, 'task_completed');
   assert.equal(store.queue[2].kind, 'result');
-  assert.equal(store.queue[2].to, 'chatgpt');
+  assert.equal(store.queue[2].to, 'user-42');
   assert.equal(store.queue[2].correlationId, 'task-1');
 });
 
