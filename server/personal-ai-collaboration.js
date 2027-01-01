@@ -342,6 +342,17 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
     });
   });
 
+  app.get("/api/personal-ai/collaboration/tasks", authenticate, (req, res) => {
+    const requestedLimit = Number(req.query.limit || 20);
+    const limit = Number.isSafeInteger(requestedLimit) ? Math.max(1, Math.min(50, requestedLimit)) : 20;
+    const tasks = queryAll(
+      db,
+      "SELECT id, task, status, created_at FROM personal_ai_collaboration_tasks WHERE user_id = ? ORDER BY id DESC LIMIT ?",
+      [req.user.id, limit]
+    );
+    res.json({ success: true, tasks });
+  });
+
   app.get("/api/personal-ai/collaboration/tasks/:id", authenticate, (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ success: false, error: "Invalid task ID" });
