@@ -22,11 +22,12 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
     );
     const nowMs = Date.now();
     const isFree = !row || row.plan_code === "world_free";
+    const storedPlan = row ? getAIWorldPlan(row.plan_code) : null;
     const periodValid = !row || row.current_period_end == null || Number(row.current_period_end) > nowMs;
-    const statusValid = isFree || row.status === "active" || row.status === "trialing";
+    const statusValid = isFree || (Boolean(storedPlan) && (row.status === "active" || row.status === "trialing"));
     const effectivePlan = isFree || !periodValid || !statusValid
       ? getAIWorldPlan("world_free")
-      : getAIWorldPlan(row.plan_code);
+      : storedPlan;
     const plan = effectivePlan || getAIWorldPlan("world_free");
 
     res.json({
