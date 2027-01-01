@@ -155,6 +155,24 @@ export function bindCollaborationPanel() {
       if (run.error) card.appendChild(node("p", run.error, "gantry-small"));
       target.appendChild(card);
     }
+    if (detail.messages?.length) {
+      target.appendChild(node("h3", "Agent handoffs"));
+      for (const message of detail.messages) {
+        const handoff = node("article", undefined, "gantry-panel");
+        handoff.append(
+          node("p", pretty(message.fromAgentId) + " → " + pretty(message.toAgentId), "gantry-small"),
+          node("p", message.content)
+        );
+        target.appendChild(handoff);
+      }
+    }
+    if (detail.auditTrail?.length) {
+      target.appendChild(node("h3", "Collaboration audit trail"));
+      for (const entry of detail.auditTrail) {
+        const details = entry.details && typeof entry.details === "object" ? JSON.stringify(entry.details) : "{}";
+        target.appendChild(node("p", pretty(entry.event) + " · " + (entry.createdAt || "") + " · " + details, "gantry-small"));
+      }
+    }
     if (detail.reviews?.length) {
       const review = detail.reviews[detail.reviews.length - 1];
       target.appendChild(node("p", "Your final review: " + pretty(review.decision) + (review.notes ? " — " + review.notes : ""), "gantry-small"));
