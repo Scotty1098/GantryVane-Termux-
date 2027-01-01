@@ -98,11 +98,51 @@ function createAriaChangeReviewGate({ executeApprovedChange = null, audit = () =
     return Object.freeze({ ok: true, proposal: snapshot(proposal) });
   }
 
+  function detectConflicts(proposalId) {
+    const proposal = proposals.get(proposalId);
+    if (!proposal) return Object.freeze({ ok: false, status: 'proposal_not_found' });
+    const conflicts = [...proposals.values()]
+      .filter(other => other.id !== proposal.id && other.branch === proposal.branch &&
+        other.path === proposal.path && other.status !== 'rejected' && other.status !== 'applied')
+      .map(other => Object.freeze({
+        proposalId: other.id,
+        author: other.author,
+        status: other.status,
+        sameContent: other.content === proposal.content
+      }));
+    return Object.freeze({ ok: true, proposalId, conflicts: Object.freeze(conflicts),
+      hasConflicts: conflicts.length > 0 });
+  }
+
+  function compareProposals(proposalIds) {
+    if (!Array.isArray(proposalIds) || proposalIds.length < 2 || proposalIds.length > 12 ||
+        new Set(proposalIds).size !== proposalIds.length) {
+      throw new TypeError('proposalIds must contain 2 to 12 unique IDs');
+    }
+    const selected = proposalIds.map(id => proposals.get(id));
+    if (selected.some(item => !item)) return Object.freeze({ ok: false, status: 'proposal_not_found' });
+    const paths = new Set(selected.map(item => item.path));
+    return Object.freeze({
+      ok: true,
+      sameTarget: paths.size === 1 && selected.every(item => item.branch === selected[0].branch),
+      proposals: Object.freeze(selected.map(item => Object.freeze({
+        id: item.id, author: item.author, branch: item.branch, path: item.path,
+        status: item.status,
+        contentHash: crypto.createHash('sha256').update(item.content).digest('hex'),
+        content: item.content
+      })))
+    });
+  }
+
   function prepareApproval(proposalId, { requiredReviewers = 2 } = {}) {
     const proposal = proposals.get(proposalId);
     if (!proposal) return Object.freeze({ ok: false, status: 'proposal_not_found' });
     if (!Number.isInteger(requiredReviewers) || requiredReviewers < 1 || requiredReviewers > 12) {
       throw new TypeError('requiredReviewers must be between 1 and 12');
+    }
+    const conflictReport = detectConflicts(proposalId);
+    if (conflictReport.hasConflicts) {
+      return Object.freeze({ ok: false, status: 'proposal_conflict', conflicts: conflictReport.conflicts });
     }
     const substantive = proposal.reviews.filter(item => item.verdict !== 'abstain');
     const changesRequested = substantive.some(item => item.verdict === 'request_changes');
@@ -177,7 +217,7 @@ function createAriaChangeReviewGate({ executeApprovedChange = null, audit = () =
     return proposal ? snapshot(proposal) : null;
   }
 
-  return Object.freeze({ propose, stageAgentPatch, recordReview, prepareApproval, approveAndApply, reject, get });
+  return Object.freeze({ propose, stageAgentPatch, recordReview, detectConflicts, compareProposals, prepareApproval, approveAndApply, reject, get });
 }
 
 module.exports = { createAriaChangeReviewGate, MAX_PATCH_CHARS, STATUSES };
