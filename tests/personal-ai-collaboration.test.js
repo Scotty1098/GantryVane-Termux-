@@ -465,3 +465,47 @@ test("Antigravity adapter uses managed Interactions API with restricted read-onl
     }
   });
 });
+
+test("authenticated provider connection test verifies a live response without exposing output", async () => {
+  await withCleanAgentEnv(async () => {
+    const originalFetch = global.fetch;
+    const routes = new Map();
+    const app = { get() {}, post(path, ...handlers) { routes.set("POST " + path, handlers); } };
+    const db = { run() {} };
+    const response = () => ({
+      statusCode: 200, payload: null,
+      status(code) { this.statusCode = code; return this; },
+      json(body) { this.payload = body; return this; }
+    });
+    try {
+      process.env.GANTRY_AGENT_REGISTRY_JSON = JSON.stringify([
+        { id: "connection-agent", name: "Connection Agent", adapter: "openai-compatible",
+          apiKeyEnv: "GANTRY_AGENT_A_API_KEY", modelEnv: "GANTRY_AGENT_A_MODEL", prompt: "Reply exactly as requested." }
+      ]);
+      process.env.GANTRY_AGENT_A_API_KEY = "unit-test-key";
+      process.env.GANTRY_AGENT_A_MODEL = "unit-test-model";
+      global.fetch = async () => new Response(JSON.stringify({
+        id: "chatcmpl-connection-test", object: "chat.completion", created: 1, model: "unit-test-model",
+        choices: [{ index: 0, message: { role: "assistant", content: "GANTRY_CONNECTION_OK" }, finish_reason: "stop" }]
+      }), { status: 200, headers: { "content-type": "application/json" } });
+      registerCollaborationRoutes(app, {
+        db, save: () => {}, queryOne: () => null, queryAll: () => [],
+        authenticate: (_req, _res, next) => next(),
+        rateLimit: () => (_req, _res, next) => next()
+      });
+      const handlers = routes.get("POST /api/personal-ai/collaboration/agents/:id/test");
+      assert.equal(handlers.length, 3);
+      const req = { params: { id: "connection-agent" }, body: {}, user: { id: 41 } };
+      const res = response();
+      handlers[0](req, res, () => handlers[1](req, res, () => handlers[2](req, res)));
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.payload.status, "verified_for_this_request");
+      assert.equal(res.payload.success, true);
+      assert.equal(Object.hasOwn(res.payload, "output"), false);
+      assert.equal(JSON.stringify(res.payload).includes("unit-test-key"), false);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+});
