@@ -87,9 +87,9 @@ async function runAgent(agent, task, priorRuns = []) {
 
 function detectDisagreementSignals(runs = []) {
   const patterns = [
-    { label: "explicit_disagreement", regex: /\\b(disagree|disagreement|contradict(?:s|ion|ory)?|conflict(?:s|ing)?)\\b/i },
-    { label: "qualification_or_correction", regex: /\\b(however|incorrect|inaccurate|not supported|unsupported claim|cannot conclude)\\b/i },
-    { label: "evidence_gap", regex: /\\b(insufficient evidence|evidence gap|unverified|needs verification)\\b/i }
+    { label: "explicit_disagreement", regex: /\b(disagree|disagreement|contradict(?:s|ion|ory)?|conflict(?:s|ing)?)\b/i },
+    { label: "qualification_or_correction", regex: /\b(however|incorrect|inaccurate|not supported|unsupported claim|cannot conclude)\b/i },
+    { label: "evidence_gap", regex: /\b(insufficient evidence|evidence gap|unverified|needs verification)\b/i }
   ];
   return runs
     .filter(run => run.status === "completed" && typeof run.output === "string")
@@ -105,7 +105,7 @@ function buildCollaborationSynthesis(runs = []) {
     status: completed.length ? "ready_for_human_review" : "no_agent_output",
     method: "attributed_combination_with_keyword_signal_screen",
     summary: completed.length
-      ? completed.map(run => run.agentName + ":\\n" + run.output).join("\\n\\n---\\n\\n")
+      ? completed.map(run => run.agentName + ":\n" + run.output).join("\n\n---\n\n")
       : "No agent produced a response.",
     contributions: completed.map(run => ({ agentId: run.agentId, agentName: run.agentName })),
     unavailableAgents: runs.filter(run => run.status === "unavailable").map(run => run.agentName),
