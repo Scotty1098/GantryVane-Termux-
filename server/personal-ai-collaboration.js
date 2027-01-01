@@ -20,6 +20,33 @@ const DEFAULT_AGENTS = [
     baseUrlEnv: "GANTRY_AGENT_B_BASE_URL",
     prompt: "Critique the task, identify omissions and risks, and propose improvements."
   },
+  {
+    id: "agent-coder",
+    name: "GANTRY Coder",
+    role: "software developer",
+    apiKeyEnv: "GANTRY_CODER_API_KEY",
+    modelEnv: "GANTRY_CODER_MODEL",
+    baseUrlEnv: "GANTRY_CODER_BASE_URL",
+    prompt: "Act as a careful software engineer. Propose implementation steps, tests, and security considerations. Do not claim code was changed or tests were run."
+  },
+  {
+    id: "agent-engineer",
+    name: "GANTRY Engineer",
+    role: "systems engineer",
+    apiKeyEnv: "GANTRY_ENGINEER_API_KEY",
+    modelEnv: "GANTRY_ENGINEER_MODEL",
+    baseUrlEnv: "GANTRY_ENGINEER_BASE_URL",
+    prompt: "Analyze system architecture, reliability, interfaces, constraints, and failure modes. Propose verifiable engineering improvements."
+  },
+  {
+    id: "agent-strategist",
+    name: "GANTRY Strategist",
+    role: "planning strategist",
+    apiKeyEnv: "GANTRY_STRATEGIST_API_KEY",
+    modelEnv: "GANTRY_STRATEGIST_MODEL",
+    baseUrlEnv: "GANTRY_STRATEGIST_BASE_URL",
+    prompt: "Develop practical strategy, milestones, dependencies, risks, and measurable outcomes. Distinguish assumptions from established facts."
+  },
 ];
 const MAX_AGENTS = 32;
 const ENV_NAME = /^[A-Z][A-Z0-9_]{1,127}$/;
@@ -123,10 +150,19 @@ function detectDisagreementSignals(runs = []) {
 }
 
 function getSynthesisConfig() {
-  const apiKey = String(process.env.GANTRY_SYNTHESIS_API_KEY || "").trim();
-  const model = String(process.env.GANTRY_SYNTHESIS_MODEL || "").trim();
-  const baseURL = String(process.env.GANTRY_SYNTHESIS_BASE_URL || "").trim();
-  return apiKey && model ? { apiKey, model, baseURL: baseURL || undefined } : null;
+  const dedicatedKey = String(process.env.GANTRY_SYNTHESIS_API_KEY || "").trim();
+  const dedicatedModel = String(process.env.GANTRY_SYNTHESIS_MODEL || "").trim();
+  const dedicatedBaseURL = String(process.env.GANTRY_SYNTHESIS_BASE_URL || "").trim();
+  if (dedicatedKey && dedicatedModel) {
+    return { apiKey: dedicatedKey, model: dedicatedModel, baseURL: dedicatedBaseURL || undefined };
+  }
+  const geminiKey = String(process.env.GEMINI_API_KEY || "").trim();
+  if (!geminiKey) return null;
+  return {
+    apiKey: geminiKey,
+    model: String(process.env.GEMINI_MODEL || "").trim() || DEFAULT_GEMINI_MODEL,
+    baseURL: GEMINI_BASE_URL
+  };
 }
 
 async function runSynthesisAgent(task, runs, fallback, timeoutMs = 30000) {
