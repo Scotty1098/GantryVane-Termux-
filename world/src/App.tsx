@@ -51,6 +51,7 @@ import { VillageGov } from './modules/VillageGov'
 import { WorldHub } from './modules/WorldHub'
 import { AgentRelayPage } from './modules/AgentRelayPage'
 import { PlansPage } from './modules/PlansPage'
+import { AIWorldMembershipPage } from './modules/AIWorldMembershipPage'
 import { PrivacyPage } from './modules/PrivacyPage'
 import { SecurityCenter } from './modules/SecurityCenter'
 import { SettingsPage } from './modules/SettingsPage'
@@ -199,6 +200,7 @@ export default function App() {
     if (route === 'notes') return <NotesHub />
     if (route === 'village-gov') return <VillageGov />
     if (route === 'plans') return <PlansPage />
+    if (route === 'ai-world-membership') return <AIWorldMembershipPage />
     if (route === 'team') return <TeamReview />
     if (route === 'privacy') return <PrivacyPage />
     if (route === 'settings') {
