@@ -583,6 +583,25 @@ export async function renderPersonalAI(app, profile = {}) {
         return;
       }
 
+      // Route explicit SMS requests with a phone number into the Phone workspace.
+      // The user still reviews the draft and presses Send in their messaging app.
+      const smsRequest = value.match(/\\b(?:text|sms|message)\\s+(?:to\\s+)?(\\+?[0-9][0-9(). -]{5,}[0-9])\\s+(?:saying|that says|:|,)?\\s*(.+)$/i);
+      if (smsRequest) {
+        const recipient = smsRequest[1].trim();
+        const draft = smsRequest[2].trim();
+        if (/^[+0-9() .-]{7,24}$/.test(recipient) && draft) {
+          document.querySelector("#gantryTextNumber").value = recipient;
+          document.querySelector("#gantryTextMessage").value = draft;
+          document.querySelector("#gantryTextStatus").textContent = "Draft prepared from your chat request. Review it and tap Review in Messages; you must press Send there.";
+          const reply = "I've prepared that text in GANTRY Phone. Please review the recipient and message, then tap Review in Messages and press Send on your device.";
+          addMessage("assistant", reply, aiName);
+          speak(reply, voiceReplies);
+          status.textContent = "Text draft ready for your review.";
+          showTab("phone");
+          return;
+        }
+      }
+
       const timerReply = await timerController.handleVoiceOrChat(value);
       if (timerReply) {
         addMessage("assistant", timerReply, aiName);
