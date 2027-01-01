@@ -40,6 +40,21 @@ function ensureWorldSchema(db, save) {
     );
     CREATE INDEX IF NOT EXISTS idx_world_research_user_updated
       ON world_research_records(user_id, updated_at DESC);
+    CREATE TABLE IF NOT EXISTS world_research_versions (
+      id TEXT PRIMARY KEY,
+      record_id TEXT NOT NULL,
+      user_id INTEGER NOT NULL,
+      version_number INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      change_note TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL,
+      UNIQUE(record_id, version_number),
+      FOREIGN KEY (record_id) REFERENCES world_research_records(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_research_versions_owner_record
+      ON world_research_versions(user_id, record_id, version_number DESC);
     CREATE TABLE IF NOT EXISTS world_prefs (
       user_id INTEGER PRIMARY KEY,
       prefs_json TEXT NOT NULL DEFAULT '{}',
