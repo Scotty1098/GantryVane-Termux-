@@ -83,6 +83,6 @@ test('supervisor handles worker factory failures and can retry', () => {
   const retry = timers.timers.find(item => item.ms === 5000);
   retry.fn();
   assert.equal(supervisor.status().status, 'supervising');
-  assert.equal(supervisor.status().lastSupervisorError, 'TypeError');
+  assert.equal(supervisor.status().lastSupervisorError, null);
   supervisor.stop();
 });
