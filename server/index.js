@@ -73,7 +73,7 @@ async function startServer(options = {}) {
   ensureAccessCardSchema(db, save);
   ensurePersonalAISchema(db, save);
   ensurePersonalDataSchema(db, save);
-  ensureNexusSchema(db);
+  ensureNexusSchema(db, save);
   ensureWorldSchema(db, save);
   ensureWorldKnowledgeSchema(db, save);
   ensureInvitationSchema(db, save);
