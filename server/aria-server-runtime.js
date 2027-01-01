@@ -95,7 +95,7 @@ function createAriaServerRuntime({
     githubBridge,
     isWriteApproved,
     agentDirectory,
-    capabilityDefinitions,
+    capabilityDefinitions: effectiveCapabilityDefinitions,
     authorizeCapability: authorizeCapabilityExecution,
     auditCapability,
     autonomyEnabled,
