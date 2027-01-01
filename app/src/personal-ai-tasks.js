@@ -43,6 +43,57 @@ export function bindTasksRemindersPanel() {
 
   let tasks = [];
   let reminders = [];
+  let notificationsEnabled = localStorage.getItem("gv_reminder_notifications_enabled") === "1";
+
+  async function getNotificationPlugin() {
+    if (!window.Capacitor?.isNativePlatform?.()) return null;
+    try {
+      const module = await import("@capacitor/local-notifications");
+      return module.LocalNotifications;
+    } catch {
+      return null;
+    }
+  }
+
+  function notificationId(reminderId) {
+    const id = 100000 + Number(reminderId);
+    return Number.isSafeInteger(id) && id > 100000 && id <= 2147483647 ? id : null;
+  }
+
+  async function scheduleReminderNotification(reminder, requestPermission = false) {
+    const plugin = await getNotificationPlugin();
+    if (!plugin || reminder.status !== "scheduled") return false;
+    const at = new Date(reminder.remind_at);
+    const id = notificationId(reminder.id);
+    if (!id || Number.isNaN(at.getTime()) || at.getTime() <= Date.now()) return false;
+
+    try {
+      let permission = await plugin.checkPermissions();
+      if (permission.display !== "granted" && requestPermission) {
+        permission = await plugin.requestPermissions();
+      }
+      if (permission.display !== "granted") return false;
+      await plugin.schedule({
+        notifications: [{
+          id,
+          title: "GANTRY reminder",
+          body: reminder.title,
+          schedule: { at },
+          extra: { reminderId: Number(reminder.id) }
+        }]
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function cancelReminderNotification(reminderId) {
+    const plugin = await getNotificationPlugin();
+    const id = notificationId(reminderId);
+    if (!plugin || !id) return;
+    try { await plugin.cancel({ notifications: [{ id }] }); } catch {}
+  }
 
   function report(message, isError = false) {
     status.textContent = message;
@@ -99,6 +150,39 @@ export function bindTasksRemindersPanel() {
     }
   }
 
+  const notificationButton = element("button", "Enable device notifications");
+  notificationButton.type = "button";
+  notificationButton.id = "gantryEnableReminderNotifications";
+  notificationButton.addEventListener("click", async () => {
+    notificationButton.disabled = true;
+    try {
+      const plugin = await getNotificationPlugin();
+      if (!plugin) {
+        report("Background reminder notifications require the installed Android app.", true);
+        return;
+      }
+      const permission = await plugin.requestPermissions();
+      if (permission.display !== "granted") {
+        report("Notification permission was not granted. Your reminders remain saved, but Android will not alert you.", true);
+        return;
+      }
+      notificationsEnabled = true;
+      localStorage.setItem("gv_reminder_notifications_enabled", "1");
+      let scheduled = 0;
+      for (const reminder of reminders) {
+        if (await scheduleReminderNotification(reminder)) scheduled += 1;
+      }
+      report(scheduled + " future reminder notification(s) scheduled on this device.");
+    } catch {
+      report("Could not enable device notifications. Your reminders remain saved.", true);
+    } finally {
+      notificationButton.disabled = false;
+    }
+  });
+  if (window.Capacitor?.isNativePlatform?.()) {
+    reminderList.before(notificationButton);
+  }
+
   function renderReminders() {
     reminderList.replaceChildren();
     if (!reminders.length) {
@@ -119,7 +203,7 @@ export function bindTasksRemindersPanel() {
         button.type = "button";
         button.addEventListener("click", async () => {
           button.disabled = true;
-          try { await request("/api/personal-ai/reminders/" + reminder.id, { method: "PATCH", body: JSON.stringify({ status: nextStatus }) }); await refresh(); report("Reminder updated."); }
+          try { await request("/api/personal-ai/reminders/" + reminder.id, { method: "PATCH", body: JSON.stringify({ status: nextStatus }) }); await cancelReminderNotification(reminder.id); await refresh(); report("Reminder updated."); }
           catch (error) { report(error.message, true); button.disabled = false; }
         });
         actions.appendChild(button);
@@ -128,7 +212,7 @@ export function bindTasksRemindersPanel() {
       remove.type = "button";
       remove.addEventListener("click", async () => {
         remove.disabled = true;
-        try { await request("/api/personal-ai/reminders/" + reminder.id, { method: "DELETE" }); await refresh(); report("Reminder deleted."); }
+        try { await request("/api/personal-ai/reminders/" + reminder.id, { method: "DELETE" }); await cancelReminderNotification(reminder.id); await refresh(); report("Reminder deleted."); }
         catch (error) { report(error.message, true); remove.disabled = false; }
       });
       actions.appendChild(remove);
@@ -148,6 +232,9 @@ export function bindTasksRemindersPanel() {
       reminders = Array.isArray(reminderResult.reminders) ? reminderResult.reminders : [];
       renderTasks();
       renderReminders();
+      if (notificationsEnabled) {
+        for (const reminder of reminders) await scheduleReminderNotification(reminder);
+      }
       report("Your tasks and reminder records are up to date. " +
         (reminderResult.delivery === "scheduled-record-only"
           ? "Reminder delivery is not active yet; these are saved schedules only."
@@ -189,7 +276,7 @@ export function bindTasksRemindersPanel() {
     try {
       const remindAt = data.get("remindAt");
       if (!remindAt) throw new Error("Choose a date and time for the reminder.");
-      await request("/api/personal-ai/reminders", {
+      const created = await request("/api/personal-ai/reminders", {
         method: "POST",
         body: JSON.stringify({
           title: String(data.get("title") || "").trim(),
@@ -197,9 +284,13 @@ export function bindTasksRemindersPanel() {
           taskId: data.get("taskId") ? Number(data.get("taskId")) : null
         })
       });
+      if (notificationsEnabled && created.reminder) {
+        const scheduled = await scheduleReminderNotification(created.reminder);
+        if (!scheduled) report("Reminder saved, but its Android notification could not be scheduled.");
+      }
       reminderForm.reset();
       await refresh();
-      report("Reminder saved. Device notification delivery is not enabled by this screen.");
+      if (!notificationsEnabled) report("Reminder saved. Enable device notifications to receive Android alerts while the app is closed.");
     } catch (error) { report(error.message, true); }
     finally { submit.disabled = false; }
   });
