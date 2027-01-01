@@ -12,7 +12,10 @@
     "postinstall": "node scripts/patch-zeroconf.mjs",
     "doctor": "node scripts/gantry-doctor.mjs",
     "agent:brief": "node scripts/gantry-agent-brief.mjs",
-    "phone:server": "bash scripts/start-phone-server.sh"
+    "phone:server": "bash scripts/start-phone-server.sh",
+    "vane:check": "node scripts/vanecompiler.mjs check",
+    "vane:build": "node scripts/vanecompiler.mjs build",
+    "test:vane": "node --test tests/vanecompiler.test.mjs"
   },
   "dependencies": {
     "@capacitor-community/bluetooth-le": "^9.0.0",
