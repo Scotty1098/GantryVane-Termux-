@@ -36,13 +36,13 @@ export async function prepareTimerAlerts() {
   }
 
   try {
-    const permission = await notifications.LocalNotifications.requestPermissions();
+    const permission = await notifications.LocalNotifications.checkPermissions();
     const granted = permission.display === "granted";
     return {
       background: granted,
       message: granted
         ? "Timer alerts can notify you even if the Android app is in the background."
-        : "Notification permission was not granted. Timer alerts will stay in-app only."
+        : "Background timer alerts are off until you enable device notifications in Tasks & Reminders."
     };
   } catch {
     return {
