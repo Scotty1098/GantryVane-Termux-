@@ -182,6 +182,35 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const [scienceRecords, setScienceRecords] = useState<Array<{id:string;destination:string;site:string;kind:'scan'|'sample';detail:string;at:string}>>(() => loadJson('gv-science-field-records', []))
   const [sharedResearchRecords, setSharedResearchRecords] = useState<Array<{id:string;type:string;title:string;payload:Record<string,unknown>;createdAt:number;updatedAt:number}>>([])
   const [researchSyncStatus, setResearchSyncStatus] = useState('Sign in to sync research records securely to your GANTRY account.')
+  const [reviewRecordId, setReviewRecordId] = useState('')
+  const [reviewVersions, setReviewVersions] = useState<Array<{id:string;version:number;title:string;payload:Record<string,unknown>;changeNote:string;createdAt:number}>>([])
+  const [reviewStatus, setReviewStatus] = useState('')
+  const loadResearchVersions = async (recordId:string) => {
+    const token=localStorage.getItem('gv_session_token')
+    if(!token){setReviewStatus('Sign in to review account-synced versions.');return}
+    try {
+      const response=await fetch(`/api/research/records/${encodeURIComponent(recordId)}/versions`,{headers:{Authorization:`Bearer ${token}`}})
+      const data=await response.json()
+      if(!response.ok)throw new Error(data.error||'Could not load version history.')
+      setReviewRecordId(recordId)
+      setReviewVersions(data.versions||[])
+      setReviewStatus(`Loaded ${(data.versions||[]).length} saved versions.`)
+    } catch(error) {setReviewStatus(error instanceof Error?error.message:'Version history unavailable.')}
+  }
+  const restoreResearchVersion = async (versionId:string) => {
+    const token=localStorage.getItem('gv_session_token')
+    if(!token||!reviewRecordId)return
+    try {
+      const response=await fetch(`/api/research/records/${encodeURIComponent(reviewRecordId)}/versions/${encodeURIComponent(versionId)}/restore`,{method:'POST',headers:{Authorization:`Bearer ${token}`}})
+      const data=await response.json()
+      if(!response.ok)throw new Error(data.error||'Could not restore version.')
+      setReviewStatus(`Restored as new version ${data.newVersion}; earlier versions remain available.`)
+      await loadResearchVersions(reviewRecordId)
+      const recordsResponse=await fetch('/api/research/records',{headers:{Authorization:`Bearer ${token}`}})
+      const recordsData=await recordsResponse.json()
+      if(recordsResponse.ok)setSharedResearchRecords(recordsData.records||[])
+    } catch(error) {setReviewStatus(error instanceof Error?error.message:'Version restore failed.')}
+  }
   const persistSharedResearchRecord = async (type:'experiment'|'instrument_run'|'field_record', title:string, payload:Record<string,unknown>) => {
     const token=localStorage.getItem('gv_session_token')
     if(!token){setResearchSyncStatus('Not signed in: this record remains saved only in this browser.');return}
@@ -2660,6 +2689,22 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
                         <strong>Authenticated research workspace</strong>
                         <span className="muted">{researchSyncStatus}</span>
                         <span className="muted">Shared records available to this account: {sharedResearchRecords.length}. Each account can access only its own records through the authenticated API.</span>
+                        <strong>Version review and recovery</strong>
+                        <p className="muted">Inspect saved snapshots and restore an earlier version. Restoring creates a new version; it does not erase the history.</p>
+                        {sharedResearchRecords.slice(0,12).map((record)=><div className="row" key={record.id} style={{justifyContent:'space-between',alignItems:'center',gap:8}}>
+                          <span>{record.title} · {record.type}</span>
+                          <button className="chip" onClick={()=>void loadResearchVersions(record.id)}>Review versions</button>
+                        </div>)}
+                        {reviewRecordId&&<div className="card stack">
+                          <strong>Version history</strong>
+                          <span className="muted">{reviewStatus}</span>
+                          {reviewVersions.map((version)=><div className="row" key={version.id} style={{justifyContent:'space-between',alignItems:'center',gap:8}}>
+                            <span>v{version.version} · {version.title}<small className="muted"> {version.changeNote} · {new Date(version.createdAt).toLocaleString()}</small></span>
+                            <button className="chip" onClick={()=>void restoreResearchVersion(version.id)}>Restore</button>
+                          </div>)}
+                          {!reviewVersions.length&&<span className="muted">No version snapshots found for this record.</span>}
+                        </div>}
+                        {!reviewRecordId&&reviewStatus&&<span className="muted">{reviewStatus}</span>}
                         <strong>Experiment notebook</strong>
                         <p className="muted">Write a testable hypothesis and record context before saving an experiment linked to recent instrument interface runs.</p>
                         <label>Research hypothesis<textarea value={researchHypothesis} onChange={(event)=>setResearchHypothesis(event.target.value)} placeholder="What relationship or signal are you testing?" rows={2}/></label>
