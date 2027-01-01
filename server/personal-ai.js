@@ -14,6 +14,13 @@ const MODE_INSTRUCTIONS = {
   translation: "You are in translation mode. Translate the user's text unless they ask a different question."
 };
 
+function normalizeDisplayName(value) {
+  if (typeof value !== "string") return null;
+  const name = value.trim();
+  if (!name || name.length > 80 || /[\\u0000-\\u001f\\u007f]/.test(name)) return null;
+  return name;
+}
+
 function parseRememberRequest(message) {
   const match = String(message || "").match(REMEMBER_PATTERN);
   if (!match) return null;
@@ -91,8 +98,8 @@ function registerPersonalAIRoutes(app, options) {
 
   app.put('/api/personal-ai/me/name', authenticate, (req, res) => {
     if (!requireActiveProfile(req, res)) return;
-    const displayName = typeof req.body.displayName === 'string' ? req.body.displayName.trim() : '';
-    if (!displayName || displayName.length > 80 || /[\\u0000-\\u001f\\u007f]/.test(displayName)) {
+    const displayName = normalizeDisplayName(req.body.displayName);
+    if (!displayName) {
       return res.status(400).json({ success: false, error: 'Enter a name between 1 and 80 characters.' });
     }
     db.run(`
@@ -543,5 +550,6 @@ function registerPersonalAIRoutes(app, options) {
 
 module.exports = {
   registerPersonalAIRoutes,
-  parseRememberRequest
+  parseRememberRequest,
+  normalizeDisplayName
 };
