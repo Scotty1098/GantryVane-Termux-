@@ -29,10 +29,7 @@ function storeWith(messages = []) {
 }
 
 test('worker is disabled unless explicitly enabled by host configuration', () => {
-  const worker = createAriaAutonomyWorker({
-    store: storeWith(),
-    runAgentTurn: async () => 'ok'
-  });
+  const worker = createAriaAutonomyWorker({ store: storeWith(), runAgentTurn: async () => 'ok' });
   assert.equal(worker.start().status, 'disabled_by_configuration');
   assert.equal(worker.status().running, false);
 });
@@ -44,8 +41,7 @@ test('worker processes only claimed messages addressed to Aria', async () => {
   ]);
   const events = [];
   const worker = createAriaAutonomyWorker({
-    store,
-    enabled: true,
+    store, enabled: true,
     runAgentTurn: async (message, context) => {
       assert.equal(message.id, 'task-1');
       assert.equal(context.agentId, 'aria');
@@ -58,6 +54,7 @@ test('worker processes only claimed messages addressed to Aria', async () => {
   assert.equal(store.queue[0].status, 'completed');
   assert.equal(store.queue[1].status, 'pending');
   assert.equal(worker.status().processed, 1);
+  assert.equal(worker.status().health, 'healthy');
   assert.equal(events[0].type, 'task_completed');
   assert.equal(store.queue[2].kind, 'result');
   assert.equal(store.queue[2].to, 'chatgpt');
@@ -70,8 +67,7 @@ test('worker records task failures without stopping the queue', async () => {
     { id: 'task-good', from: 'chatgpt', to: 'aria', body: 'Succeed' }
   ]);
   const worker = createAriaAutonomyWorker({
-    store,
-    enabled: true,
+    store, enabled: true,
     runAgentTurn: async message => {
       if (message.id === 'task-bad') throw new TypeError('private details not logged');
       return 'done';
@@ -82,17 +78,53 @@ test('worker records task failures without stopping the queue', async () => {
   assert.equal(store.queue[0].errorCode, 'TypeError');
   assert.equal(store.queue[1].status, 'completed');
   assert.equal(worker.status().failures, 1);
+  assert.equal(worker.status().health, 'healthy');
   assert.equal(store.queue[2].kind, 'result');
   assert.match(store.queue[2].body, /TypeError/);
 });
 
 test('worker validates dependencies and reports cloud worker mode', () => {
   assert.throws(() => createAriaAutonomyWorker({}), /store/);
-  const worker = createAriaAutonomyWorker({
-    store: storeWith(),
-    runAgentTurn: async () => 'ok',
-    enabled: true
-  });
+  const worker = createAriaAutonomyWorker({ store: storeWith(), runAgentTurn: async () => 'ok', enabled: true });
   assert.equal(worker.status().mode, 'cloud_worker');
   assert.equal(worker.status().intervalMs, 5000);
+});
+
+test('worker backs off after infrastructure errors and reports degraded health', async () => {
+  let delay;
+  const worker = createAriaAutonomyWorker({
+    store: { listInbox() { throw new Error('database unavailable'); }, claim() {}, complete() {} },
+    runAgentTurn: async () => 'ok', enabled: true, intervalMs: 2000,
+    setTimer: (_fn, ms) => { delay = ms; return { unref() {} }; },
+    clearTimer: () => {}
+  });
+  await worker.tick();
+  assert.equal(worker.status().health, 'degraded');
+  assert.equal(worker.status().lastErrorCode, 'Error');
+  assert.equal(worker.status().consecutiveTickFailures, 1);
+  worker.start();
+  // start invokes a tick immediately; the injected store fails again.
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(delay, 8000);
+  worker.stop();
+  assert.equal(worker.status().running, false);
+});
+
+test('worker start is idempotent and stop clears the scheduled timer', async () => {
+  let calls = 0;
+  let cleared = null;
+  let scheduled = null;
+  const worker = createAriaAutonomyWorker({
+    store: storeWith(), runAgentTurn: async () => 'ok', enabled: true,
+    setTimer: (fn, ms) => { calls += 1; scheduled = { fn, ms }; return scheduled; },
+    clearTimer: timer => { cleared = timer; }
+  });
+  worker.start();
+  await new Promise(resolve => setImmediate(resolve));
+  const firstTimer = scheduled;
+  worker.start();
+  assert.equal(calls, 1);
+  worker.stop();
+  assert.equal(cleared, firstTimer);
+  assert.equal(worker.status().health, 'stopped');
 });
