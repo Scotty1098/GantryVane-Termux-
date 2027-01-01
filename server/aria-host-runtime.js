@@ -179,36 +179,36 @@ function createAriaHostRuntime({
         runnerSource
       });
     }
-    for (const route of agentDirectory.filter(item => item && item.enabled === true)) {
-      const specialistClient = providerClientSet.clients[route.providerId];
-      if (!specialistClient) continue;
-      let specialistRunner;
-      if (specialistClient.chat && specialistClient.chat.completions &&
-          typeof specialistClient.chat.completions.create === 'function') {
-        specialistRunner = createCompatibleAgentRunner({
-          client: specialistClient,
-          model: route.model || providerClientSet.models[route.providerId],
-          getRegisteredTools: () => [],
-          systemPrompt: 'You are a GANTRY specialist agent. Complete only the assigned task. Do not claim external actions or repository changes were performed. Return a concise, evidence-based result.'
-        });
-      } else if (typeof specialistClient.run === 'function') {
-        specialistRunner = async task => specialistClient.run(task, Object.freeze({ agentId: route.agentId, providerId: route.providerId }));
-      }
-      if (!specialistRunner) continue;
-      const specialistWorker = createAriaAutonomyWorker({
-        store: messageStore,
-        agentId: route.agentId,
-        runAgentTurn: specialistRunner,
-        enabled: autonomyEnabled,
-        intervalMs,
-        batchSize,
-        onEvent
-      });
-      specialistWorkers.set(route.agentId, specialistWorker);
-      if (autonomyEnabled) specialistWorker.start();
-    }
   }
 
+  for (const route of agentDirectory.filter(item => item && item.enabled === true)) {
+    const specialistClient = providerClientSet.clients[route.providerId];
+    if (!specialistClient) continue;
+    let specialistRunner;
+    if (specialistClient.chat && specialistClient.chat.completions &&
+        typeof specialistClient.chat.completions.create === 'function') {
+      specialistRunner = createCompatibleAgentRunner({
+        client: specialistClient,
+        model: route.model || providerClientSet.models[route.providerId],
+        getRegisteredTools: () => [],
+        systemPrompt: 'You are a GANTRY specialist agent. Complete only the assigned task. Do not claim external actions or repository changes were performed. Return a concise, evidence-based result.'
+      });
+    } else if (typeof specialistClient.run === 'function') {
+      specialistRunner = async task => specialistClient.run(task, Object.freeze({ agentId: route.agentId, providerId: route.providerId }));
+    }
+    if (!specialistRunner) continue;
+    const specialistWorker = createAriaAutonomyWorker({
+      store: messageStore,
+      agentId: route.agentId,
+      runAgentTurn: specialistRunner,
+      enabled: autonomyEnabled,
+      intervalMs,
+      batchSize,
+      onEvent
+    });
+    specialistWorkers.set(route.agentId, specialistWorker);
+    if (autonomyEnabled) specialistWorker.start();
+  }
   function status() {
     return Object.freeze({
       agentId,
