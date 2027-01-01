@@ -670,7 +670,7 @@ export async function renderPersonalAI(app, profile = {}) {
 
       // Route explicit SMS requests with a phone number into the Phone workspace.
       // The user still reviews the draft and presses Send in their messaging app.
-      const smsRequest = value.match(/\\b(?:text|sms|message)\\s+(?:to\\s+)?(\\+?[0-9][0-9(). -]{5,}[0-9])\\s+(?:saying|that says|:|,)?\\s*(.+)$/i);
+      const smsRequest = value.match(/\\b(?:text|sms|message)\s+(?:to\s+)?(\\+?[0-9][0-9(). -]{5,}[0-9])\s+(?:saying|that says|:|,)?\s*(.+)$/i);
       if (smsRequest) {
         const recipient = smsRequest[1].trim();
         const draft = smsRequest[2].trim();
@@ -695,8 +695,8 @@ export async function renderPersonalAI(app, profile = {}) {
         showTab("timer");
         return;
       }
-      const delegationRequest = value.match(/^\\s*(?:ask|tell|have)\\s+(?:my\\s+)?(?:specialist\\s+)?agents?\\s+(?:to\\s+)?(?:work\\s+on|handle|research|review|analyze|build|investigate)?\\s*[:,-]?\\s*(.+)$/i)
-        || value.match(/^\\s*delegate(?:\\s+to\\s+(?:my\\s+)?agents?)?\\s*[:,-]\\s*(.+)$/i);
+      const delegationRequest = value.match(/^\s*(?:ask|tell|have)\s+(?:my\s+)?(?:specialist\s+)?agents?\s+(?:to\s+)?(?:work\s+on|handle|research|review|analyze|build|investigate)?\s*[:,-]?\s*(.+)$/i)
+        || value.match(/^\s*delegate(?:\s+to\s+(?:my\s+)?agents?)?\s*[:,-]\s*(.+)$/i);
       if (delegationRequest && collaborationController) {
         const delegatedTask = delegationRequest[1].trim();
         if (!delegatedTask) throw new Error("Tell GANTRY what work to delegate to your agents.");
