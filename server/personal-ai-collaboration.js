@@ -410,7 +410,9 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
     audit(taskId, req.user.id, "synthesis_" + (result.synthesis?.synthesisAgent?.status || "fallback"), {});
     save();
     res.status(result.status === "unavailable" ? 503 : result.status === "failed" ? 502 : 201).json({
-      success: result.status !== "unavailable", taskId, status: result.status, runs: result.runs,
+      success: result.status !== "unavailable",
+      ...(result.status === "unavailable" ? { error: "No assigned collaboration agent has a configured AI provider. Configure Gemini or dedicated agent credentials and try again." } : {}),
+      taskId, status: result.status, runs: result.runs,
       reviewRequired: result.status === "completed" || result.status === "partial",
       synthesis: result.synthesis || buildCollaborationSynthesis(result.runs),
       note: "Agent outputs are proposals only. No external action has been performed."
