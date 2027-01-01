@@ -43,8 +43,13 @@ function validateToolInput(name, input = {}) {
     throw new TypeError('tool input must be an object');
   }
   switch (name) {
-    case 'github.read_file':
-      return { path: text(input.path, 'path', 500), ref: text(input.ref || 'main', 'ref', 200) };
+    case 'github.read_file': {
+      const path = text(input.path, 'path', 500);
+      if (path.startsWith('/') || path.split('/').some(part => !part || part === '.' || part === '..')) {
+        throw new TypeError('file path is invalid');
+      }
+      return { path, ref: text(input.ref || 'main', 'ref', 200) };
+    }
     case 'github.list_branches':
     case 'github.list_pull_requests':
       return { state: input.state === 'all' || input.state === 'closed' ? input.state : 'open' };
