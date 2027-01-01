@@ -469,3 +469,11 @@ a { color: #00e5ff; }
 .gantry-collab-history-item:hover, .gantry-collab-history-item:focus-visible { border-color: #00bcd4; }
 .gantry-collab-history-item span { color: #c2d3df; overflow-wrap: anywhere; }
 .gantry-collab-history-item small { color: #8da8ba; }
+
+
+.gantry-collab-agent-details { display: grid; gap: 3px; min-width: 0; }
+.gantry-collab-agent-toggle { width: auto; min-width: 88px; padding: 8px 12px; }
+.gantry-collab-agent-toggle:disabled { opacity: .6; cursor: wait; }
+@media (max-width: 650px) {
+  .gantry-collab-agent-toggle { width: 100%; }
+}
