@@ -198,7 +198,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
     recordEvent('Research','Instrument Training',`Saved synthetic ${researchInstrument} channel values for ${destination.name} at ${planetSurveySite}.`)
   }
   const [scienceRecords, setScienceRecords] = useState<Array<{id:string;destination:string;site:string;kind:'scan'|'sample';detail:string;at:string}>>(() => loadJson(researchStorageKey('field-records'), []))
-  const [sharedResearchRecords, setSharedResearchRecords] = useState<Array<{id:string;type:string;title:string;payload:Record<string,unknown>;createdAt:number;updatedAt:number}>>([])
+  const [sharedResearchRecords, setSharedResearchRecords] = useState<Array<{id:string;type:string;title:string;payload:Record<string,unknown>;version?:number;createdAt:number;updatedAt:number}>>([])
   const [researchSyncStatus, setResearchSyncStatus] = useState('Sign in to sync research records securely to your GANTRY account.')
   const [reviewRecordId, setReviewRecordId] = useState('')
   const [reviewVersions, setReviewVersions] = useState<Array<{id:string;version:number;title:string;payload:Record<string,unknown>;changeNote:string;createdAt:number}>>([])
@@ -2748,7 +2748,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
                         <strong>Version review and recovery</strong>
                         <p className="muted">Inspect saved snapshots and restore an earlier version. Restoring creates a new version; it does not erase the history.</p>
                         {sharedResearchRecords.slice(0,12).map((record)=><div className="row" key={record.id} style={{justifyContent:'space-between',alignItems:'center',gap:8}}>
-                          <span>{record.title} · {record.type}</span>
+                          <span>{record.title} · {record.type} · v{record.version??1}</span>
                           <button className="chip" onClick={()=>void loadResearchVersions(record.id)}>Review versions</button>
                         </div>)}
                         {reviewRecordId&&<div className="card stack">
