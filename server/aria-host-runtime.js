@@ -125,7 +125,7 @@ function createAriaHostRuntime({
     compareResults: compareAgentResults
   });
 
-  const effectiveProviderClient = effectiveOpenAIClient;
+  const effectiveProviderClient = effectiveOpenAIClient || providerClientSet.clients.openai || null;
   const effectiveProviderModel = providerModel || (openaiProvider ? openaiProvider.model : providerClientSet.models.openai);
 
   let effectiveRunner = typeof runAgentTurn === 'function' ? runAgentTurn : null;
@@ -217,7 +217,7 @@ function createAriaHostRuntime({
       providers: Object.freeze(resolvedProviderStatuses.map(item => Object.freeze({ ...item }))),
       specialistWorkers: Object.freeze([...specialistWorkers.entries()].map(([id, item]) => Object.freeze({ agentId: id, ...item.status() }))),
       openaiRuntime: Object.freeze({
-        status: openaiProvider ? openaiProvider.status : (providerClient ? 'injected_provider' : 'not_selected'),
+        status: providerClientSet.statuses.openai || (openaiProvider ? openaiProvider.status : 'not_selected'),
         model: effectiveProviderModel || null
       }),
       agentRoutes: taskDispatcher.listRoutes(),
