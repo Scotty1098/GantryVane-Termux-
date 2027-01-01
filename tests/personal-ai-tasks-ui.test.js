@@ -52,7 +52,8 @@ test("notification permission is not requested automatically at app startup", ()
   assert.match(timer, /Background timer alerts are off until you enable device notifications/);
   assert.match(controller, /requestPermissions\(\)/);
 });
-\ntest("Personal AI exposes the multi-agent collaboration workspace", () => {
+
+test("Personal AI exposes the multi-agent collaboration workspace", () => {
   assert.match(ui, /data-gantry-tab="collaboration"/);
   assert.match(ui, /id="gantryCollaborationPanel"/);
   assert.match(ui, /bindCollaborationPanel\(\)/);
