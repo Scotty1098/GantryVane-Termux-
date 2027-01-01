@@ -111,3 +111,34 @@ test('denies tool invocation when the token lacks the required scope', async () 
   assert.equal(response.payload.error.code, -32602);
   assert.equal(calls.length, 0);
 });
+
+test('accepts MCP notifications without returning a JSON-RPC body', async () => {
+  const { handler } = harness();
+  const response = await invoke(handler, {
+    body: { jsonrpc: '2.0', method: 'notifications/initialized' }
+  });
+  assert.equal(response.statusCode, 202);
+  assert.equal(response.ended, true);
+  assert.equal(response.payload, undefined);
+});
+
+test('rejects malformed JSON-RPC identifiers', async () => {
+  const { handler } = harness();
+  const response = await invoke(handler, {
+    body: { jsonrpc: '2.0', id: { unexpected: true }, method: 'tools/list' }
+  });
+  assert.equal(response.statusCode, 400);
+  assert.equal(response.payload.error.code, -32600);
+});
+
+test('rejects invalid result correlation identifiers before reading', async () => {
+  const { handler, calls } = harness(['aria:tasks:read']);
+  const response = await invoke(handler, {
+    body: {
+      jsonrpc: '2.0', id: 6, method: 'tools/call',
+      params: { name: 'aria_get_task_result', arguments: { correlationId: 'not-a-task-id' } }
+    }
+  });
+  assert.equal(response.payload.error.code, -32602);
+  assert.equal(calls.length, 0);
+});
