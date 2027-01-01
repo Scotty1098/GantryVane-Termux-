@@ -17,12 +17,16 @@ function bounded(value, name, max) {
  * and requires an explicit founder approval before the injected write executor
  * can run. This module does not write to GitHub by itself.
  */
-function createAriaChangeReviewGate({ executeApprovedChange = null, audit = () => {} } = {}) {
+function createAriaChangeReviewGate({ executeApprovedChange = null, audit = () => {}, authorizedAgentIds = [] } = {}) {
   if (executeApprovedChange !== null && typeof executeApprovedChange !== 'function') {
     throw new TypeError('executeApprovedChange must be a trusted host function');
   }
   if (typeof audit !== 'function') throw new TypeError('audit callback is required');
 
+  if (!Array.isArray(authorizedAgentIds) || authorizedAgentIds.some(id => typeof id !== 'string')) {
+    throw new TypeError('authorizedAgentIds must be an array of agent IDs');
+  }
+  const authorizedAgents = new Set(authorizedAgentIds);
   const proposals = new Map();
 
   function propose({ id, branch, path, content, message, author = 'aria' } = {}) {
@@ -51,6 +55,15 @@ function createAriaChangeReviewGate({ executeApprovedChange = null, audit = () =
     proposals.set(proposalId, proposal);
     audit({ action: 'change_proposed', proposalId, branch, path, author });
     return snapshot(proposal);
+  }
+
+  function stageAgentPatch({ agentId, branch, path, content, message, id } = {}) {
+    if (!authorizedAgents.has(agentId)) {
+      return Object.freeze({ ok: false, status: 'agent_not_authorized_to_propose' });
+    }
+    const staged = propose({ id, branch, path, content, message, author: agentId });
+    audit({ action: 'agent_patch_staged', proposalId: staged.id, agentId });
+    return Object.freeze({ ok: true, proposal: staged });
   }
 
   function snapshot(proposal) {
@@ -164,7 +177,7 @@ function createAriaChangeReviewGate({ executeApprovedChange = null, audit = () =
     return proposal ? snapshot(proposal) : null;
   }
 
-  return Object.freeze({ propose, recordReview, prepareApproval, approveAndApply, reject, get });
+  return Object.freeze({ propose, stageAgentPatch, recordReview, prepareApproval, approveAndApply, reject, get });
 }
 
 module.exports = { createAriaChangeReviewGate, MAX_PATCH_CHARS, STATUSES };
