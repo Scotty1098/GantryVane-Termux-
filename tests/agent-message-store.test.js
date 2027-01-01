@@ -13,7 +13,8 @@ function createDb() {
     run(sql, params) {
       calls.push({ sql, params });
       if (sql.includes('INSERT INTO agent_bridge_messages')) {
-        const [id, sender, recipient, kind, subject, body, attachments, correlation, status, created] = params;
+        const [id, sender, recipient, kind, subject, body, attachments, correlation, created] = params;
+        const status = 'pending';
         rows.set(id, {
           id, sender_agent: sender, recipient_agent: recipient, kind, subject, body,
           attachments_json: attachments, correlation_id: correlation, status, created_at: created,
