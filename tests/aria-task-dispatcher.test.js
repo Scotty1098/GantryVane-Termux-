@@ -66,3 +66,46 @@ test('validates route definitions and task body', () => {
   });
   assert.rejects(dispatcher.dispatch({ to: 'agent-one', body: '' }), /task body/);
 });
+
+test('assigns a correlation ID and collects only matching result messages', async () => {
+  const bridge = bridgeStub();
+  let dispatchedId;
+  const records = [
+    { id: 'r1', from: 'grok-reviewer', kind: 'result', subject: 'Review', body: 'Looks good.', correlationId: 'placeholder', status: 'completed' },
+    { id: 'r2', from: 'gemini-analyst', kind: 'result', subject: 'Other', body: 'Other task.', correlationId: 'task-other', status: 'completed' },
+    { id: 'r3', from: 'grok-reviewer', kind: 'message', subject: 'Note', body: 'Not a result.', correlationId: 'placeholder', status: 'completed' }
+  ];
+  const messageStore = {
+    listInbox: (agentId, options) => {
+      assert.equal(agentId, 'aria');
+      assert.equal(options.status, 'all');
+      return records;
+    }
+  };
+  const dispatcher = createAriaTaskDispatcher({
+    bridge, messageStore,
+    agentDirectory: [{ agentId: 'grok-reviewer', providerId: 'grok', enabled: true }],
+    providerStatuses: [{ id: 'grok', status: 'configured' }]
+  });
+  const dispatched = await dispatcher.dispatch({ to: 'grok-reviewer', body: 'Review this.' });
+  dispatchedId = dispatched.correlationId;
+  assert.match(dispatchedId, /^task-/);
+  assert.equal(bridge.sent[0].envelope.correlationId, dispatchedId);
+  records[0].correlationId = dispatchedId;
+  records[2].correlationId = dispatchedId;
+  const results = dispatcher.collectResults(dispatchedId);
+  assert.equal(results.length, 1);
+  assert.equal(results[0].body, 'Looks good.');
+});
+
+test('rejects malformed task correlation IDs', async () => {
+  const dispatcher = createAriaTaskDispatcher({
+    bridge: bridgeStub(),
+    agentDirectory: [{ agentId: 'grok-reviewer', providerId: 'grok', enabled: true }],
+    providerStatuses: [{ id: 'grok', status: 'configured' }]
+  });
+  await assert.rejects(
+    dispatcher.dispatch({ to: 'grok-reviewer', body: 'Review.', correlationId: '../other-task' }),
+    /correlationId/
+  );
+});
