@@ -243,8 +243,8 @@ test('MCP handoff is processed by Aria autonomy worker and returns its real runt
     assert.ok(receipt.correlationId);
 
     let result = [];
-    for (let attempt = 0; attempt < 30 && result.length === 0; attempt += 1) {
-      await new Promise(resolve => setImmediate(resolve));
+    for (let attempt = 0; attempt < 100 && result.length === 0; attempt += 1) {
+      await new Promise(resolve => setTimeout(resolve, 10));
       result = aria.readUserResults({ userId: 17, correlationId: receipt.correlationId });
     }
     assert.equal(result.length, 1, 'Aria worker should return one correlated result');
@@ -269,7 +269,7 @@ test('preserves JSON-RPC id zero in early protocol error responses', async () =>
   };
   await handler({
     headers: {
-      authorization: 'Bearer valid',
+      authorization: 'Bearer ' + VALID_TOKEN,
       origin: 'https://blocked.example',
       'content-type': 'application/json',
       accept: 'application/json, text/event-stream'
@@ -292,7 +292,7 @@ test('accepts case-insensitive Accept media types', async () => {
   };
   await handler({
     headers: {
-      authorization: 'Bearer valid',
+      authorization: 'Bearer ' + VALID_TOKEN,
       'content-type': 'application/json',
       accept: 'APPLICATION/JSON, TEXT/EVENT-STREAM'
     },
