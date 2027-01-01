@@ -6,7 +6,9 @@ const {
   runCollaboration,
   buildCollaborationSynthesis,
   detectDisagreementSignals,
-  runSynthesisAgent
+  runSynthesisAgent,
+  registerCollaborationRoutes,
+  ensureCollaborationSchema
 } = require("../server/personal-ai-collaboration");
 
 const names = [
@@ -286,4 +288,62 @@ test("VANE synthesis falls back transparently when structured provider output is
       global.fetch = originalFetch;
     }
   });
+});
+
+
+test("a collaboration task accepts one final human review and rejects a contradictory repeat", async () => {
+  const SQL = await initSqlJs();
+  const db = new SQL.Database();
+  const routes = new Map();
+  const app = {
+    get(path, ...handlers) { routes.set("GET " + path, handlers); },
+    post(path, ...handlers) { routes.set("POST " + path, handlers); }
+  };
+  const queryOne = (sql, params = []) => {
+    const result = db.exec(sql, params);
+    if (!result.length || !result[0].values.length) return null;
+    return Object.fromEntries(result[0].columns.map((key, index) => [key, result[0].values[0][index]]));
+  };
+  const queryAll = (sql, params = []) => {
+    const result = db.exec(sql, params);
+    if (!result.length) return [];
+    return result[0].values.map(row => Object.fromEntries(result[0].columns.map((key, index) => [key, row[index]])));
+  };
+  const authenticate = (req, _res, next) => { req.user = { id: 41 }; next(); };
+  const rateLimit = () => (_req, _res, next) => next();
+  const save = () => {};
+  const response = () => ({
+    statusCode: 200,
+    payload: null,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.payload = body; return this; }
+  });
+
+  try {
+    db.run("CREATE TABLE users (id INTEGER PRIMARY KEY)");
+    db.run("INSERT INTO users (id) VALUES (41)");
+    ensureCollaborationSchema(db, save);
+    db.run("INSERT INTO personal_ai_collaboration_tasks (id, user_id, task, status) VALUES (8, 41, 'Review this proposal', 'completed')");
+    registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authenticate, rateLimit });
+
+    const handlers = routes.get("POST /api/personal-ai/collaboration/tasks/:id/review");
+    assert.equal(handlers.length, 2);
+    const invoke = decision => {
+      const req = { params: { id: "8" }, body: { decision, notes: "Reviewed in test." }, user: { id: 41 } };
+      const res = response();
+      handlers[0](req, res, () => handlers[1](req, res));
+      return res;
+    };
+
+    const first = invoke("approved");
+    assert.equal(first.statusCode, 201);
+    assert.equal(first.payload.decision, "approved");
+
+    const second = invoke("rejected");
+    assert.equal(second.statusCode, 409);
+    assert.match(second.payload.error, /already has a final review/);
+    assert.equal(queryAll("SELECT decision FROM personal_ai_collaboration_reviews WHERE task_id = ? AND user_id = ?", [8, 41]).length, 1);
+  } finally {
+    db.close();
+  }
 });
