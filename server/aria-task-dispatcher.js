@@ -23,8 +23,8 @@ function createAriaTaskDispatcher({
   const providers = new Map(providerStatuses.map(item => [item.id, item]));
   const routes = new Map();
   for (const item of agentDirectory) {
-    if (!item || typeof item.agentId !== 'string' ||
-        typeof item.providerId !== 'string' || item.enabled !== true) {
+    if (!item || item.enabled !== true) continue;
+    if (typeof item.agentId !== 'string' || typeof item.providerId !== 'string') {
       throw new TypeError('enabled agent route requires agentId and providerId');
     }
     if (routes.has(item.agentId)) throw new Error('duplicate agent route');
