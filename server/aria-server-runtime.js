@@ -22,7 +22,10 @@ function createAriaServerRuntime({
   providerClients = {},
   githubBridge = null,
   isWriteApproved = null,
-  onEvent = () => {}
+  onEvent = () => {},
+  capabilityDefinitions = [],
+  authorizeCapabilityExecution = async () => false,
+  auditCapability = () => {}
 } = {}) {
   if (!messageStore) throw new TypeError('durable messageStore is required');
   if (!Array.isArray(agentDirectory)) throw new TypeError('trusted agentDirectory must be an array');
@@ -80,6 +83,9 @@ function createAriaServerRuntime({
     githubBridge,
     isWriteApproved,
     agentDirectory,
+    capabilityDefinitions,
+    authorizeCapability: authorizeCapabilityExecution,
+    auditCapability,
     autonomyEnabled,
     autonomySupervisorEnabled: supervisorEnabled,
     onEvent
