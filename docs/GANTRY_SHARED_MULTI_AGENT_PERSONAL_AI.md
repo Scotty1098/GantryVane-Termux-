@@ -139,3 +139,10 @@ This is an attributed combined response, not yet an AI-generated reconciliation.
 ## Task creation concurrency safeguard
 
 Collaboration task creation now uses a single `INSERT ... RETURNING id` operation and captures the ID returned by that insert. This replaces the previous follow-up lookup of the most recently inserted ID, which could associate concurrent requests with the wrong task. A SQLite test covers distinct IDs for sequential inserts; the PostgreSQL adapter path still requires a live demo-database integration test before release.
+
+
+## Disagreement signal screening
+
+Later agents are now explicitly asked to structure reviews under agreements, disagreements, unsupported claims, evidence gaps, and their own contribution. The API applies a small keyword-based screen to completed outputs and reports potential disagreement, correction, and evidence-gap signals with agent attribution.
+
+This is deliberately not described as semantic disagreement detection: keyword screening can miss contradictions and can flag ordinary wording. The response states this limitation and always requires human review. A future semantic reconciliation stage needs a dedicated configured synthesis/reviewer agent, structured output validation, source/evidence handling, and tests for false positives and missed conflicts.
