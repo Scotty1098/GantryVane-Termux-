@@ -118,3 +118,26 @@ test('registers web research only when a trusted search adapter is injected', as
   assert.equal(result.result.sources[0].url, 'https://example.com/source');
   server.stop();
 });
+
+test('registers document inspection only with an account-scoped resolver', async () => {
+  const registered = [];
+  let owner;
+  const server = createAriaServerRuntime({
+    messageStore: store(),
+    env: {},
+    registerTool: tool => registered.push(tool),
+    resolveDocument: async (_ref, context) => {
+      owner = context.userId;
+      return { name: 'Notes', mimeType: 'text/plain', text: 'Private project notes.' };
+    },
+    authorizeCapabilityExecution: async ({ capabilityId, context }) =>
+      capabilityId === 'documents.inspect' && context.userId === 'account-2'
+  });
+  const tool = registered.find(item => item.name === 'aria_capability_documents_inspect');
+  assert.ok(tool);
+  const result = await tool.handler({ documentRef: 'asset:12345678' }, { userId: 'account-2' });
+  assert.equal(owner, 'account-2');
+  assert.equal(result.ok, true);
+  assert.match(result.result.text, /Private project notes/);
+  server.stop();
+});
