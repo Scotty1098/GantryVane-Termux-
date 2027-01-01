@@ -202,3 +202,22 @@ test('rejects ambiguous proposal check executor configuration', () => {
     sandboxProposalExecutor: async () => ({ passed: true })
   }), /either runChangeChecks or sandboxProposalExecutor/);
 });
+
+test('optionally supervises the cloud autonomy worker through the host runtime', async () => {
+  const timers = [];
+  const runtime = createAriaHostRuntime({
+    registerTool() {},
+    agentBridge: agentBridgeStub(),
+    messageStore: storeStub(),
+    runAgentTurn: async () => 'ok',
+    autonomyEnabled: true,
+    autonomySupervisorEnabled: true,
+    setTimer: undefined
+  });
+  // The host runtime exposes supervision separately from the worker's own
+  // task retry loop. The real timer is unref'd by the supervisor.
+  assert.equal(runtime.status().autonomy.status, 'supervising');
+  assert.equal(runtime.status().autonomy.worker.running, true);
+  runtime.stop();
+  assert.equal(runtime.status().autonomy.status, 'stopped');
+});
