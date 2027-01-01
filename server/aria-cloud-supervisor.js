@@ -48,9 +48,11 @@ function createAriaCloudSupervisor({
     try {
       worker = buildWorker();
       const state = worker.start();
+      lastSupervisorError = null;
       emit({ type: 'worker_started', restartCount, workerStatus: state && state.status });
       return true;
     } catch (error) {
+      worker = null;
       lastSupervisorError = safeCode(error);
       emit({ type: 'worker_start_failed', errorCode: lastSupervisorError });
       return false;
