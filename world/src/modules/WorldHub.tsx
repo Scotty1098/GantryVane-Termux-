@@ -147,6 +147,17 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const [selectedPlanetDestination, setSelectedPlanetDestination] = useState('europa')
   const [planetSurveySite, setPlanetSurveySite] = useState('Landing Zone Alpha')
   const [planetScanCount, setPlanetScanCount] = useState(0)
+  const [scienceRecords, setScienceRecords] = useState<Array<{id:string;destination:string;site:string;kind:'scan'|'sample';detail:string;at:string}>>(() => loadJson('gv-science-field-records', []))
+  useEffect(() => { saveJson('gv-science-field-records', scienceRecords) }, [scienceRecords])
+  const collectResearchSample = (destination: typeof PLANET_DESTINATIONS[number]) => {
+    const sampleTypes: Record<string,string> = { europa:'Surface ice analogue', titan:'Organic-rich surface analogue', enceladus:'Ice and plume-particle analogue', io:'Volcanic material analogue', ganymede:'Icy regolith analogue', callisto:'Impact-regolith analogue', triton:'Nitrogen-ice analogue', phobos:'Rocky regolith analogue', deimos:'Rocky regolith analogue' }
+    const detail = sampleTypes[destination.id] ?? 'Surface material analogue'
+    const record = { id:uid('science'), destination:destination.name, site:planetSurveySite, kind:'sample' as const, detail, at:new Date().toISOString() }
+    setScienceRecords((current)=>[record,...current].slice(0,100))
+    setFieldCard(`Research sample catalogued: ${detail} at ${destination.name} · ${planetSurveySite}. This is a simulated training record, not a physical sample or instrument measurement.`)
+    setStatus(`Research sample record saved: ${destination.name}.`)
+    recordEvent('Research','Sample Catalogue',`Catalogued ${detail} at ${destination.name}, ${planetSurveySite} (simulated training record).`)
+  }
   const [pathfinderMission, setPathfinderMission] = useState<string | null>(null)
   const [pathfinderMissionPhase, setPathfinderMissionPhase] = useState<'idle' | 'briefed' | 'underway' | 'completed'>('idle')
   const [pathfinderElapsed, setPathfinderElapsed] = useState(0)
@@ -2558,18 +2569,25 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
                     <div><strong>Science context</strong><p style={{margin:'.25rem 0 0'}}>{destination.science}</p></div>
                     <div><strong>Simulated mission objective</strong><p style={{margin:'.25rem 0 0'}}>{destination.objective}</p></div>
                     <div className="stack">
-                      <strong>Surface landing zone · illustrative 3D environment</strong>
-                      <p className="muted">A fictional gameplay scene inspired by the destination's broad environment. It is not a real terrain map, landing-site recommendation, or NASA data product. Drag to look around and scroll to zoom.</p>
+                      <strong>Research field environment · illustrative 3D simulation</strong>
+                      <p className="muted">An interactive training environment for testing remote survey workflows. Terrain is procedurally generated and is not a real terrain map, validated landing-site recommendation, or agency data product. Drag to inspect and scroll to zoom.</p>
                       <div className="row">
                         {['Landing Zone Alpha','Ridge Survey','Crater Traverse'].map((site)=><button key={site} className={planetSurveySite===site?'chip active':'chip'} onClick={()=>setPlanetSurveySite(site)}>{site}</button>)}
                       </div>
                       <PlanetSurface3D destinationId={destination.id} site={planetSurveySite}/>
                       <div className="row" style={{justifyContent:'space-between',alignItems:'center'}}>
-                        <span className="muted">Survey scans logged: {planetScanCount}</span>
-                        <button className="tab" onClick={()=>{setPlanetScanCount((count)=>count+1);setFieldCard(`Simulated surface scan at ${destination.name} · ${planetSurveySite}. Terrain and science observations are fictional gameplay results, not real measurements.`);setStatus(`Recorded simulated surface scan: ${destination.name} · ${planetSurveySite}.`);recordEvent('Space','Surface Survey',`Logged a simulated scan at ${destination.name}, ${planetSurveySite}.`)}}>Run surface scan</button>
+                        <span className="muted">Training scans recorded: {planetScanCount}</span>
+                        <button className="tab" onClick={()=>{setPlanetScanCount((count)=>count+1);const detail=`Training scan at ${destination.name} · ${planetSurveySite}. No real instrument data was collected.`;setScienceRecords((current)=>[{id:uid('science'),destination:destination.name,site:planetSurveySite,kind:'scan',detail,at:new Date().toISOString()},...current].slice(0,100));setFieldCard(detail);setStatus(`Training scan record saved: ${destination.name} · ${planetSurveySite}.`);recordEvent('Research','Field Scan',detail)}}>Run training scan</button>
+                        <button className="tab" onClick={()=>collectResearchSample(destination)}>Catalogue sample</button>
+                      </div>
+                      <div className="card stack">
+                        <strong>Research record · {scienceRecords.filter((item)=>item.destination===destination.name).length} entries for {destination.name}</strong>
+                        {scienceRecords.filter((item)=>item.destination===destination.name).slice(0,4).map((item)=><div key={item.id} className="row" style={{justifyContent:'space-between'}}><span>{item.kind==='sample'?'Sample':'Scan'} · {item.detail}</span><span className="muted">{new Date(item.at).toLocaleString()}</span></div>)}
+                        {!scienceRecords.some((item)=>item.destination===destination.name)&&<span className="muted">No local training records yet.</span>}
+                        <span className="muted">Records are stored in this browser only; they are not verified scientific observations.</span>
                       </div>
                     </div>
-                    <button className="primary" onClick={()=>{const mission=`Survey ${destination.name}`;setPathfinderMission(mission);setPathfinderElapsed(0);setPathfinderMissionPhase('briefed');logPathfinderMission(mission,'Briefed');setSpaceTab('ship');setGantryGuideOpen(true);setGantryGuideReply(`Pathfinder briefing prepared for ${destination.name}, orbiting ${destination.parent}. Science context: ${destination.science} Objective: ${destination.objective} This is simulated exploration gameplay.`);setStatus(`Pathfinder mission briefed: ${mission}.`);recordEvent('Space','Planetary Mission',`Prepared simulated survey of ${destination.name}.`)}}>Prepare Pathfinder mission</button>
+                    <button className="primary" onClick={()=>{const mission=`Research survey: ${destination.name}`;setPathfinderMission(mission);setPathfinderElapsed(0);setPathfinderMissionPhase('briefed');logPathfinderMission(mission,'Briefed');setSpaceTab('ship');setGantryGuideOpen(true);setGantryGuideReply(`Research briefing prepared for ${destination.name}, orbiting ${destination.parent}. Scientific context: ${destination.science} Research objective: ${destination.objective} This is a simulated training workflow; no real spacecraft or instruments are involved.`);setStatus(`Research briefing prepared: ${mission}.`);recordEvent('Research','Mission Briefing',`Prepared a simulated research workflow for ${destination.name}.`)}}>Prepare research workflow</button>
                   </article>
                 })()}
               </div>
