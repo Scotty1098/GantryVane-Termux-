@@ -425,3 +425,40 @@ a { color: #00e5ff; }
   .gv-experience-grid { grid-template-columns: 1fr; }
   .gv-site-header { margin-left: 0; margin-right: 0; }
 }
+
+
+/* Secure ChatGPT ↔ Aria connector controls */
+.gantry-connector-panel {
+  border-color: #16718a;
+  background: linear-gradient(145deg, #102b40, #0b1b2b);
+}
+.gantry-connector-panel label {
+  display: block;
+  margin-top: 10px;
+  color: #b9d1df;
+  font-size: 13px;
+}
+.gantry-connector-panel select,
+.gantry-connector-panel textarea {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  padding: 11px;
+  border: 1px solid #00bcd4;
+  border-radius: 8px;
+  background: #071a2a;
+  color: #eaf6ff;
+}
+.gantry-connector-panel textarea {
+  overflow-wrap: anywhere;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.gantry-connector-panel button {
+  width: 100%;
+  margin: 7px 0;
+}
+.gantry-connector-panel button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
