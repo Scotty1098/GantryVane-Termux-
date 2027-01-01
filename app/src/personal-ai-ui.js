@@ -628,7 +628,7 @@ export async function renderPersonalAI(app, profile = {}) {
       }
 
       // Route explicit SMS requests into GANTRY Phone; the user reviews and sends.
-      const smsRequest = value.match(/\\b(?:text|sms|message)\\s+(?:to\\s+)?(\\+?[0-9][0-9(). -]{5,}[0-9])\\s+(?:saying|that says|:|,)?\\s*(.+)$/i);
+      const smsRequest = value.match(/\b(?:text|sms|message)\s+(?:to\s+)?(\+?[0-9][0-9(). -]{5,}[0-9])\s+(?:saying|that says|:|,)?\s*(.+)$/i);
       if (smsRequest) {
         const recipient = smsRequest[1].trim();
         const draft = smsRequest[2].trim();
