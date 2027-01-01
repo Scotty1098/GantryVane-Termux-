@@ -75,7 +75,7 @@ test('keeps GitHub unavailable when no trusted executor is injected', () => {
     messageStore: storeStub()
   });
 
-  assert.equal(registrations.length, 6);
+  assert.equal(registrations.length, 7);
   assert.equal(runtime.status().github.status, 'trusted_executor_unavailable');
 });
 
