@@ -129,6 +129,7 @@ export async function renderPersonalAI(app, profile = {}) {
         <div class="gantry-header-actions">
           <button id="enterAIWorld" type="button">Enter AI World</button>
           <button data-route="home">← Main Dashboard</button>
+          <button id="gantrySignOutTop" type="button" aria-label="Sign out of GANTRY Personal AI">Sign out</button>
         </div>
       </header>
 
@@ -1107,11 +1108,13 @@ export async function renderPersonalAI(app, profile = {}) {
   document.querySelector("#enterAIWorld").addEventListener("click", enterAIWorld);
   document.querySelector("#enterAIWorldSide").addEventListener("click", enterAIWorld);
 
-  document.querySelector("#gantrySignOut").addEventListener("click", async () => {
+  const signOut = async () => {
     try { await api("/api/auth/logout", { method: "POST" }); } catch {}
     localStorage.removeItem(TOKEN_KEY);
     location.hash = "login-gantry";
-  });
+  };
+  document.querySelector("#gantrySignOut").addEventListener("click", signOut);
+  document.querySelector("#gantrySignOutTop").addEventListener("click", signOut);
 
   document.querySelector("#gantryDeleteAccount").addEventListener("click", async () => {
     const password = prompt("Enter your password to delete this account.");
