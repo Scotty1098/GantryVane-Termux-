@@ -371,7 +371,7 @@ export async function renderPersonalAI(app, profile = {}) {
           </section>
           <p id="gantryTasksStatus" class="gantry-small" role="status" aria-live="polite">Loading your tasks and reminders…</p>
           <button id="gantryTasksRefresh" type="button">Refresh tasks and reminders</button>
-          <p class="gantry-small">Important: reminder schedules are saved to your account, but this version does not deliver notifications or guarantee an alert. Notification delivery will be added and tested separately.</p>
+          <p class="gantry-small">Important: Android app users can enable local reminder notifications and must grant device permission. Browser users can save reminder schedules, but background alerts are not supported there.</p>
         </main>
         <main class="gantry-chat" id="gantryCollaborationPanel" hidden aria-label="GANTRY AI Collaboration">
           <div class="gantry-chat-heading">
