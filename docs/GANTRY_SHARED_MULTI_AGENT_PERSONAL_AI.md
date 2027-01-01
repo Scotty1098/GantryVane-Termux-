@@ -172,3 +172,6 @@ The signed-in Personal AI interface now includes an **AI Collaboration** tab. It
 - States that review records are not authorization to perform external actions.
 
 The UI does not expose provider credentials, claim that unconfigured agents are connected, or perform side effects. A provider outage is surfaced as an error. The collaboration workspace is part of the isolated PR branch and has not been deployed to production.
+
+- A task accepts one final human review decision. Repeat or contradictory decisions return HTTP 409 rather than silently changing the audit trail; the interface disables both decision controls after a successful review.
+- Route-level tests exercise final-review rejection and cross-user task isolation using an in-memory SQLite database. These tests are committed but have not yet been executed in GitHub Actions for the current head.
