@@ -203,10 +203,15 @@ export function mountStudioEditor(root) {
       destination = audioContext ? audioContext.createMediaStreamDestination() : null;
       if (audioContext) await audioContext.resume();
       const sources = [];
+      const exportMedia = new Map();
       for (const track of tracks) {
-        const media = mediaCache.get(track.id);
-        if (!media || track.kind === "title") continue;
-        media.pause(); media.currentTime = Math.min(track.duration || 0,track.start);
+        if (track.kind === "title") continue;
+        const original = mediaCache.get(track.id);
+        if (!original) continue;
+        const media = document.createElement(track.kind === "video" ? "video" : "audio");
+        media.src = track.url; media.preload = "auto"; media.playsInline = true;
+        await new Promise(resolve => { if (media.readyState >= 1) resolve(); else { media.addEventListener("loadedmetadata",resolve,{once:true}); media.addEventListener("error",resolve,{once:true}); } });
+        exportMedia.set(track.id,media);
         if (audioContext) {
           const source = audioContext.createMediaElementSource(media);
           const gain = audioContext.createGain(); gain.gain.value = track.volume;
@@ -240,7 +245,7 @@ export function mountStudioEditor(root) {
           const media=mediaCache.get(found.id);
           if(media && found.kind!=="title") { media.currentTime=Math.min(found.duration,found.start); media.volume=1; media.play().catch(()=>{}); }
         }
-        const media=found ? mediaCache.get(found.id) : null;
+        const media=found ? exportMedia.get(found.id) : null;
         if (media && found.kind==="video" && media.readyState>=2) {
           const w=canvas.width,h=canvas.height,scale=Math.min(w/media.videoWidth,h/media.videoHeight),dw=media.videoWidth*scale,dh=media.videoHeight*scale;
           ctx.fillStyle="#101827";ctx.fillRect(0,0,w,h);ctx.drawImage(media,(w-dw)/2,(h-dh)/2,dw,dh);
@@ -262,7 +267,7 @@ export function mountStudioEditor(root) {
       frame();
       const safety = setTimeout(()=>{ if(!stopped){stopped=true;recorder.stop();} },(duration+5)*1000);
       await finished; clearTimeout(safety); cancelAnimationFrame(raf);
-      tracks.forEach(track=>{const media=mediaCache.get(track.id);if(media)media.pause();});
+      exportMedia.forEach(media=>media.pause());
       const blob=new Blob(chunks,{type:recorder.mimeType||"video/webm"});
       if(!blob.size) throw new Error("The browser produced an empty export.");
       const url=URL.createObjectURL(blob);
