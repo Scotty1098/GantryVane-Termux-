@@ -44,7 +44,7 @@ These are intended roles. An agent must be marked unavailable until its authoriz
 
 ## Implementation stages
 
-1. Replace the current two-slot placeholder registry with a provider-neutral agent registry for all six roles.
+1. Replace the current two-slot placeholder registry with a provider-neutral agent registry for the initial seven roles and extensible external-agent registry.
 2. Add adapters only for providers/endpoints that are authorized and configured; expose live, unavailable, and simulated status separately.
 3. Add a durable collaboration message/thread model so agents can exchange task-scoped findings through VANE.
 4. Add explicit context-sharing controls, user ownership checks, rate limits, output limits, timeout/cancellation, and audit events.
