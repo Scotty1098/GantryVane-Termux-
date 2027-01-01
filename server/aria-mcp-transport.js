@@ -33,7 +33,7 @@ function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (
   app.post('/mcp', limiter, async (req, res) => {
     const origin = req.headers.origin;
     if (origin && !originAllowlist.has(origin)) {
-      return res.status(403).json({ jsonrpc: '2.0', error: { code: -32000, message: 'Origin is not allowed' }, id: req.body && req.body.id || null });
+      return res.status(403).json({ jsonrpc: '2.0', error: { code: -32000, message: 'Origin is not allowed' }, id: req.body && req.body.id !== undefined ? req.body.id : null });
     }
     const requestedProtocol = req.headers['mcp-protocol-version'];
     if (requestedProtocol && requestedProtocol !== PROTOCOL_VERSION) {
@@ -47,7 +47,7 @@ function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (
     if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
       return res.status(415).json({ jsonrpc: '2.0', error: { code: -32600, message: 'Content-Type must be application/json' }, id: req.body && req.body.id || null });
     }
-    const accept = req.headers.accept || '';
+    const accept = String(req.headers.accept || '').toLowerCase();
     if (!accept.includes('application/json') || !accept.includes('text/event-stream')) {
       return res.status(406).json({ jsonrpc: '2.0', error: { code: -32600, message: 'Accept must include application/json and text/event-stream' }, id: req.body && req.body.id || null });
     }
@@ -63,7 +63,7 @@ function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (
     const message = req.body;
     if (!isPlainObject(message) || message.jsonrpc !== '2.0' || typeof message.method !== 'string' ||
         (message.id !== undefined && !(typeof message.id === 'string' || Number.isInteger(message.id)))) {
-      return res.status(400).json({ jsonrpc: '2.0', error: { code: -32600, message: 'Invalid JSON-RPC request' }, id: message && message.id || null });
+      return res.status(400).json({ jsonrpc: '2.0', error: { code: -32600, message: 'Invalid JSON-RPC request' }, id: message && message.id !== undefined ? message.id : null });
     }
 
     if (message.method.startsWith('notifications/')) {
@@ -170,11 +170,12 @@ function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (
               error: { code: -32602, message: 'A valid task correlation ID is required' }
             });
           }
-          result = ariaRuntime.readUserResults({
+          const readResult = ariaRuntime.readUserResults({
             userId: credential.userId,
             correlationId: args.correlationId,
             limit: 20
-          }) || [];
+          });
+          result = Array.isArray(readResult) ? readResult : [];
           return res.json({
             jsonrpc: '2.0',
             id: message.id,
