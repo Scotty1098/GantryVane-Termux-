@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { registerAriaMcpRoute, PROTOCOL_VERSION } = require('../server/aria-mcp-transport');
+const { createAriaServerRuntime } = require('../server/aria-server-runtime');
 
 function harness(scopes = ['aria:tasks:submit', 'aria:tasks:read'], allowedOrigins = []) {
   let handler;
@@ -389,4 +390,74 @@ test('declines optional MCP server-to-client GET stream explicitly', async () =>
   assert.equal(statusCode, 405);
   assert.equal(headers.Allow, 'POST');
   assert.match(payload.error, /use POST/);
+});
+
+
+test('end-to-end MCP handoff submits to Aria and returns her correlated inbox response', async () => {
+  const messages = [];
+  const messageStore = {
+    enqueue(envelope) {
+      const row = { ...envelope, id: envelope.id || 'msg-' + messages.length, status: 'pending', createdAt: new Date().toISOString() };
+      messages.push(row);
+      return { id: row.id, status: 'pending' };
+    },
+    listInbox(agentId, { status = 'pending' } = {}) {
+      return messages.filter(item => item.to === agentId && (status === 'all' || item.status === status));
+    },
+    claim() { return null; },
+    complete() { return null; }
+  };
+  const aria = createAriaServerRuntime({ messageStore, env: { ARIA_AUTONOMY_ENABLED: 'false' } });
+  const handlerApp = { post(_path, _limiter, handler) { this.handler = handler; } };
+  registerAriaMcpRoute(handlerApp, {
+    authenticateToken: token => token === 'valid' ? { userId: 17, scopes: ['aria:tasks:submit', 'aria:tasks:read'] } : null,
+    ariaRuntime: aria
+  });
+  const invokeMcp = async (body) => {
+    let payload;
+    const res = {
+      setHeader() {},
+      status() { return this; },
+      json(value) { payload = value; return this; },
+      end() { return this; }
+    };
+    await handlerApp.handler({
+      headers: {
+        authorization: 'Bearer valid',
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream'
+      },
+      body
+    }, res);
+    return payload;
+  };
+
+  const submitted = await invokeMcp({
+    jsonrpc: '2.0', id: 21, method: 'tools/call',
+    params: { name: 'aria_submit_task', arguments: { subject: 'Bridge round trip', body: 'Aria, report that the MCP handoff reached you.' } }
+  });
+  const correlationId = JSON.parse(submitted.result.content[0].text).correlationId;
+  const task = messages.find(item => item.to === 'aria' && item.correlationId === correlationId);
+  assert.ok(task, 'task should be persisted in Aria inbox');
+  assert.equal(task.from, 'user-17');
+
+  // Simulate Aria completing the task and sending the correlated result to this user's inbox.
+  messageStore.enqueue({
+    from: 'aria',
+    to: 'user-17',
+    kind: 'result',
+    subject: 'Bridge round trip',
+    body: 'Aria received the MCP task and returned this response.',
+    correlationId
+  });
+
+  const fetched = await invokeMcp({
+    jsonrpc: '2.0', id: 22, method: 'tools/call',
+    params: { name: 'aria_get_task_result', arguments: { correlationId } }
+  });
+  const result = JSON.parse(fetched.result.content[0].text);
+  assert.equal(result.correlationId, correlationId);
+  assert.equal(result.results.length, 1);
+  assert.match(result.results[0].body, /Aria received the MCP task/);
+  aria.stop();
 });
