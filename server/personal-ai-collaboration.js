@@ -1,57 +1,35 @@
 const OpenAI = require("openai");
 
 const DEFAULT_AGENTS = [
-  { id: "agent-a", name: "GANTRY Analyst", role: "primary analyst", prompt: "Produce a clear, evidence-aware solution with assumptions and risks." },
-  { id: "agent-b", name: "GANTRY Reviewer", role: "independent reviewer", prompt: "Critique the task, identify omissions and risks, and propose improvements." }
+  { id: "grok", name: "Grok", role: "independent research and challenge", prompt: "Provide independent analysis. Challenge assumptions, distinguish current facts from uncertainty, and cite sources only when actually available.", apiKeyEnv: "XAI_API_KEY", modelEnv: "XAI_MODEL", baseUrl: "https://api.x.ai/v1", adapter: "xai-openai-compatible" },
+  { id: "chatgpt", name: "ChatGPT", role: "reasoning and structured problem solving", prompt: "Reason carefully, propose practical solutions, state assumptions, and identify risks.", apiKeyEnv: "GANTRY_CHATGPT_API_KEY", modelEnv: "GANTRY_CHATGPT_MODEL", adapter: "openai" },
+  { id: "antigravity", name: "Google Antigravity", role: "software engineering agent", prompt: "Review engineering feasibility, code structure, implementation and tests.", adapter: "antigravity-unavailable" },
+  { id: "nova", name: "NOVA", role: "independent evidence and claim verification", prompt: "Audit each material claim. Separate supported claims, unsupported claims, contradictions and evidence gaps. Never imply external verification without source material.", apiKeyEnv: "NOVA_API_KEY", modelEnv: "NOVA_MODEL", baseUrlEnv: "NOVA_BASE_URL", adapter: "nova-custom-openai-compatible" }
 ];
 const MAX_AGENTS = 32;
 const ENV_NAME = /^[A-Z][A-Z0-9_]{1,127}$/;
 
 function configFromEnvironment(entry) {
-  const apiKeyEnv = entry.apiKeyEnv;
-  const modelEnv = entry.modelEnv;
-  const baseUrlEnv = entry.baseUrlEnv;
-  if (![apiKeyEnv, modelEnv].every(value => typeof value === "string" && ENV_NAME.test(value))) return null;
-  if (baseUrlEnv !== undefined && (typeof baseUrlEnv !== "string" || !ENV_NAME.test(baseUrlEnv))) return null;
-  const apiKey = String(process.env[apiKeyEnv] || "").trim();
-  const model = String(process.env[modelEnv] || "").trim();
-  const baseURL = baseUrlEnv ? String(process.env[baseUrlEnv] || "").trim() : "";
-  if (!apiKey || !model) return null;
-  return { adapter: "openai-compatible", apiKey, model, baseURL: baseURL || undefined };
+  if (!entry.apiKeyEnv || !entry.modelEnv) return null;
+  if (![entry.apiKeyEnv, entry.modelEnv].every(value => typeof value === "string" && ENV_NAME.test(value))) return null;
+  if (entry.baseUrlEnv !== undefined && (typeof entry.baseUrlEnv !== "string" || !ENV_NAME.test(entry.baseUrlEnv))) return null;
+  const apiKey = String(process.env[entry.apiKeyEnv] || "").trim();
+  const model = String(process.env[entry.modelEnv] || "").trim();
+  const configuredBase = entry.baseUrlEnv ? String(process.env[entry.baseUrlEnv] || "").trim() : "";
+  const baseURL = configuredBase || entry.baseUrl || "";
+  if (!apiKey || !model || (entry.baseUrlEnv && !baseURL)) return null;
+  return { adapter: entry.adapter || "openai-compatible", apiKey, model, baseURL: baseURL || undefined };
 }
 
 function getCollaborationAgents() {
-  const raw = String(process.env.GANTRY_AGENT_REGISTRY_JSON || "").trim();
-  if (raw) {
-    try {
-      const entries = JSON.parse(raw);
-      if (!Array.isArray(entries) || entries.length > MAX_AGENTS) return [];
-      const seen = new Set();
-      return entries.filter(entry => {
-        if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
-        if (typeof entry.id !== "string" || !/^[a-z0-9][a-z0-9_-]{1,63}$/.test(entry.id)) return false;
-        if (seen.has(entry.id) || typeof entry.name !== "string" || !entry.name.trim() || entry.name.length > 80) return false;
-        if (entry.adapter !== "openai-compatible" || typeof entry.prompt !== "string" || !entry.prompt.trim() || entry.prompt.length > 1200) return false;
-        seen.add(entry.id);
-        return true;
-      }).map(entry => ({
-        id: entry.id,
-        name: entry.name.trim(),
-        role: typeof entry.role === "string" ? entry.role.slice(0, 80) : "specialist",
-        config: configFromEnvironment(entry),
-        prompt: entry.prompt.trim()
-      }));
-    } catch {
-      return [];
-    }
-  }
-  return DEFAULT_AGENTS.map((agent, index) => ({
-    ...agent,
-    config: configFromEnvironment({
-      apiKeyEnv: index === 0 ? "GANTRY_AGENT_A_API_KEY" : "GANTRY_AGENT_B_API_KEY",
-      modelEnv: index === 0 ? "GANTRY_AGENT_A_MODEL" : "GANTRY_AGENT_B_MODEL",
-      baseUrlEnv: index === 0 ? "GANTRY_AGENT_A_BASE_URL" : "GANTRY_AGENT_B_BASE_URL"
-    })
+  return DEFAULT_AGENTS.map(agent => ({
+    id: agent.id,
+    name: agent.name,
+    role: agent.role,
+    prompt: agent.prompt,
+    config: configFromEnvironment(agent),
+    adapter: agent.adapter,
+    status: agent.id === "antigravity" ? "unavailable" : configFromEnvironment(agent) ? "configured_unverified" : "not_configured"
   }));
 }
 
