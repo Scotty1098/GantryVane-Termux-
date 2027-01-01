@@ -139,6 +139,7 @@ export async function renderPersonalAI(app, profile = {}) {
 
       <nav class="gantry-tabs" aria-label="GANTRY sections">
         <button type="button" data-gantry-tab="chat" class="active">Assistant</button>
+        <button type="button" data-gantry-tab="collaboration">AI Collaboration</button>
         <button type="button" data-gantry-tab="timer">Timer</button>
         <button type="button" data-gantry-tab="bluetooth">Bluetooth</button>
         <button type="button" data-gantry-tab="phone">Phone</button>
@@ -150,16 +151,27 @@ export async function renderPersonalAI(app, profile = {}) {
 
 
 
+      <section id="gantryWelcomeVideo" class="gantry-welcome-video" data-variant="0" hidden role="dialog" aria-modal="true" aria-labelledby="gantryWelcomeTitle">
+        <div class="gantry-welcome-stage">
+          <div class="gantry-welcome-topline"><span>GANTRY PERSONAL AI</span><span>YOUR PRIVATE AI TEAM</span></div>
+          <p class="gantry-welcome-eyebrow">PERSONALIZED ACCOUNT INTRODUCTION</p>
+          <h2 id="gantryWelcomeTitle">Welcome. Your AI team is here.</h2>
+          <p id="gantryWelcomeCaption" class="gantry-welcome-caption" aria-live="polite">Meet your personal AI agent.</p>
+          <div id="gantryWelcomeAvatars" class="gantry-welcome-avatars"><div class="gantry-welcome-avatar primary"><div class="gantry-avatar-orb">AI</div><strong>${aiName}</strong><span>Your personal agent</span></div></div>
+          <div class="gantry-welcome-progress"><span id="gantryWelcomeProgress"></span></div>
+          <p class="gantry-welcome-note">Voice narration uses your device’s available speech voice. You can skip or replay this introduction.</p>
+          <div class="gantry-welcome-actions"><button id="gantryWelcomeReplay" type="button">Replay introduction</button><button id="gantryWelcomeSkip" type="button">Enter GANTRY</button></div>
+        </div>
+      </section>
+
       <section id="gantryOnboarding" class="workspace-card" hidden>
         <h2>Welcome to GANTRY Personal AI</h2>
-        <p>This app is free. Every signed-in user gets chat, memory, notes, files, goals, translation, and voice.</p>
+        <p>Your personal workspace is ready. Start a conversation, explore your tools, and meet your assigned AI collaborators.</p>
         <ol>
           <li>Talk in the chat box, or press Speak to dictate.</li>
           <li>Say “Remember this: …” to save a personal memory.</li>
-          <li>Use Coding, Research, Writing, or Translation modes when you want a focused reply.</li>
-          <li>Turn on spoken replies if you want GANTRY to talk back.</li>
+          <li>Use Coding, Research, Writing, or Translation modes for focused help.</li>
           <li>Hey Gantry is optional and only listens while this app is open.</li>
-          <li>Open Timer for countdowns and a stopwatch, or say “set a timer for 10 minutes”.</li>
         </ol>
         <button id="gantryOnboardingDone" type="button">Got it</button>
       </section>
@@ -324,6 +336,48 @@ export async function renderPersonalAI(app, profile = {}) {
           </p>
         </main>
 
+        <main class="gantry-chat gantry-collaboration" id="gantryCollaborationPanel" hidden>
+          <div class="gantry-chat-heading">
+            <h2>VANE · AI Collaboration</h2>
+            <p>Give a task to your configured agents. VANE will combine their proposals and identify possible disagreements for your review.</p>
+          </div>
+          <section class="gantry-panel">
+            <strong>Agent availability</strong>
+            <p class="gantry-small">Configured means server credentials and a model are present; it does not guarantee a live provider connection.</p>
+            <div id="gantryCollaborationAgents" class="gantry-collab-agent-list" aria-live="polite">Loading agent registry…</div>
+          </section>
+          <form id="gantryCollaborationForm" class="gantry-collab-form">
+            <label for="gantryCollaborationTask">What should the agents work on?</label>
+            <textarea id="gantryCollaborationTask" rows="4" maxlength="4000" required placeholder="Describe the task, desired outcome, and constraints…"></textarea>
+            <button id="gantryCollaborationRun" type="submit">Start agent collaboration</button>
+          </form>
+          <p id="gantryCollaborationStatus" class="gantry-small" aria-live="polite">Agent outputs are proposals only. No external actions are performed.</p>
+          <section class="gantry-panel gantry-collab-history">
+            <div class="gantry-collab-history-heading">
+              <strong>Previous collaboration tasks</strong>
+              <button id="gantryCollaborationRefresh" type="button">Refresh history</button>
+            </div>
+            <div id="gantryCollaborationHistory" class="gantry-collab-history-list" aria-live="polite">Loading saved tasks…</div>
+          </section>
+          <section id="gantryCollaborationResult" class="gantry-collab-result" hidden aria-live="polite">
+            <h3>VANE synthesis</h3>
+            <p id="gantryCollaborationConfidence" class="gantry-collab-confidence"></p>
+            <div id="gantryCollaborationAnswer" class="gantry-collab-answer"></div>
+            <div id="gantryCollaborationDetails"></div>
+            <h3>Agent contributions</h3>
+            <div id="gantryCollaborationRuns"></div>
+            <form id="gantryCollaborationReviewForm" class="gantry-collab-review">
+              <label for="gantryCollaborationReviewNotes">Review notes (optional)</label>
+              <textarea id="gantryCollaborationReviewNotes" rows="2" maxlength="1000" placeholder="Add your review notes…"></textarea>
+              <div class="gantry-timer-actions">
+                <button type="submit" data-review-decision="approved">Approve result</button>
+                <button type="button" id="gantryCollaborationReject">Reject result</button>
+              </div>
+            </form>
+            <p id="gantryCollaborationReviewStatus" class="gantry-small" aria-live="polite"></p>
+          </section>
+        </main>
+
         <main class="gantry-chat" id="gantryTimerPanel" hidden>
           <div class="gantry-chat-heading">
             <h2>Timer</h2>
@@ -426,6 +480,7 @@ export async function renderPersonalAI(app, profile = {}) {
     const music = document.querySelector("#gantryMusicPanel");
     const workshops = document.querySelector("#gantryWorkshops");
     const extra = {
+      collaboration: document.querySelector("#gantryCollaborationPanel"),
       math: document.querySelector("#gantryMathPanel"),
       code: document.querySelector("#gantryCodePanel"),
       terminal: document.querySelector("#gantryTermPanel"),
@@ -492,10 +547,6 @@ export async function renderPersonalAI(app, profile = {}) {
 
   document.querySelector("#gantryVoiceToggle").textContent =
     voiceReplies ? "🔊 Voice replies: On" : "🔇 Voice replies: Off";
-
-  if (!localStorage.getItem("gv_onboarding_done")) {
-    document.querySelector("#gantryOnboarding").hidden = false;
-  }
 
   function addMessage(role, content, speaker) {
     const item = document.createElement("div");
@@ -583,9 +634,8 @@ export async function renderPersonalAI(app, profile = {}) {
         return;
       }
 
-      // Route explicit SMS requests with a phone number into the Phone workspace.
-      // The user still reviews the draft and presses Send in their messaging app.
-      const smsRequest = value.match(/\\b(?:text|sms|message)\\s+(?:to\\s+)?(\\+?[0-9][0-9(). -]{5,}[0-9])\\s+(?:saying|that says|:|,)?\\s*(.+)$/i);
+      // Route explicit SMS requests into GANTRY Phone; the user reviews and sends.
+      const smsRequest = value.match(/\b(?:text|sms|message)\s+(?:to\s+)?(\+?[0-9][0-9(). -]{5,}[0-9])\s+(?:saying|that says|:|,)?\s*(.+)$/i);
       if (smsRequest) {
         const recipient = smsRequest[1].trim();
         const draft = smsRequest[2].trim();
@@ -790,6 +840,233 @@ export async function renderPersonalAI(app, profile = {}) {
   document.querySelectorAll("[data-gantry-tab]").forEach(button => {
     button.addEventListener("click", () => showTab(button.dataset.gantryTab));
   });
+
+  let collaborationTaskId = null;
+  let collaborationBusy = false;
+
+  function appendCollabText(parent, heading, value) {
+    const section = document.createElement("section");
+    section.className = "gantry-panel";
+    const title = document.createElement("strong");
+    title.textContent = heading;
+    const body = document.createElement("p");
+    body.textContent = Array.isArray(value) ? (value.length ? value.join("\\n") : "None reported.") : String(value || "Not provided.");
+    section.append(title, body);
+    parent.appendChild(section);
+  }
+
+  async function loadCollaborationAgents() {
+    const host = document.querySelector("#gantryCollaborationAgents");
+    try {
+      const result = await api("/api/personal-ai/collaboration/agents");
+      host.replaceChildren();
+      result.agents.forEach(agent => {
+        const item = document.createElement("div");
+        item.className = "gantry-collab-agent";
+        const details = document.createElement("div");
+        details.className = "gantry-collab-agent-details";
+        const name = document.createElement("strong");
+        name.textContent = agent.name + " · " + agent.role;
+        const state = document.createElement("span");
+        state.textContent = (agent.assigned ? "Assigned to your account" : "Not assigned") +
+          " · " + agent.status;
+        details.append(name, state);
+
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "gantry-collab-agent-toggle";
+        toggle.textContent = agent.assigned ? "Remove" : "Assign";
+        toggle.setAttribute("aria-pressed", String(Boolean(agent.assigned)));
+        toggle.setAttribute("aria-label", (agent.assigned ? "Remove " : "Assign ") + agent.name + " for this account");
+        toggle.addEventListener("click", async () => {
+          toggle.disabled = true;
+          const previousLabel = toggle.textContent;
+          toggle.textContent = "Saving…";
+          try {
+            await api("/api/personal-ai/collaboration/agents/" + encodeURIComponent(agent.id) + "/assignment", {
+              method: "POST",
+              body: JSON.stringify({ enabled: !agent.assigned })
+            });
+            await loadCollaborationAgents();
+          } catch (error) {
+            toggle.disabled = false;
+            toggle.textContent = previousLabel;
+            state.textContent += " · Could not save: " + error.message;
+          }
+        });
+        item.append(details, toggle);
+        host.appendChild(item);
+      });
+      if (!result.agents.length) host.textContent = "No valid agents are registered.";
+    } catch (error) {
+      host.textContent = error.message;
+    }
+  }
+
+  async function loadCollaborationHistory() {
+    const host = document.querySelector("#gantryCollaborationHistory");
+    try {
+      const result = await api("/api/personal-ai/collaboration/tasks?limit=30");
+      host.replaceChildren();
+      if (!result.tasks?.length) {
+        host.textContent = "No saved collaboration tasks yet.";
+        return;
+      }
+      result.tasks.forEach(task => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "gantry-collab-history-item";
+        const title = document.createElement("strong");
+        title.textContent = "Task #" + task.id + " · " + task.status;
+        const summary = document.createElement("span");
+        summary.textContent = task.task;
+        const date = document.createElement("small");
+        date.textContent = task.created_at ? new Date(task.created_at).toLocaleString() : "";
+        button.append(title, summary, date);
+        button.addEventListener("click", () => openCollaborationTask(task.id));
+        host.appendChild(button);
+      });
+    } catch (error) {
+      host.textContent = "Could not load saved tasks: " + error.message;
+    }
+  }
+
+  async function openCollaborationTask(taskId) {
+    const status = document.querySelector("#gantryCollaborationStatus");
+    status.textContent = "Loading saved task #" + taskId + "…";
+    try {
+      const saved = await api("/api/personal-ai/collaboration/tasks/" + taskId);
+      collaborationTaskId = saved.task.id;
+      document.querySelector("#gantryCollaborationTask").value = saved.task.task;
+      const reviewRequired = ["completed", "partial"].includes(saved.task.status);
+      renderCollaborationResult({
+        taskId: saved.task.id,
+        status: saved.task.status,
+        runs: saved.runs || [],
+        synthesis: saved.synthesis || {},
+        reviewRequired
+      });
+      const reviewForm = document.querySelector("#gantryCollaborationReviewForm");
+      const reviewStatus = document.querySelector("#gantryCollaborationReviewStatus");
+      const review = (saved.reviews || [])[0];
+      if (review) {
+        reviewForm.querySelectorAll("button").forEach(button => { button.disabled = true; });
+        reviewStatus.textContent = "Final review already recorded: " + review.decision +
+          (review.notes ? " · " + review.notes : "") + ".";
+      } else {
+        reviewForm.querySelectorAll("button").forEach(button => { button.disabled = false; });
+        reviewStatus.textContent = reviewRequired
+          ? "Human review required. Approval records your decision only; it does not authorize an external action."
+          : "This task has no reviewable agent output.";
+      }
+      status.textContent = "Restored saved collaboration task #" + saved.task.id + ".";
+      document.querySelector("#gantryCollaborationResult").scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (error) {
+      status.textContent = "Could not open saved task: " + error.message;
+    }
+  }
+
+  function renderCollaborationResult(result) {
+    const host = document.querySelector("#gantryCollaborationResult");
+    const synthesis = result.synthesis || {};
+    host.hidden = false;
+    document.querySelector("#gantryCollaborationConfidence").textContent =
+      synthesis.confidence ? "Confidence: " + synthesis.confidence + " — " + (synthesis.confidenceReason || "") :
+      "Synthesis method: " + (synthesis.method || "attributed fallback");
+    const answer = document.querySelector("#gantryCollaborationAnswer");
+    answer.replaceChildren();
+    appendCollabText(answer, "VANE's proposed answer", synthesis.answer || synthesis.summary || "No synthesis answer was returned.");
+    const details = document.querySelector("#gantryCollaborationDetails");
+    details.replaceChildren();
+    appendCollabText(details, "Agreements", synthesis.agreements || []);
+    const disagreements = (synthesis.disagreements || []).map(item =>
+      (item.claim || "Claim") + " — " + (Array.isArray(item.positions) ? item.positions.join(" / ") : String(item.positions || "")) +
+      " · " + (item.resolution_status || "unresolved")
+    );
+    appendCollabText(details, "Disagreements", disagreements);
+    appendCollabText(details, "Evidence gaps", synthesis.evidenceGaps || []);
+    appendCollabText(details, "Potential conflict signals", (synthesis.potentialDisagreementSignals || []).map(item => item.agentName + ": " + item.signal));
+    appendCollabText(details, "Provider availability", [
+      ...(synthesis.unavailableAgents || []).map(name => name + " unavailable"),
+      ...(synthesis.failedAgents || []).map(name => name + " failed")
+    ]);
+    const runsHost = document.querySelector("#gantryCollaborationRuns");
+    runsHost.replaceChildren();
+    (result.runs || []).forEach(run => {
+      const card = document.createElement("article");
+      card.className = "gantry-panel";
+      const title = document.createElement("strong");
+      title.textContent = run.agentName + " · " + run.status;
+      const body = document.createElement("p");
+      body.textContent = run.output || run.error || "No output.";
+      card.append(title, body);
+      runsHost.appendChild(card);
+    });
+    const reviewForm = document.querySelector("#gantryCollaborationReviewForm");
+    reviewForm.querySelectorAll("button").forEach(button => { button.disabled = false; });
+    document.querySelector("#gantryCollaborationReviewNotes").value = "";
+    reviewForm.hidden = !result.reviewRequired;
+    document.querySelector("#gantryCollaborationReviewStatus").textContent =
+      synthesis.requiresHumanReview ? "Human review required. Approval records your decision only; it does not authorize an external action." : "";
+  }
+
+  async function submitCollaborationReview(decision) {
+    if (!collaborationTaskId) return;
+    const status = document.querySelector("#gantryCollaborationReviewStatus");
+    try {
+      const result = await api("/api/personal-ai/collaboration/tasks/" + collaborationTaskId + "/review", {
+        method: "POST",
+        body: JSON.stringify({
+          decision,
+          notes: document.querySelector("#gantryCollaborationReviewNotes").value.trim()
+        })
+      });
+      status.textContent = "Your " + result.decision + " review was recorded. This is final for this task; no external action was performed.";
+      document.querySelectorAll("#gantryCollaborationReviewForm button, #gantryCollaborationReject").forEach(button => {
+        button.disabled = true;
+      });
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  }
+
+  document.querySelector("#gantryCollaborationForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (collaborationBusy) return;
+    const task = document.querySelector("#gantryCollaborationTask").value.trim();
+    if (!task) return;
+    collaborationBusy = true;
+    collaborationTaskId = null;
+    const button = document.querySelector("#gantryCollaborationRun");
+    const status = document.querySelector("#gantryCollaborationStatus");
+    button.disabled = true;
+    status.textContent = "Agents are working. This can take a little while…";
+    document.querySelector("#gantryCollaborationResult").hidden = true;
+    try {
+      const result = await api("/api/personal-ai/collaboration/tasks", {
+        method: "POST",
+        body: JSON.stringify({ task })
+      });
+      collaborationTaskId = result.taskId;
+      renderCollaborationResult(result);
+      await loadCollaborationHistory();
+      status.textContent = "Collaboration finished with status: " + result.status + ". Review the contributions below.";
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      collaborationBusy = false;
+      button.disabled = false;
+    }
+  });
+
+  document.querySelector("#gantryCollaborationReviewForm").addEventListener("submit", event => {
+    event.preventDefault();
+    submitCollaborationReview("approved");
+  });
+  document.querySelector("#gantryCollaborationReject").addEventListener("click", () => submitCollaborationReview("rejected"));
+  document.querySelector("#gantryCollaborationRefresh").addEventListener("click", loadCollaborationHistory);
+  loadCollaborationAgents();
+  loadCollaborationHistory();
   document.querySelectorAll("[data-workshop]").forEach(button => {
     button.addEventListener("click", () => {
       const workshop = button.dataset.workshop;
@@ -986,6 +1263,137 @@ export async function renderPersonalAI(app, profile = {}) {
       wakeLoop();
     }
   });
+
+  const welcomeVideo = document.querySelector("#gantryWelcomeVideo");
+  const welcomeCaption = document.querySelector("#gantryWelcomeCaption");
+  const welcomeAvatars = document.querySelector("#gantryWelcomeAvatars");
+  const welcomeProgress = document.querySelector("#gantryWelcomeProgress");
+  let welcomeTimer = null;
+  let welcomeClosing = false;
+
+  async function closeWelcomeVideo() {
+    if (welcomeClosing || welcomeVideo.hidden) return;
+    welcomeClosing = true;
+    if (welcomeTimer) clearInterval(welcomeTimer);
+    welcomeTimer = null;
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    try {
+      await api("/api/personal-ai/onboarding/intro-complete", { method: "POST" });
+      profile.welcomeIntroSeen = true;
+      localStorage.setItem("gv_welcome_video_seen_" + String(profile.userId || "account"), "1");
+    } catch {
+      // Keep this device from replaying during a temporary network outage.
+      localStorage.setItem("gv_welcome_video_seen_" + String(profile.userId || "account"), "1");
+    }
+    welcomeVideo.hidden = true;
+    document.querySelector("#gantryOnboarding").hidden = false;
+    welcomeClosing = false;
+  }
+
+  function welcomeHash(value) {
+    let hash = 2166136261;
+    for (let index = 0; index < value.length; index += 1) {
+      hash ^= value.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+    return hash >>> 0;
+  }
+
+  async function playWelcomeVideo() {
+    if (welcomeTimer) clearInterval(welcomeTimer);
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    welcomeVideo.hidden = false;
+    welcomeProgress.style.width = "0%";
+    welcomeCaption.textContent = "Meet " + aiName + ", your personal AI agent.";
+    welcomeAvatars.replaceChildren();
+    const roster = [{ name: aiName, role: "Your personal AI agent", primary: true }];
+    try {
+      const result = await api("/api/personal-ai/collaboration/agents");
+      for (const agent of (result.agents || []).filter(item => item.assigned).slice(0, 4)) {
+        roster.push({ name: agent.name, role: agent.role || "AI collaborator" });
+      }
+    } catch { /* The personal agent introduction remains available offline. */ }
+
+    const accountIdentity = String(profile.userId || profile.user_id || "account") + "|" + aiName;
+    const rosterIdentity = roster.map(agent => agent.name + ":" + agent.role).join("|");
+    const seed = welcomeHash(accountIdentity + "|" + rosterIdentity);
+    const variant = seed % 6;
+    welcomeVideo.dataset.variant = String(variant);
+    welcomeVideo.dataset.motion = String((seed >>> 3) % 3);
+    const sceneNames = ["Earthrise", "Neural constellation", "Orbital laboratory", "Deep-space horizon", "Digital garden", "Quantum observatory"];
+    welcomeVideo.querySelector(".gantry-welcome-eyebrow").textContent = sceneNames[variant] + " · YOUR PERSONAL INTRODUCTION";
+
+    const shuffledRoster = roster.slice();
+    for (let index = shuffledRoster.length - 1; index > 0; index -= 1) {
+      const swapIndex = (seed >>> (index % 16)) % (index + 1);
+      [shuffledRoster[index], shuffledRoster[swapIndex]] = [shuffledRoster[swapIndex], shuffledRoster[index]];
+    }
+    shuffledRoster.forEach((agent, index) => {
+      const card = document.createElement("div");
+      card.className = "gantry-welcome-avatar" + (agent.primary ? " primary" : "");
+      const orb = document.createElement("div");
+      orb.className = "gantry-avatar-orb";
+      orb.textContent = agent.name.slice(0, 2).toUpperCase();
+      const name = document.createElement("strong");
+      name.textContent = agent.name;
+      const role = document.createElement("span");
+      role.textContent = agent.role;
+      card.append(orb, name, role);
+      welcomeAvatars.appendChild(card);
+      card.style.setProperty("--avatar-delay", (index * 120) + "ms");
+    });
+
+    const openers = [
+      "Welcome, " + aiName + ". Your GANTRY workspace is your launch point for ideas, discovery, and practical progress.",
+      "Your GANTRY journey begins here, " + aiName + ". Your personal assistant is ready to work alongside you.",
+      aiName + ", welcome to a workspace built around your goals, your tools, and your own AI team.",
+      "This is your GANTRY connection, " + aiName + ". A personal space to explore questions and turn plans into action.",
+      "Welcome aboard, " + aiName + ". Your personal AI workspace brings your everyday tools and AI collaborators together.",
+      aiName + ", your GANTRY experience is ready. Let's turn curiosity into useful work."
+    ];
+    const middle = [
+      "Your assistant can help with research, writing, coding, translation, planning, notes, and memory.",
+      "Ask questions, build software, translate conversations, organize projects, and keep useful notes together.",
+      "From everyday questions to engineering ideas, your assistant can help you plan, create, and investigate.",
+      "Use your workspace to think through problems, develop ideas, write, code, and organize your next steps.",
+      "Your tools support communication, research, creation, translation, and keeping track of the things that matter.",
+      "Bring your questions, projects, and plans here. Your assistant can help structure the work and move it forward."
+    ];
+    const teamLine = roster.length > 1
+      ? "Your assigned collaborators are " + roster.slice(1).map(agent => agent.name).join(", ") + ". Their integrations must be available before they can perform live work."
+      : "Your personal AI is ready. You can review available collaborators in the AI Collaboration workspace.";
+    const lines = [
+      openers[variant],
+      middle[(variant + (seed % 5)) % middle.length],
+      teamLine,
+      "Your account has its own assigned AI roster. Your personal information stays scoped to your account, and important actions remain under your control.",
+      "Explore GANTRY AI World whenever you're ready. Keep learning, building, and advancing ideas with your personal AI. Welcome to GANTRY."
+    ];
+    const totalMs = 26000;
+    const started = Date.now();
+    welcomeTimer = setInterval(() => {
+      const pct = Math.min(100, ((Date.now() - started) / totalMs) * 100);
+      welcomeProgress.style.width = pct + "%";
+      if (pct >= 100) closeWelcomeVideo();
+    }, 150);
+    for (let index = 0; index < lines.length; index += 1) {
+      welcomeCaption.textContent = lines[index];
+      if ("speechSynthesis" in window) {
+        const utterance = new SpeechSynthesisUtterance(lines[index]);
+        utterance.rate = 0.96 + ((seed % 5) * 0.01);
+        utterance.pitch = 0.94 + (((seed >>> 4) % 5) * 0.03);
+        window.speechSynthesis.speak(utterance);
+      }
+      await new Promise(resolve => setTimeout(resolve, 5200));
+      if (welcomeVideo.hidden) return;
+    }
+    closeWelcomeVideo();
+  }
+
+  document.querySelector("#gantryWelcomeSkip").addEventListener("click", closeWelcomeVideo);
+  document.querySelector("#gantryWelcomeReplay").addEventListener("click", playWelcomeVideo);
+  const localWelcomeSeen = localStorage.getItem("gv_welcome_video_seen_" + String(profile.userId || "account")) === "1";
+  if (!profile.welcomeIntroSeen && !localWelcomeSeen) playWelcomeVideo();
 
   document.querySelector("#gantryOnboardingDone").addEventListener("click", () => {
     localStorage.setItem("gv_onboarding_done", "1");

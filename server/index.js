@@ -19,6 +19,8 @@ const {
 } = require("./security");
 const { registerAgencyDemoRoutes } = require("./agency-demo");
 const { ensurePersonalAISchema } = require("./personal-ai-schema");
+const { ensureCollaborationSchema, registerCollaborationRoutes } = require("./personal-ai-collaboration");
+const { queryAll } = require("./query");
 const { ensureInvitationSchema } = require("./invitation-schema");
 const { ensureMessagingSchema } = require("./messaging-schema");
 const { ensurePhoneSchema } = require("./phone-schema");
@@ -71,6 +73,7 @@ async function startServer(options = {}) {
   ensureEmployeeSchema(db, save);
   ensureAccessCardSchema(db, save);
   ensurePersonalAISchema(db, save);
+  ensureCollaborationSchema(db, save);
   ensurePersonalDataSchema(db, save);
   ensureWorldSchema(db, save);
   ensureWorldKnowledgeSchema(db, save);
@@ -222,6 +225,15 @@ async function startServer(options = {}) {
     db,
     save,
     queryOne,
+    authenticate,
+    rateLimit
+  });
+
+  registerCollaborationRoutes(app, {
+    db,
+    save,
+    queryOne,
+    queryAll,
     authenticate,
     rateLimit
   });
