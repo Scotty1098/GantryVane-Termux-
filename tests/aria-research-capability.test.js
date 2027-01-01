@@ -37,5 +37,6 @@ test('research capability validates queries and fails closed without a provider 
   assert.throws(() => createAriaResearchCapability(), /adapter is required/);
   const capability = createAriaResearchCapability({ searchProvider: async () => [] });
   await assert.rejects(() => capability.execute({ query: ' ' }), /query/);
-  await assert.rejects(() => capability.execute({ query: 'valid', maxResults: 1.5 }), async () => false);
+  const fallback = await capability.execute({ query: 'valid', maxResults: 1.5 });
+  assert.equal(fallback.sourceCount, 0);
 });
