@@ -33,9 +33,11 @@ function registerPersonalAIRoutes(app, options) {
   function getProfile(userId) {
     return queryOne(`
       SELECT p.ai_name, p.avatar_key, p.preferences,
+             COALESCE(n.display_name, '') AS display_name,
              c.access_level, c.status AS card_status
       FROM personal_ai_profiles p
       JOIN access_cards c ON c.user_id = p.user_id
+      LEFT JOIN personal_ai_user_preferences n ON n.user_id = p.user_id
       WHERE p.user_id = ?
     `, [userId]);
   }
@@ -78,12 +80,28 @@ function registerPersonalAIRoutes(app, options) {
       success: true,
       personalAI: {
         name: profile.ai_name,
+        displayName: profile.display_name || '',
         avatar: profile.avatar_key,
         preferences: profile.preferences,
         accessLevel: profile.access_level,
         free: true
       }
     });
+  });
+
+  app.put('/api/personal-ai/me/name', authenticate, (req, res) => {
+    if (!requireActiveProfile(req, res)) return;
+    const displayName = typeof req.body.displayName === 'string' ? req.body.displayName.trim() : '';
+    if (!displayName || displayName.length > 80 || /[\\u0000-\\u001f\\u007f]/.test(displayName)) {
+      return res.status(400).json({ success: false, error: 'Enter a name between 1 and 80 characters.' });
+    }
+    db.run(`
+      INSERT INTO personal_ai_user_preferences (user_id, display_name, updated_at)
+      VALUES (?, ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(user_id) DO UPDATE SET display_name = excluded.display_name, updated_at = CURRENT_TIMESTAMP
+    `, [req.user.id, displayName]);
+    save();
+    res.json({ success: true, displayName });
   });
 
   function requireFounderTelepathy(req, res, next) {
@@ -461,6 +479,7 @@ function registerPersonalAIRoutes(app, options) {
         const answer = await completeChat({
           instructions:
             `You are ${profile.ai_name}, the user's private GANTRY Personal AI. ` +
+            (profile.display_name ? `The user's preferred name is ${profile.display_name}. Address them by this name naturally when appropriate, and remember it across conversations. ` : "The user's preferred name has not been provided; do not guess it. ") +
             `${modeInstruction} ` +
             `GANTRY Personal AI is free for every signed-up user. ` +
             `Respect these user preferences: ${JSON.stringify(preferences)}. ` +
