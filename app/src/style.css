@@ -474,8 +474,13 @@ a { color: #00e5ff; }
 .gantry-collab-agent-details { display: grid; gap: 3px; min-width: 0; }
 .gantry-collab-agent-toggle { width: auto; min-width: 88px; padding: 8px 12px; }
 .gantry-collab-agent-toggle:disabled { opacity: .6; cursor: wait; }
+.gantry-collab-agent-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.gantry-collab-agent-actions button { width: auto; min-width: 104px; padding: 8px 12px; }
+.gantry-collab-agent-actions button:disabled { opacity: .55; cursor: not-allowed; }
 @media (max-width: 650px) {
-  .gantry-collab-agent-toggle { width: 100%; }
+  .gantry-collab-agent-actions { width: 100%; }
+  .gantry-collab-agent-actions button { flex: 1 1 120px; }
+  .gantry-collab-agent-toggle { width: auto; }
 }
 
 
