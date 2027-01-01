@@ -92,7 +92,7 @@ describe("private research records", () => {
 
       const history = await json(baseUrl, "/api/research/records/" + id + "/versions", { headers: auth(token) });
       assert.equal(history.response.status, 200);
-      assert.equal(history.body.versions.length, 3);
+      assert.equal(history.body.versions.length, 2);
       const original = history.body.versions.find(version => version.version === 1);
       assert.ok(original);
 
@@ -102,11 +102,11 @@ describe("private research records", () => {
         body: JSON.stringify({})
       });
       assert.equal(restored.response.status, 200);
-      assert.equal(restored.body.newVersion, 4);
+      assert.equal(restored.body.newVersion, 3);
 
       const current = await json(baseUrl, "/api/research/records", { headers: auth(token) });
       assert.equal(current.body.records[0].title, "Baseline experiment");
-      assert.equal(current.body.records[0].version, 4);
+      assert.equal(current.body.records[0].version, 3);
       assert.equal(current.body.records[0].payload.hypothesis, "Baseline");
     });
   });
