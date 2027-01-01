@@ -436,3 +436,32 @@ test("users can independently enable and disable their assigned collaboration ag
     }
   });
 });
+
+
+test("Antigravity adapter uses managed Interactions API with restricted read-only research tools", async () => {
+  await withCleanAgentEnv(async () => {
+    const originalFetch = global.fetch;
+    try {
+      process.env.ANTIGRAVITY_API_KEY = "unit-test-antigravity-key";
+      let captured;
+      global.fetch = async (url, options) => {
+        captured = { url, options, body: JSON.parse(options.body) };
+        return new Response(JSON.stringify({
+          id: "interaction-unit-test",
+          status: "completed",
+          output_text: "Engineering review completed."
+        }), { status: 200, headers: { "content-type": "application/json" } });
+      };
+      const result = await runCollaboration("Review a harmless software design");
+      const antigravity = result.runs.find(run => run.agentId === "antigravity");
+      assert.equal(captured.url, "https://generativelanguage.googleapis.com/v1beta/interactions");
+      assert.equal(captured.options.headers["x-goog-api-key"], "unit-test-antigravity-key");
+      assert.equal(captured.body.agent, "antigravity-preview-09-2026");
+      assert.deepEqual(captured.body.tools, [{ type: "google_search" }, { type: "url_context" }]);
+      assert.equal(antigravity.status, "completed");
+      assert.equal(antigravity.output, "Engineering review completed.");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+});
