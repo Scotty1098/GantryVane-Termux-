@@ -12,6 +12,7 @@ GANTRY Personal AI should be able to coordinate a team of specialist AI agents f
 - Virtual Reality Bots: AI World environment, simulation, and spatial-workflow expertise.
 - Antigravity: software engineering, code review, and implementation analysis.
 - Google Gemini: research synthesis and multimodal analysis.
+- NOVA: independent evidence and quality assurance; checks factual support, detects contradictions between agent outputs, labels uncertainty, and flags claims requiring human verification. NOVA does not replace VANE orchestration or make final decisions.
 
 These are intended roles. An agent must be marked unavailable until its authorized provider API or endpoint is configured and a live health/capability check succeeds. A UI label or simulated handoff is never evidence of a live connection.
 
