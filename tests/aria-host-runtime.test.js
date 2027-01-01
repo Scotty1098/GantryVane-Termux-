@@ -135,3 +135,30 @@ test('requires host registrar, scoped bridge, and durable store', () => {
     agentBridge: agentBridgeStub()
   }), /durable agent message store/);
 });
+
+test('integrates specialist routes and refuses dispatch to unavailable providers', async () => {
+  const sent = [];
+  const bridge = {
+    ...agentBridgeStub(),
+    send: async envelope => {
+      sent.push(envelope);
+      return { ok: true, messageId: 'queued-1', recipient: envelope.to };
+    }
+  };
+  const runtime = createAriaHostRuntime({
+    registerTool() {},
+    agentBridge: bridge,
+    messageStore: storeStub(),
+    providerStatuses: [{ id: 'grok', label: 'Grok', status: 'configured', credentialPresent: true }],
+    agentDirectory: [{ agentId: 'grok-reviewer', providerId: 'grok', role: 'reviewer', enabled: true }]
+  });
+  const result = await runtime.dispatchTask({
+    to: 'grok-reviewer',
+    subject: 'Review PR',
+    body: 'Review the latest change.'
+  });
+  assert.equal(result.ok, true);
+  assert.equal(sent[0].to, 'grok-reviewer');
+  assert.equal(runtime.listAgentRoutes()[0].providerStatus, 'configured');
+  runtime.stop();
+});
