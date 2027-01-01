@@ -20,6 +20,7 @@ const {
 const { registerAgencyDemoRoutes } = require("./agency-demo");
 const { ensurePersonalAISchema } = require("./personal-ai-schema");
 const { ensureCollaborationSchema, registerCollaborationRoutes } = require("./personal-ai-collaboration");
+const { registerPersonalAIGitHubHandoffRoute } = require("./personal-ai-github-handoff");
 const { queryAll } = require("./query");
 const { ensureInvitationSchema } = require("./invitation-schema");
 const { ensureMessagingSchema } = require("./messaging-schema");
@@ -237,6 +238,8 @@ async function startServer(options = {}) {
     authenticate,
     rateLimit
   });
+
+  registerPersonalAIGitHubHandoffRoute(app, { db, save, queryOne, authenticate, rateLimit });
 
   registerLocalBotRoutes(app, authenticate);
 
