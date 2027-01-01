@@ -10,11 +10,12 @@ const names = [
   "GANTRY_AGENT_B_API_KEY", "GANTRY_AGENT_B_BASE_URL", "GANTRY_AGENT_B_MODEL"
 ];
 
-function withCleanAgentEnv(run) {
+async function withCleanAgentEnv(run) {
   const previous = Object.fromEntries(names.map(name => [name, process.env[name]]));
   for (const name of names) delete process.env[name];
-  try { return run(); }
-  finally {
+  try {
+    return await run();
+  } finally {
     for (const name of names) {
       if (previous[name] === undefined) delete process.env[name];
       else process.env[name] = previous[name];
@@ -23,7 +24,7 @@ function withCleanAgentEnv(run) {
 }
 
 test("collaboration agents do not become configured without explicit independent credentials and models", () => {
-  withCleanAgentEnv(() => {
+  await withCleanAgentEnv(() => {
     const agents = getCollaborationAgents();
     assert.equal(agents.length, 2);
     assert.equal(agents[0].config, null);
