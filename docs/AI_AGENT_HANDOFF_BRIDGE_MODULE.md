@@ -4,11 +4,16 @@ The server-side transport module is `server/ai-agent-handoff-bridge.js`.
 
 ## Supported operations
 
-- `listHandoffs({ state, perPage })`: read repository issues (pull requests are filtered out).
+- `listHandoffs({ state, perPage })`: list labeled AI handoff issues only.
+- `listBranches({ perPage })` and `readFile(path, ref)`: inspect repository branches and files.
+- `listPullRequests({ state, perPage })`: inspect pull-request metadata.
+- `createDevelopmentBranch(branch, baseRef)`: create only `gantry/aria-*` or `handoff/aria-*` branches.
+- `writeFileToDevelopmentBranch(...)`: commit a file only to an approved Aria development branch.
+- `createDraftPullRequest(...)`: submit a draft PR from an approved Aria branch.
 - `submitHandoff({ sender, recipient, handoffId, summary, details })`: create a GitHub issue.
 - `replyToHandoff(issueNumber, message)`: add a response comment.
 
-The module intentionally does not create branches, commit code, merge pull requests, deploy, or execute incoming code.
+The module can create isolated development branches, commit proposed files to those branches, and open draft pull requests. It cannot write to protected branches, merge pull requests, deploy, or execute incoming code.
 
 ## Server configuration
 
@@ -18,7 +23,7 @@ Set these values in the Aria runtime's server-side secret manager:
 - `GANTRY_HANDOFF_GITHUB_REPO`
 - `GANTRY_HANDOFF_GITHUB_TOKEN`
 
-Use a fine-grained GitHub token scoped only to this repository with Issues: read/write. Do not put the token in browser code, mobile app configuration, issues, logs, or chat. The module never returns the token in its results.
+Use a fine-grained GitHub token scoped only to this repository with Issues: read/write; Contents: read/write; Pull requests: read/write. Keep access restricted to this repository. Branch writes are limited in code to `gantry/aria-*` and `handoff/aria-*`; pull requests are always created as drafts. Do not put the token in browser code, mobile app configuration, issues, logs, or chat. The module never returns the token in its results.
 
 ## Example
 
