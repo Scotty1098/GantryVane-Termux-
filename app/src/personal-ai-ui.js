@@ -139,6 +139,7 @@ export async function renderPersonalAI(app, profile = {}) {
 
       <nav class="gantry-tabs" aria-label="GANTRY sections">
         <button type="button" data-gantry-tab="chat" class="active">Assistant</button>
+        <button type="button" data-gantry-tab="collaboration">AI Collaboration</button>
         <button type="button" data-gantry-tab="timer">Timer</button>
         <button type="button" data-gantry-tab="bluetooth">Bluetooth</button>
         <button type="button" data-gantry-tab="world">AI World</button>
@@ -272,6 +273,41 @@ export async function renderPersonalAI(app, profile = {}) {
           </p>
         </main>
 
+        <main class="gantry-chat gantry-collaboration" id="gantryCollaborationPanel" hidden>
+          <div class="gantry-chat-heading">
+            <h2>VANE · AI Collaboration</h2>
+            <p>Give a task to your configured agents. VANE will combine their proposals and identify possible disagreements for your review.</p>
+          </div>
+          <section class="gantry-panel">
+            <strong>Agent availability</strong>
+            <p class="gantry-small">Configured means server credentials and a model are present; it does not guarantee a live provider connection.</p>
+            <div id="gantryCollaborationAgents" class="gantry-collab-agent-list" aria-live="polite">Loading agent registry…</div>
+          </section>
+          <form id="gantryCollaborationForm" class="gantry-collab-form">
+            <label for="gantryCollaborationTask">What should the agents work on?</label>
+            <textarea id="gantryCollaborationTask" rows="4" maxlength="4000" required placeholder="Describe the task, desired outcome, and constraints…"></textarea>
+            <button id="gantryCollaborationRun" type="submit">Start agent collaboration</button>
+          </form>
+          <p id="gantryCollaborationStatus" class="gantry-small" aria-live="polite">Agent outputs are proposals only. No external actions are performed.</p>
+          <section id="gantryCollaborationResult" class="gantry-collab-result" hidden aria-live="polite">
+            <h3>VANE synthesis</h3>
+            <p id="gantryCollaborationConfidence" class="gantry-collab-confidence"></p>
+            <div id="gantryCollaborationAnswer" class="gantry-collab-answer"></div>
+            <div id="gantryCollaborationDetails"></div>
+            <h3>Agent contributions</h3>
+            <div id="gantryCollaborationRuns"></div>
+            <form id="gantryCollaborationReviewForm" class="gantry-collab-review">
+              <label for="gantryCollaborationReviewNotes">Review notes (optional)</label>
+              <textarea id="gantryCollaborationReviewNotes" rows="2" maxlength="1000" placeholder="Add your review notes…"></textarea>
+              <div class="gantry-timer-actions">
+                <button type="submit" data-review-decision="approved">Approve result</button>
+                <button type="button" id="gantryCollaborationReject">Reject result</button>
+              </div>
+            </form>
+            <p id="gantryCollaborationReviewStatus" class="gantry-small" aria-live="polite"></p>
+          </section>
+        </main>
+
         <main class="gantry-chat" id="gantryTimerPanel" hidden>
           <div class="gantry-chat-heading">
             <h2>Timer</h2>
@@ -372,6 +408,7 @@ export async function renderPersonalAI(app, profile = {}) {
     const world = document.querySelector("#gantryWorldPanel");
     const workshops = document.querySelector("#gantryWorkshops");
     const extra = {
+      collaboration: document.querySelector("#gantryCollaborationPanel"),
       math: document.querySelector("#gantryMathPanel"),
       code: document.querySelector("#gantryCodePanel"),
       terminal: document.querySelector("#gantryTermPanel"),
@@ -715,6 +752,134 @@ export async function renderPersonalAI(app, profile = {}) {
   document.querySelectorAll("[data-gantry-tab]").forEach(button => {
     button.addEventListener("click", () => showTab(button.dataset.gantryTab));
   });
+
+  let collaborationTaskId = null;
+  let collaborationBusy = false;
+
+  function appendCollabText(parent, heading, value) {
+    const section = document.createElement("section");
+    section.className = "gantry-panel";
+    const title = document.createElement("strong");
+    title.textContent = heading;
+    const body = document.createElement("p");
+    body.textContent = Array.isArray(value) ? (value.length ? value.join("\\n") : "None reported.") : String(value || "Not provided.");
+    section.append(title, body);
+    parent.appendChild(section);
+  }
+
+  async function loadCollaborationAgents() {
+    const host = document.querySelector("#gantryCollaborationAgents");
+    try {
+      const result = await api("/api/personal-ai/collaboration/agents");
+      host.replaceChildren();
+      result.agents.forEach(agent => {
+        const item = document.createElement("div");
+        item.className = "gantry-collab-agent";
+        const name = document.createElement("strong");
+        name.textContent = agent.name + " · " + agent.role;
+        const state = document.createElement("span");
+        state.textContent = agent.status;
+        item.append(name, state);
+        host.appendChild(item);
+      });
+      if (!result.agents.length) host.textContent = "No valid agents are registered.";
+    } catch (error) {
+      host.textContent = error.message;
+    }
+  }
+
+  function renderCollaborationResult(result) {
+    const host = document.querySelector("#gantryCollaborationResult");
+    const synthesis = result.synthesis || {};
+    host.hidden = false;
+    document.querySelector("#gantryCollaborationConfidence").textContent =
+      synthesis.confidence ? "Confidence: " + synthesis.confidence + " — " + (synthesis.confidenceReason || "") :
+      "Synthesis method: " + (synthesis.method || "attributed fallback");
+    const answer = document.querySelector("#gantryCollaborationAnswer");
+    answer.replaceChildren();
+    appendCollabText(answer, "VANE's proposed answer", synthesis.answer || synthesis.summary || "No synthesis answer was returned.");
+    const details = document.querySelector("#gantryCollaborationDetails");
+    details.replaceChildren();
+    appendCollabText(details, "Agreements", synthesis.agreements || []);
+    const disagreements = (synthesis.disagreements || []).map(item =>
+      (item.claim || "Claim") + " — " + (Array.isArray(item.positions) ? item.positions.join(" / ") : String(item.positions || "")) +
+      " · " + (item.resolution_status || "unresolved")
+    );
+    appendCollabText(details, "Disagreements", disagreements);
+    appendCollabText(details, "Evidence gaps", synthesis.evidenceGaps || []);
+    appendCollabText(details, "Potential conflict signals", (synthesis.potentialDisagreementSignals || []).map(item => item.agentName + ": " + item.signal));
+    appendCollabText(details, "Provider availability", [
+      ...(synthesis.unavailableAgents || []).map(name => name + " unavailable"),
+      ...(synthesis.failedAgents || []).map(name => name + " failed")
+    ]);
+    const runsHost = document.querySelector("#gantryCollaborationRuns");
+    runsHost.replaceChildren();
+    (result.runs || []).forEach(run => {
+      const card = document.createElement("article");
+      card.className = "gantry-panel";
+      const title = document.createElement("strong");
+      title.textContent = run.agentName + " · " + run.status;
+      const body = document.createElement("p");
+      body.textContent = run.output || run.error || "No output.";
+      card.append(title, body);
+      runsHost.appendChild(card);
+    });
+    const reviewForm = document.querySelector("#gantryCollaborationReviewForm");
+    reviewForm.hidden = !result.reviewRequired;
+    document.querySelector("#gantryCollaborationReviewStatus").textContent =
+      synthesis.requiresHumanReview ? "Human review required. Approval records your decision only; it does not authorize an external action." : "";
+  }
+
+  async function submitCollaborationReview(decision) {
+    if (!collaborationTaskId) return;
+    const status = document.querySelector("#gantryCollaborationReviewStatus");
+    try {
+      const result = await api("/api/personal-ai/collaboration/tasks/" + collaborationTaskId + "/review", {
+        method: "POST",
+        body: JSON.stringify({
+          decision,
+          notes: document.querySelector("#gantryCollaborationReviewNotes").value.trim()
+        })
+      });
+      status.textContent = "Your " + result.decision + " review was recorded. No external action was performed.";
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  }
+
+  document.querySelector("#gantryCollaborationForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (collaborationBusy) return;
+    const task = document.querySelector("#gantryCollaborationTask").value.trim();
+    if (!task) return;
+    collaborationBusy = true;
+    const button = document.querySelector("#gantryCollaborationRun");
+    const status = document.querySelector("#gantryCollaborationStatus");
+    button.disabled = true;
+    status.textContent = "Agents are working. This can take a little while…";
+    document.querySelector("#gantryCollaborationResult").hidden = true;
+    try {
+      const result = await api("/api/personal-ai/collaboration/tasks", {
+        method: "POST",
+        body: JSON.stringify({ task })
+      });
+      collaborationTaskId = result.taskId;
+      renderCollaborationResult(result);
+      status.textContent = "Collaboration finished with status: " + result.status + ". Review the contributions below.";
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      collaborationBusy = false;
+      button.disabled = false;
+    }
+  });
+
+  document.querySelector("#gantryCollaborationReviewForm").addEventListener("submit", event => {
+    event.preventDefault();
+    submitCollaborationReview("approved");
+  });
+  document.querySelector("#gantryCollaborationReject").addEventListener("click", () => submitCollaborationReview("rejected"));
+  loadCollaborationAgents();
   document.querySelectorAll("[data-workshop]").forEach(button => {
     button.addEventListener("click", () => {
       const workshop = button.dataset.workshop;
