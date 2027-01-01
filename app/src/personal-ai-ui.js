@@ -491,6 +491,7 @@ export async function renderPersonalAI(app, profile = {}) {
   let wakeEnabled = false;
   let wakeTimer = null;
   let wakeBusy = false;
+  let collaborationController = null;
 
   const timerController = createTimerController({
     onChange: renderTimers
@@ -694,6 +695,28 @@ export async function renderPersonalAI(app, profile = {}) {
         showTab("timer");
         return;
       }
+      const delegationRequest = value.match(/^\\s*(?:ask|tell|have)\\s+(?:my\\s+)?(?:specialist\\s+)?agents?\\s+(?:to\\s+)?(?:work\\s+on|handle|research|review|analyze|build|investigate)?\\s*[:,-]?\\s*(.+)$/i)
+        || value.match(/^\\s*delegate(?:\\s+to\\s+(?:my\\s+)?agents?)?\\s*[:,-]\\s*(.+)$/i);
+      if (delegationRequest && collaborationController) {
+        const delegatedTask = delegationRequest[1].trim();
+        if (!delegatedTask) throw new Error("Tell GANTRY what work to delegate to your agents.");
+        status.textContent = "Delegating your request to assigned specialists…";
+        try {
+          const delegated = await collaborationController.delegateTask(delegatedTask);
+          const reply = "I've sent your request to the assigned specialist agents. Their collaboration status is " + String(delegated.status || "returned") + ". Open AI Collaboration to review their individual contributions, VANE synthesis, handoffs, and audit history. Agent outputs are proposals and require your review.";
+          addMessage("assistant", reply, aiName);
+          speak(reply, voiceReplies);
+          status.textContent = "Collaboration task #" + delegated.taskId + " returned for your review.";
+          showTab("collaboration");
+        } catch (error) {
+          const message = "I couldn't start that collaboration task: " + (error.message || "Please try again.");
+          addMessage("assistant", message, aiName);
+          status.textContent = message;
+          showTab("collaboration");
+        }
+        return;
+      }
+
 
       if (!conversationId) await createConversation();
       const result = await api(
@@ -1003,7 +1026,7 @@ export async function renderPersonalAI(app, profile = {}) {
   document.querySelector("#gantryStopwatchReset").addEventListener("click", () => timerController.resetStopwatch());
 
   bindTasksRemindersPanel();
-  bindCollaborationPanel();
+  collaborationController = bindCollaborationPanel();
   bindBluetoothPanel();
   await bindMakerPanels();
   prepareTimerAlerts().then(result => {
