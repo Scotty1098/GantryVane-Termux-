@@ -496,3 +496,39 @@ test('rejects malformed tools/call params and normalizes an empty result list', 
   const decoded = JSON.parse(empty.payload.result.content[0].text);
   assert.ok(Array.isArray(decoded.results));
 });
+
+
+test('rejects invalid task bodies, oversized subjects, and unexpected tool fields', async () => {
+  const { handler, calls } = harness(['aria:tasks:submit']);
+  for (const args of [
+    { body: '   ' },
+    { body: 'valid', subject: 'x'.repeat(241) },
+    { body: 'valid', extra: true }
+  ]) {
+    const response = await invoke(handler, {
+      body: { jsonrpc: '2.0', id: 40, method: 'tools/call', params: { name: 'aria_submit_task', arguments: args } }
+    });
+    assert.equal(response.payload.error.code, -32602);
+  }
+  assert.equal(calls.length, 0);
+});
+
+test('returns a safe denied response when the runtime returns null', async () => {
+  let handler;
+  const app = { post(_path, _limiter, fn) { handler = fn; } };
+  registerAriaMcpRoute(app, {
+    authenticateToken: () => ({ userId: 17, scopes: ['aria:tasks:submit'] }),
+    ariaRuntime: {
+      async submitUserTask() { return null; },
+      readUserResults() { return []; }
+    }
+  });
+  const response = await invoke(handler, {
+    body: { jsonrpc: '2.0', id: 41, method: 'tools/call', params: {
+      name: 'aria_submit_task', arguments: { body: 'Please check this task.' }
+    } }
+  });
+  const decoded = JSON.parse(response.payload.result.content[0].text);
+  assert.equal(decoded.status, 'denied');
+  assert.equal(response.payload.result.isError, true);
+});
