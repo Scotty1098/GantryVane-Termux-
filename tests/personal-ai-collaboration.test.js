@@ -1,3 +1,4 @@
+const initSqlJs = require("sql.js");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
@@ -176,4 +177,24 @@ test("collaboration synthesis safely reports when no agent produced output", () 
   assert.equal(synthesis.status, "no_agent_output");
   assert.equal(synthesis.summary, "No agent produced a response.");
   assert.equal(synthesis.requiresHumanReview, true);
+});
+
+test("SQLite returns the inserted collaboration task ID atomically", async () => {
+  const SQL = await initSqlJs();
+  const db = new SQL.Database();
+  try {
+    db.run("CREATE TABLE tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, task TEXT NOT NULL, status TEXT NOT NULL)");
+    const first = db.exec(
+      "INSERT INTO tasks (user_id, task, status) VALUES (?, ?, 'running') RETURNING id",
+      [11, "First task"]
+    );
+    const second = db.exec(
+      "INSERT INTO tasks (user_id, task, status) VALUES (?, ?, 'running') RETURNING id",
+      [11, "Second task"]
+    );
+    assert.equal(first[0].values[0][0], 1);
+    assert.equal(second[0].values[0][0], 2);
+  } finally {
+    db.close();
+  }
 });
