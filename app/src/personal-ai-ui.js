@@ -145,6 +145,7 @@ export async function renderPersonalAI(app, profile = {}) {
         <button type="button" data-gantry-tab="tools">Tools</button>
         <button type="button" data-gantry-tab="saved">Saved Workspace</button>
         <button type="button" data-gantry-tab="office">Office Studio</button>
+        <button type="button" data-gantry-tab="studio">Recording Studio</button>
       </nav>
       <p id="gantryTimerAlert" class="gantry-timer-alert" hidden></p>
 
@@ -310,6 +311,8 @@ export async function renderPersonalAI(app, profile = {}) {
           <div id="gantryOfficeStudio"></div>
         </main>
 
+        <main class="gantry-chat" id="gantryStudioPanel" hidden><div id="gantryRecordingStudio"></div></main>
+
         <main class="gantry-chat" id="gantryTimerPanel" hidden>
           <div class="gantry-chat-heading">
             <h2>Timer</h2>
@@ -384,6 +387,8 @@ export async function renderPersonalAI(app, profile = {}) {
   document.querySelector("#gantryBluetoothHost").innerHTML = bluetoothPanelHtml();
   const { mountOfficeStudio } = await import("./office-studio.js");
   mountOfficeStudio(document.querySelector("#gantryOfficeStudio"), { api });
+  const { mountRecordingStudio } = await import("./recording-studio.js");
+  mountRecordingStudio(document.querySelector("#gantryRecordingStudio"));
 
   const messages = document.querySelector("#gantryMessages");
   const input = document.querySelector("#gantryMessageInput");
@@ -409,6 +414,7 @@ export async function renderPersonalAI(app, profile = {}) {
     const chat = document.querySelector("#gantryChatPanel");
     const timer = document.querySelector("#gantryTimerPanel");
     const office = document.querySelector("#gantryOfficePanel");
+    const studio = document.querySelector("#gantryStudioPanel");
     const bluetooth = document.querySelector("#gantryBluetoothHost");
     const tools = document.querySelector(".gantry-sidebar");
     const world = document.querySelector("#gantryWorldPanel");
@@ -425,6 +431,7 @@ export async function renderPersonalAI(app, profile = {}) {
     chat.hidden = tab !== "chat";
     timer.hidden = tab !== "timer";
     if (office) office.hidden = tab !== "office";
+    if (studio) studio.hidden = tab !== "studio";
     if (bluetooth) bluetooth.hidden = tab !== "bluetooth";
     Object.entries(extra).forEach(([name, panel]) => {
       if (panel) panel.hidden = tab !== name;
