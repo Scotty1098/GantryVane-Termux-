@@ -246,6 +246,9 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const [townDraft, setTownDraft] = useState(world.townName || world.name)
   const [bubble, setBubble] = useState(world.greeting)
   const [chat, setChat] = useState('')
+  const [gantryGuideOpen, setGantryGuideOpen] = useState(true)
+  const [gantryGuideMessage, setGantryGuideMessage] = useState('')
+  const [gantryGuideReply, setGantryGuideReply] = useState('Welcome. I am GANTRY, your guide. I can help you explore, work, build, and travel between Earth and space.')
   const [status, setStatus] = useState('')
   const [continent, setContinent] = useState<'All' | Continent>('All')
   const [income, setIncome] = useState<'All' | IncomeGroup>('All')
@@ -1399,7 +1402,60 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   }, [vrOpen, vrSnap, vrVignette, vrImmersive])
 
   return (
-    <div className="stack world-hub">
+    <div className="stack world-hub gantry-universe">
+      <style>{`
+        .gantry-universe { position:relative; min-height:100vh; width:100%; max-width:none; margin:0; padding:0 0 2rem; background:#050b16; color:#eef5ff; overflow-x:hidden; }
+        .gantry-universe .universe-bar { position:sticky; top:0; z-index:30; display:flex; align-items:center; justify-content:space-between; gap:.7rem; flex-wrap:wrap; padding:.8rem 1rem; background:rgba(4,10,20,.94); border-bottom:1px solid rgba(113,174,255,.28); backdrop-filter:blur(14px); }
+        .gantry-universe .universe-brand { font-weight:800; letter-spacing:.16em; color:#d7eaff; }
+        .gantry-universe .universe-switch { display:flex; gap:.45rem; flex-wrap:wrap; }
+        .gantry-universe .universe-switch button { border:1px solid #45627f; background:#10243a; color:#eaf4ff; border-radius:999px; padding:.55rem .9rem; }
+        .gantry-universe .universe-switch button.active { background:#1b5a82; border-color:#7dd3fc; }
+        .gantry-universe .gantry-guide { position:fixed; right:1rem; bottom:1rem; z-index:40; width:min(340px,calc(100vw - 2rem)); border:1px solid rgba(109,190,255,.5); border-radius:18px; background:rgba(5,17,32,.94); box-shadow:0 12px 48px #0009; padding:1rem; }
+        .gantry-universe .gantry-guide-head { display:flex; align-items:center; gap:.8rem; }
+        .gantry-universe .gantry-avatar { flex:0 0 48px; width:48px; height:48px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#e6fbff 0 5%,#7dd3fc 13%,#1675ad 43%,#081d3b 72%); box-shadow:0 0 20px #38bdf899, inset 0 0 12px #d9f4ff; border:1px solid #a5e6ff; }
+        .gantry-universe .gantry-guide p { margin:.65rem 0; color:#d2e5f8; font-size:.92rem; }
+        .gantry-universe .gantry-guide input { width:100%; min-width:0; }
+        .gantry-universe .gantry-guide-actions { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.6rem; }
+        .gantry-universe .gantry-guide-actions button { font-size:.82rem; }
+        @media(max-width:600px) { .gantry-universe .gantry-guide { right:.5rem; bottom:.5rem; width:min(310px,calc(100vw - 1rem)); } .gantry-universe .universe-bar { padding:.65rem; } }
+      `}</style>
+      <header className="universe-bar">
+        <div className="universe-brand">GANTRYVANE · AI WORLD</div>
+        <div className="universe-switch" aria-label="Universe navigation">
+          <button className={view !== 'space' ? 'active' : ''} onClick={() => setView('village')}>Earth · AI World</button>
+          <button className={view === 'space' ? 'active' : ''} onClick={() => setView('space')}>Space · Explore</button>
+          <button onClick={() => setGantryGuideOpen((open) => !open)}>{gantryGuideOpen ? 'Hide GANTRY' : 'Meet GANTRY'}</button>
+        </div>
+      </header>
+      {gantryGuideOpen && (
+        <aside className="gantry-guide" aria-label="GANTRY AI guide">
+          <div className="gantry-guide-head">
+            <div className="gantry-avatar" role="img" aria-label="GANTRY holographic AI avatar" />
+            <div><strong>GANTRY</strong><div className="muted">Your AI guide · {view === 'space' ? 'Space' : 'Earth'} sector</div></div>
+            <button className="ghost" aria-label="Close GANTRY guide" onClick={() => setGantryGuideOpen(false)}>×</button>
+          </div>
+          <p>{gantryGuideReply}</p>
+          <form onSubmit={(event) => {
+            event.preventDefault()
+            const message = gantryGuideMessage.trim()
+            if (!message || findPii(message).length) {
+              setGantryGuideReply('Please enter a short request without personal or sensitive information.')
+              return
+            }
+            setGantryGuideReply(localReply('general', message))
+            setGantryGuideMessage('')
+          }}>
+            <input value={gantryGuideMessage} onChange={(event) => setGantryGuideMessage(event.target.value)} placeholder="Ask GANTRY for guidance…" aria-label="Message GANTRY" />
+            <button className="primary" type="submit">Talk to GANTRY</button>
+          </form>
+          <div className="gantry-guide-actions">
+            <button className="tab" onClick={() => { setView('village'); setMode('explore'); setGantryGuideReply('I will guide your Earth exploration. Select a building or destination and I can help explain the available activities.') }}>Explore Earth</button>
+            <button className="tab" onClick={() => { setView('space'); setGantryGuideReply('Space sector selected. Choose the solar system or another world to begin exploring.') }}>Go to Space</button>
+            <button className="tab" onClick={() => { setView('village'); setShowJobs(true); window.location.hash = '#/world?section=jobs'; setGantryGuideReply('I opened the world jobs area. Choose an available role to review its duties and simulation actions.') }}>Find Work</button>
+          </div>
+          <small className="muted">Guide and local simulation assistant. Connected services and real-world actions require separate authorization.</small>
+        </aside>
+      )}
       {vrOpen && (
         <div className="vr-overlay">
           <div className="vr-comfort">
