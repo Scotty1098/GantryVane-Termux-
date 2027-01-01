@@ -110,3 +110,44 @@ test("configured compatible agent can complete through the provider adapter with
     }
   });
 });
+
+test("later agents receive earlier agent output as task-scoped review context", async () => {
+  await withCleanAgentEnv(async () => {
+    const originalFetch = global.fetch;
+    let calls = 0;
+    let secondAgentSawFirstOutput = false;
+    try {
+      process.env.GANTRY_AGENT_REGISTRY_JSON = JSON.stringify([
+        { id: "first-agent", name: "First Agent", role: "analysis", adapter: "openai-compatible", apiKeyEnv: "GANTRY_AGENT_A_API_KEY", modelEnv: "GANTRY_AGENT_A_MODEL", prompt: "Draft an answer." },
+        { id: "second-agent", name: "Second Agent", role: "review", adapter: "openai-compatible", apiKeyEnv: "GANTRY_AGENT_B_API_KEY", modelEnv: "GANTRY_AGENT_B_MODEL", prompt: "Review prior work." }
+      ]);
+      for (const key of ["GANTRY_AGENT_A_API_KEY", "GANTRY_AGENT_B_API_KEY"]) process.env[key] = "unit-test-key";
+      for (const key of ["GANTRY_AGENT_A_MODEL", "GANTRY_AGENT_B_MODEL"]) process.env[key] = "unit-test-model";
+      global.fetch = async (_url, options) => {
+        calls += 1;
+        const payload = JSON.parse(options.body);
+        if (calls === 2) {
+          secondAgentSawFirstOutput = payload.messages.some(message =>
+            message.content.includes("First Agent") && message.content.includes("Initial findings")
+          );
+        }
+        const content = calls === 1 ? "Initial findings" : "Independent review";
+        return new Response(JSON.stringify({
+          id: "chatcmpl-handoff-" + calls,
+          object: "chat.completion",
+          created: 1,
+          model: "unit-test-model",
+          choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }]
+        }), { status: 200, headers: { "content-type": "application/json" } });
+      };
+      const result = await runCollaboration("Review a harmless proposal");
+      assert.equal(result.status, "completed");
+      assert.equal(calls, 2);
+      assert.equal(secondAgentSawFirstOutput, true);
+      assert.equal(result.handoffs.length, 1);
+      assert.equal(result.handoffs[0].toAgentId, "second-agent");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+});
