@@ -18,6 +18,7 @@ const { createAriaChangeReviewGate } = require('./aria-change-review-gate');
 const { createAriaProposalCheckRunner } = require('./aria-proposal-check-runner');
 const { createAriaOpenAIProvider } = require('./aria-openai-provider');
 const { createAriaProviderClients } = require('./aria-provider-clients');
+const { createAriaCapabilityRegistry } = require('./aria-capability-registry');
 
 function createAriaHostRuntime({
   registerTool,
@@ -55,6 +56,12 @@ function createAriaHostRuntime({
   }
   if (!agentBridge) throw new TypeError('permission-scoped agent bridge is required');
   if (!messageStore) throw new TypeError('durable agent message store is required');
+
+  const capabilityRegistry = createAriaCapabilityRegistry({
+    definitions: capabilityDefinitions,
+    authorize: authorizeCapability,
+    audit: auditCapability
+  });
 
   const registeredTools = [];
   const hostRegisterTool = definition => {
@@ -246,6 +253,7 @@ function createAriaHostRuntime({
         status: 'registered',
         tools: communication.registered
       }),
+      capabilities: capabilityRegistry.list(),
       proposalChecks: Object.freeze({
         status: proposalCheckRunner ? 'trusted_sandbox_executor_configured' : 'unavailable'
       }),
