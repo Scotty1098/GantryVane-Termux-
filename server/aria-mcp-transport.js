@@ -9,6 +9,10 @@ function isPlainObject(value) {
   return prototype === Object.prototype || prototype === null;
 }
 
+function hasOnlyKeys(value, allowed) {
+  return Object.keys(value).every(key => allowed.includes(key));
+}
+
 function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (_req, _res, next) => next(), allowedOrigins = [] } = {}) {
   if (!app || typeof app.post !== 'function' || typeof authenticateToken !== 'function' ||
       !ariaRuntime || typeof ariaRuntime.submitUserTask !== 'function' ||
@@ -134,6 +138,14 @@ function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (
       try {
         let result;
         if (params.name === 'aria_submit_task' && credential.scopes.includes('aria:tasks:submit')) {
+          if (!hasOnlyKeys(args, ['body', 'subject']) ||
+              typeof args.body !== 'string' || !args.body.trim() || args.body.length > 50000 ||
+              (args.subject !== undefined && (typeof args.subject !== 'string' || args.subject.length > 240))) {
+            return res.json({
+              jsonrpc: '2.0', id: message.id,
+              error: { code: -32602, message: 'Task body or subject is invalid' }
+            });
+          }
           result = await ariaRuntime.submitUserTask({
             userId: credential.userId,
             body: args.body,
@@ -144,11 +156,14 @@ function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (
             id: message.id,
             result: {
               content: [{ type: 'text', text: JSON.stringify({ status: result && result.ok ? 'queued' : 'denied', correlationId: result && result.correlationId || null }) }],
-              isError: !result.ok
+              isError: !(result && result.ok)
             }
           });
         }
         if (params.name === 'aria_get_task_result' && credential.scopes.includes('aria:tasks:read')) {
+          if (!hasOnlyKeys(args, ['correlationId'])) {
+            return res.json({ jsonrpc: '2.0', id: message.id, error: { code: -32602, message: 'Unexpected result lookup arguments' } });
+          }
           if (typeof args.correlationId !== 'string' || !/^task-[a-f0-9-]{36}$/.test(args.correlationId)) {
             return res.json({
               jsonrpc: '2.0', id: message.id,
