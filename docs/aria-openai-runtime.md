@@ -24,7 +24,7 @@ GEMINI_API_KEY=<server-side secret>
 ARIA_GEMINI_MODEL=gemini-2.5-flash
 ```
 
-Grok and Gemini use their OpenAI-compatible chat-completions endpoints through trusted server clients. Vanecompiler remains adapter-injection-only until its supported API contract is supplied; the runtime does not guess its endpoint or protocol. Enabled specialist identities are provided through the trusted `ariaAgentDirectory` startup option. Each specialist gets a separate inbox worker and cannot use Aria's tools by default. Specialist workers start only when `ARIA_AUTONOMY_ENABLED=true`.
+Grok and Gemini use their OpenAI-compatible chat-completions endpoints through trusted server clients. Vanecompiler remains adapter-injection-only until its supported API contract is supplied; the runtime does not guess its endpoint or protocol. Enabled specialist identities are provided through the trusted `ariaAgentDirectory` startup option or the bounded `ARIA_AGENT_DIRECTORY_JSON` environment setting. Each specialist gets a separate inbox worker and cannot use Aria's tools by default. Specialist workers start only when `ARIA_AUTONOMY_ENABLED=true`.
 
 Optional worker supervision:
 
@@ -67,6 +67,14 @@ The result endpoint reads only the inbox associated with the authenticated accou
 ## Specialist agents and permissions
 
 Specialist identities must be supplied by trusted server configuration through the `ariaAgentDirectory` startup option. Each enabled entry needs an `agentId` and `providerId`; provider readiness is checked before dispatch. Registering an identity does not connect the provider or execute its tasks. When an enabled provider client and matching agent route are both present, the host starts an isolated specialist worker that consumes only that agent's inbox and sends correlated results back to Aria. Specialist agents receive no tool definitions by default.
+
+Specialist routes can be configured in the isolated demo host with a bounded JSON environment value (maximum 20 agents):
+
+```env
+ARIA_AGENT_DIRECTORY_JSON=[{"agentId":"grok-reviewer","providerId":"grok","role":"reviewer","enabled":true},{"agentId":"gemini-researcher","providerId":"gemini","role":"researcher","enabled":true}]
+```
+
+The JSON contains routing metadata only, never API keys. Agent IDs must be unique and must not use the reserved `user-` prefix. Do not add providers that have not been configured with a trusted host client.
 
 Capability invocation defaults to denied. The host must explicitly inject an authorization callback before granting an agent access to a capability. GitHub writes remain behind the existing approval gate.
 
