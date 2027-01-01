@@ -3,6 +3,12 @@
 const SERVER_INFO = Object.freeze({ name: 'gantry-aria-bridge', version: '0.1.0' });
 const PROTOCOL_VERSION = '2025-03-26';
 
+function isPlainObject(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
 function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (_req, _res, next) => next(), allowedOrigins = [] } = {}) {
   if (!app || typeof app.post !== 'function' || typeof authenticateToken !== 'function' ||
       !ariaRuntime || typeof ariaRuntime.submitUserTask !== 'function' ||
@@ -51,15 +57,24 @@ function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (
 
     res.setHeader('Cache-Control', 'no-store');
     const message = req.body;
-    if (!message || message.jsonrpc !== '2.0' || typeof message.method !== 'string' ||
+    if (!isPlainObject(message) || message.jsonrpc !== '2.0' || typeof message.method !== 'string' ||
         (message.id !== undefined && !(typeof message.id === 'string' || Number.isInteger(message.id)))) {
       return res.status(400).json({ jsonrpc: '2.0', error: { code: -32600, message: 'Invalid JSON-RPC request' }, id: message && message.id || null });
     }
 
     if (message.method.startsWith('notifications/')) {
+      if (message.id !== undefined || message.method !== 'notifications/initialized') {
+        return res.status(400).json({ jsonrpc: '2.0', error: { code: -32600, message: 'Invalid or unsupported notification' }, id: null });
+      }
       return res.status(202).end();
     }
+    if (message.id === undefined) {
+      return res.status(400).json({ jsonrpc: '2.0', error: { code: -32600, message: 'JSON-RPC requests require an id' }, id: null });
+    }
     if (message.method === 'initialize') {
+      if (message.params !== undefined && !isPlainObject(message.params)) {
+        return res.json({ jsonrpc: '2.0', id: message.id, error: { code: -32602, message: 'Initialize params must be an object' } });
+      }
       const requested = message.params && message.params.protocolVersion;
       if (requested && requested !== PROTOCOL_VERSION) {
         return res.status(400).json({
@@ -111,9 +126,8 @@ function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (
       return res.json({ jsonrpc: '2.0', id: message.id, result: { tools } });
     }
     if (message.method === 'tools/call') {
-      const params = message.params || {};
-      if (!params || typeof params !== 'object' || Array.isArray(params) ||
-          !params.arguments || typeof params.arguments !== 'object' || Array.isArray(params.arguments)) {
+      const params = message.params;
+      if (!isPlainObject(params) || typeof params.name !== 'string' || !isPlainObject(params.arguments)) {
         return res.json({ jsonrpc: '2.0', id: message.id, error: { code: -32602, message: 'Tool arguments must be an object' } });
       }
       const args = params.arguments;
@@ -129,7 +143,7 @@ function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (
             jsonrpc: '2.0',
             id: message.id,
             result: {
-              content: [{ type: 'text', text: JSON.stringify({ status: result.ok ? 'queued' : 'denied', correlationId: result.correlationId }) }],
+              content: [{ type: 'text', text: JSON.stringify({ status: result && result.ok ? 'queued' : 'denied', correlationId: result && result.correlationId || null }) }],
               isError: !result.ok
             }
           });
@@ -145,7 +159,7 @@ function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (
             userId: credential.userId,
             correlationId: args.correlationId,
             limit: 20
-          });
+          }) || [];
           return res.json({
             jsonrpc: '2.0',
             id: message.id,
