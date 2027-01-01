@@ -58,7 +58,7 @@ function registerAgentCommunicationTools({ registerTool, bridge, agentId } = {})
 
   const handlers = {
     'agent.send_message': async (input, context = {}) => bridge.send(
-      validateEnvelope({ from: agentId, ...input }),
+      validateEnvelope({ ...input, from: agentId }),
       context
     ),
     'agent.read_inbox': async input => ({ ok: true, messages: bridge.readInbox(agentId, input || {}) }),
