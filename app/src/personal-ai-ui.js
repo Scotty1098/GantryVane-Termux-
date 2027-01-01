@@ -856,11 +856,38 @@ export async function renderPersonalAI(app, profile = {}) {
       result.agents.forEach(agent => {
         const item = document.createElement("div");
         item.className = "gantry-collab-agent";
+        const details = document.createElement("div");
+        details.className = "gantry-collab-agent-details";
         const name = document.createElement("strong");
         name.textContent = agent.name + " · " + agent.role;
         const state = document.createElement("span");
-        state.textContent = agent.status;
-        item.append(name, state);
+        state.textContent = (agent.assigned ? "Assigned to your account" : "Not assigned") +
+          " · " + agent.status;
+        details.append(name, state);
+
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "gantry-collab-agent-toggle";
+        toggle.textContent = agent.assigned ? "Remove" : "Assign";
+        toggle.setAttribute("aria-pressed", String(Boolean(agent.assigned)));
+        toggle.setAttribute("aria-label", (agent.assigned ? "Remove " : "Assign ") + agent.name + " for this account");
+        toggle.addEventListener("click", async () => {
+          toggle.disabled = true;
+          const previousLabel = toggle.textContent;
+          toggle.textContent = "Saving…";
+          try {
+            await api("/api/personal-ai/collaboration/agents/" + encodeURIComponent(agent.id) + "/assignment", {
+              method: "POST",
+              body: JSON.stringify({ enabled: !agent.assigned })
+            });
+            await loadCollaborationAgents();
+          } catch (error) {
+            toggle.disabled = false;
+            toggle.textContent = previousLabel;
+            state.textContent += " · Could not save: " + error.message;
+          }
+        });
+        item.append(details, toggle);
         host.appendChild(item);
       });
       if (!result.agents.length) host.textContent = "No valid agents are registered.";
