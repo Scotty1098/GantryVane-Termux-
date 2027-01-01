@@ -289,6 +289,13 @@ export async function renderPersonalAI(app, profile = {}) {
             <button id="gantryCollaborationRun" type="submit">Start agent collaboration</button>
           </form>
           <p id="gantryCollaborationStatus" class="gantry-small" aria-live="polite">Agent outputs are proposals only. No external actions are performed.</p>
+          <section class="gantry-panel gantry-collab-history">
+            <div class="gantry-collab-history-heading">
+              <strong>Previous collaboration tasks</strong>
+              <button id="gantryCollaborationRefresh" type="button">Refresh history</button>
+            </div>
+            <div id="gantryCollaborationHistory" class="gantry-collab-history-list" aria-live="polite">Loading saved tasks…</div>
+          </section>
           <section id="gantryCollaborationResult" class="gantry-collab-result" hidden aria-live="polite">
             <h3>VANE synthesis</h3>
             <p id="gantryCollaborationConfidence" class="gantry-collab-confidence"></p>
