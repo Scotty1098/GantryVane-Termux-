@@ -25,6 +25,14 @@ function parseRememberRequest(message) {
 function registerPersonalAIRoutes(app, options) {
   const { db, save, queryOne, authenticate, rateLimit } = options;
 
+  db.run(`
+    CREATE TABLE IF NOT EXISTS personal_ai_onboarding (
+      user_id INTEGER PRIMARY KEY,
+      intro_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+  save();
+
   const aiLimiter = rateLimit({
     windowMs: 60 * 1000,
     limit: 10
@@ -82,9 +90,24 @@ function registerPersonalAIRoutes(app, options) {
         avatar: profile.avatar_key,
         preferences: profile.preferences,
         accessLevel: profile.access_level,
-        free: true
+        free: true,
+        welcomeIntroSeen: Boolean(queryOne(
+          "SELECT user_id FROM personal_ai_onboarding WHERE user_id = ?",
+          [req.user.id]
+        ))
       }
     });
+  });
+
+  app.post("/api/personal-ai/onboarding/intro-complete", authenticate, (req, res) => {
+    const profile = requireActiveProfile(req, res);
+    if (!profile) return;
+    db.run(
+      "INSERT INTO personal_ai_onboarding (user_id) VALUES (?) ON CONFLICT(user_id) DO NOTHING",
+      [req.user.id]
+    );
+    save();
+    res.json({ success: true, welcomeIntroSeen: true });
   });
 
   function requireFounderTelepathy(req, res, next) {
