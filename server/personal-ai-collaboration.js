@@ -22,6 +22,32 @@ function configFromEnvironment(entry) {
 }
 
 function getCollaborationAgents() {
+  const raw = String(process.env.GANTRY_AGENT_REGISTRY_JSON || "").trim();
+  if (raw) {
+    try {
+      const entries = JSON.parse(raw);
+      if (!Array.isArray(entries) || entries.length > MAX_AGENTS) return [];
+      const seen = new Set();
+      return entries.filter(entry => {
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+        if (typeof entry.id !== "string" || !/^[a-z0-9][a-z0-9_-]{1,63}$/.test(entry.id)) return false;
+        if (seen.has(entry.id) || typeof entry.name !== "string" || !entry.name.trim() || entry.name.length > 80) return false;
+        if (entry.adapter !== "openai-compatible" || typeof entry.prompt !== "string" || !entry.prompt.trim() || entry.prompt.length > 1200) return false;
+        seen.add(entry.id);
+        return true;
+      }).map(entry => {
+        const config = configFromEnvironment(entry);
+        return {
+          id: entry.id, name: entry.name.trim(),
+          role: typeof entry.role === "string" ? entry.role.slice(0, 80) : "specialist",
+          config, prompt: entry.prompt.trim(), adapter: entry.adapter,
+          status: config ? "configured_unverified" : "not_configured"
+        };
+      });
+    } catch {
+      return [];
+    }
+  }
   return DEFAULT_AGENTS.map(agent => ({
     id: agent.id,
     name: agent.name,
