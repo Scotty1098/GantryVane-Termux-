@@ -250,3 +250,44 @@ test('optionally supervises the cloud autonomy worker through the host runtime',
   runtime.stop();
   assert.equal(runtime.status().autonomy.status, 'stopped');
 });
+
+
+test('selects OpenRouter as Aria primary provider from trusted host configuration', async () => {
+  let request;
+  const openrouter = {
+    chat: { completions: { create: async value => {
+      request = value;
+      return { choices: [{ message: { role: 'assistant', content: 'OpenRouter primary route works.' } }] };
+    } } }
+  };
+  const runtime = createAriaHostRuntime({
+    registerTool() {},
+    agentBridge: agentBridgeStub(),
+    messageStore: storeStub(),
+    openaiProviderOptions: {
+      env: {
+        ARIA_PRIMARY_PROVIDER: 'openrouter',
+        ARIA_OPENROUTER_ENABLED: 'true',
+        OPENROUTER_API_KEY: 'test-secret',
+        ARIA_OPENROUTER_MODEL: 'openrouter/test-model'
+      }
+    },
+    providerClients: { openrouter },
+    autonomyEnabled: false
+  });
+  assert.equal(runtime.status().primaryProvider.id, 'openrouter');
+  assert.equal(runtime.status().primaryProvider.status, 'configured');
+  assert.equal(runtime.status().primaryProvider.model, 'openrouter/test-model');
+  assert.equal(runtime.status().autonomy.runnerSource, 'host_openrouter_compatible_api');
+  const { createCompatibleAgentRunner } = require('../server/compatible-agent-runner');
+  const run = createCompatibleAgentRunner({
+    client: openrouter,
+    model: runtime.status().primaryProvider.model,
+    getRegisteredTools: () => []
+  });
+  const result = await run({ id: 'openrouter-primary', from: 'user', body: 'Confirm the primary provider.' });
+  assert.equal(result.summary, 'OpenRouter primary route works.');
+  assert.equal(request.model, 'openrouter/test-model');
+  assert.equal(JSON.stringify(runtime.status()).includes('test-secret'), false);
+  runtime.stop();
+});
