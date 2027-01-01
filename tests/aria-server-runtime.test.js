@@ -58,9 +58,9 @@ test('only starts the OpenAI worker when both provider and autonomy flags are en
       OPENAI_API_KEY: 'server-secret',
       ARIA_OPENAI_MODEL: 'test-model'
     },
-    // Provider constructor injection is not available at this outer boundary;
-    // the factory's default SDK client is deliberately not contacted here.
+    openaiProviderOptions: { OpenAIClient: FakeOpenAI }
   });
+  assert.equal(clientOptions.apiKey, 'server-secret');
   assert.equal(server.status().openaiRuntime.status, 'configured');
   assert.equal(server.status().autonomy.status, 'disabled_by_configuration');
   assert.equal(server.status().autonomy.runnerSource, 'host_openai_api');
