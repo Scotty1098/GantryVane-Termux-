@@ -60,6 +60,53 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
     }
   });
 
+  // Private research records: each record is scoped to its authenticated owner.
+  app.get("/api/research/records", authenticate, (req, res) => {
+    const rows = queryAll(db, "SELECT id, record_type, title, payload_json, created_at, updated_at FROM world_research_records WHERE user_id = ? ORDER BY updated_at DESC LIMIT 200", [req.user.id]);
+    res.json({ records: rows.map(row => ({ id: row.id, type: row.record_type, title: row.title, payload: JSON.parse(row.payload_json || "{}"), createdAt: row.created_at, updatedAt: row.updated_at })) });
+  });
+
+  app.post("/api/research/records", authenticate, (req, res) => {
+    const type = typeof req.body.type === "string" ? req.body.type.trim() : "";
+    const title = typeof req.body.title === "string" ? req.body.title.trim().slice(0, 160) : "";
+    const payload = req.body.payload;
+    if (!["experiment", "instrument_run", "field_record"].includes(type) || !title || !payload || typeof payload !== "object" || Array.isArray(payload)) {
+      return res.status(400).json({ error: "A supported research record type, title, and object payload are required." });
+    }
+    const payloadJson = JSON.stringify(payload);
+    if (Buffer.byteLength(payloadJson, "utf8") > 50000) return res.status(413).json({ error: "Research record exceeds the 50 KB limit." });
+    const id = newId("research");
+    const stamp = now();
+    db.run("INSERT INTO world_research_records (id, user_id, record_type, title, payload_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [id, req.user.id, type, title, payloadJson, stamp, stamp]);
+    db.run("INSERT INTO audit_log (user_id, action, details) VALUES (?, ?, ?)", [req.user.id, "research_record_created", "Created " + type + " record " + id]);
+    save();
+    res.status(201).json({ success: true, record: { id, type, title, payload, createdAt: stamp, updatedAt: stamp } });
+  });
+
+  app.patch("/api/research/records/:id", authenticate, (req, res) => {
+    const existing = queryOne("SELECT id FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    if (!existing) return res.status(404).json({ error: "Research record not found." });
+    const title = typeof req.body.title === "string" ? req.body.title.trim().slice(0, 160) : "";
+    const payload = req.body.payload;
+    if (!title || !payload || typeof payload !== "object" || Array.isArray(payload)) return res.status(400).json({ error: "A title and object payload are required." });
+    const payloadJson = JSON.stringify(payload);
+    if (Buffer.byteLength(payloadJson, "utf8") > 50000) return res.status(413).json({ error: "Research record exceeds the 50 KB limit." });
+    const stamp = now();
+    db.run("UPDATE world_research_records SET title = ?, payload_json = ?, updated_at = ? WHERE id = ? AND user_id = ?", [title, payloadJson, stamp, req.params.id, req.user.id]);
+    db.run("INSERT INTO audit_log (user_id, action, details) VALUES (?, ?, ?)", [req.user.id, "research_record_updated", "Updated record " + req.params.id]);
+    save();
+    res.json({ success: true, id: req.params.id, title, updatedAt: stamp });
+  });
+
+  app.delete("/api/research/records/:id", authenticate, (req, res) => {
+    const existing = queryOne("SELECT id FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    if (!existing) return res.status(404).json({ error: "Research record not found." });
+    db.run("DELETE FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+    db.run("INSERT INTO audit_log (user_id, action, details) VALUES (?, ?, ?)", [req.user.id, "research_record_deleted", "Deleted record " + req.params.id]);
+    save();
+    res.json({ success: true });
+  });
+
   app.get("/api/notes", authenticate, (req, res) => {
     const notes = queryAll(db, `
       SELECT id, title, body, category, created_at, updated_at
