@@ -123,14 +123,27 @@ function createAriaChangeReviewGate({ executeApprovedChange = null, audit = () =
     proposal.status = 'approved';
     proposal.approval = { approvedBy, approvedAt: new Date().toISOString() };
     audit({ action: 'change_founder_approved', proposalId, approvedBy });
-    const result = await executeApprovedChange(Object.freeze({
-      branch: proposal.branch, path: proposal.path, content: proposal.content,
-      message: proposal.message, proposalId, approvedBy
-    }));
-    proposal.status = 'applied';
-    proposal.appliedAt = new Date().toISOString();
-    audit({ action: 'change_applied', proposalId, approvedBy });
-    return Object.freeze({ ok: true, status: 'applied', result, proposal: snapshot(proposal) });
+    try {
+      const result = await executeApprovedChange(Object.freeze({
+        branch: proposal.branch, path: proposal.path, content: proposal.content,
+        message: proposal.message, proposalId, approvedBy
+      }));
+      proposal.status = 'applied';
+      proposal.appliedAt = new Date().toISOString();
+      audit({ action: 'change_applied', proposalId, approvedBy });
+      return Object.freeze({ ok: true, status: 'applied', result, proposal: snapshot(proposal) });
+    } catch (error) {
+      // A failed host write is not reported as applied. Require a fresh approval
+      // before any retry, and expose only a bounded error message.
+      proposal.status = 'ready_for_approval';
+      proposal.approval = null;
+      audit({ action: 'change_apply_failed', proposalId, approvedBy });
+      return Object.freeze({
+        ok: false, status: 'apply_failed',
+        error: String(error && error.message || 'trusted executor failed').slice(0, 500),
+        proposal: snapshot(proposal)
+      });
+    }
   }
 
   function reject(proposalId, { rejectedBy, reason } = {}) {
