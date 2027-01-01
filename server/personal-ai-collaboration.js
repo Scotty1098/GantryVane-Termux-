@@ -327,6 +327,16 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
     if (!["completed", "partial"].includes(task.status)) {
       return res.status(409).json({ success: false, error: "Only tasks with agent output can be reviewed" });
     }
+    const existingReview = queryOne(
+      "SELECT decision FROM personal_ai_collaboration_reviews WHERE task_id = ? AND user_id = ? ORDER BY id DESC LIMIT 1",
+      [id, req.user.id]
+    );
+    if (existingReview) {
+      return res.status(409).json({
+        success: false,
+        error: "This task already has a final review (" + existingReview.decision + "). Reviews cannot be silently overwritten."
+      });
+    }
     db.run("INSERT INTO personal_ai_collaboration_reviews (task_id, user_id, decision, notes) VALUES (?, ?, ?, ?)", [id, req.user.id, decision, notes || null]);
     audit(id, req.user.id, "human_" + decision, { hasNotes: Boolean(notes) });
     save();
