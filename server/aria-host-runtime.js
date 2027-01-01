@@ -19,6 +19,7 @@ const { createAriaProposalCheckRunner } = require('./aria-proposal-check-runner'
 const { createAriaOpenAIProvider } = require('./aria-openai-provider');
 const { createAriaProviderClients } = require('./aria-provider-clients');
 const { createAriaCapabilityRegistry } = require('./aria-capability-registry');
+const { normalizePlan, summarizePlan } = require('./aria-task-planner');
 
 function createAriaHostRuntime({
   registerTool,
@@ -85,6 +86,41 @@ function createAriaHostRuntime({
       })
     });
   }
+
+  hostRegisterTool({
+    name: 'aria_plan_task',
+    description: 'Validate and structure a multi-step task plan with dependencies and approval requirements.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        goal: { type: 'string', minLength: 1, maxLength: 2000 },
+        steps: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 24,
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string' },
+              title: { type: 'string' },
+              description: { type: 'string' },
+              dependsOn: { type: 'array', items: { type: 'string' } },
+              risk: { type: 'string', enum: ['low', 'moderate', 'high'] },
+              requiresApproval: { type: 'boolean' }
+            },
+            required: ['id', 'title', 'description'],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ['goal', 'steps'],
+      additionalProperties: false
+    },
+    handler: async input => {
+      const plan = normalizePlan(input);
+      return { plan, summary: summarizePlan(plan) };
+    }
+  });
 
   const communication = registerAgentCommunicationTools({
     registerTool: hostRegisterTool,
