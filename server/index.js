@@ -58,6 +58,11 @@ const { attachWorldPresence } = require("./world-presence");
 const { ensureAgentBridgeSchema } = require("./agent-bridge-schema");
 const { createSqlAgentMessageStore } = require("./agent-message-store");
 const { createAriaServerRuntime } = require("./aria-server-runtime");
+const {
+  ensureAriaConnectorTokenSchema,
+  createAriaConnectorTokenService,
+  ALLOWED_SCOPES
+} = require("./aria-connector-tokens");
 
 const DEFAULT_AI_WORLD_URL = "/world/";
 
@@ -86,6 +91,7 @@ async function startServer(options = {}) {
   ensureAgencyAccessSchema(db, save);
   ensureFounderSchema(db, save);
   ensureAgentBridgeSchema(db, save);
+  ensureAriaConnectorTokenSchema(db, save);
 
   const agentMessageStore = createSqlAgentMessageStore({ db, save });
   const ariaServerRuntime = createAriaServerRuntime({
@@ -189,6 +195,28 @@ async function startServer(options = {}) {
     }
   }
 
+  const ariaConnectorTokens = createAriaConnectorTokenService({ db, save, queryOne });
+
+  function connectorAuthenticate(req, res, next) {
+    const header = req.headers.authorization || "";
+    const match = header.match(/^Bearer (gpa_[A-Za-z0-9_-]{43})$/);
+    const credential = match ? ariaConnectorTokens.authenticate(match[1]) : null;
+    if (!credential) {
+      return res.status(401).json({ success: false, error: "Connector token invalid, revoked, or expired" });
+    }
+    req.connector = credential;
+    next();
+  }
+
+  function requireConnectorScope(scope) {
+    return (req, res, next) => {
+      if (!req.connector || !req.connector.scopes.includes(scope)) {
+        return res.status(403).json({ success: false, error: "Connector token scope required" });
+      }
+      next();
+    };
+  }
+
   function createLoginSession(userId) {
     const token = createSessionToken();
     const tokenHash = hashSessionToken(token);
@@ -239,6 +267,54 @@ async function startServer(options = {}) {
     req.tokenHash = tokenHash;
     next();
   }
+
+  app.post("/api/aria/connector-tokens", authenticate, authLimiter, (req, res) => {
+    try {
+      const label = typeof req.body.label === "string" ? req.body.label : "ChatGPT bridge";
+      const scopes = Array.isArray(req.body.scopes) ? req.body.scopes : [...ALLOWED_SCOPES];
+      const ttlDays = req.body.ttlDays === undefined ? 30 : Number(req.body.ttlDays);
+      const issued = ariaConnectorTokens.issue({ userId: req.user.id, label, scopes, ttlDays });
+      return res.status(201).json({ success: true, ...issued, warning: "Copy this token now. It cannot be retrieved again." });
+    } catch (error) {
+      return res.status(400).json({ success: false, error: error.message || "Could not create connector token" });
+    }
+  });
+
+  app.delete("/api/aria/connector-tokens/:id", authenticate, authLimiter, (req, res) => {
+    const revoked = ariaConnectorTokens.revoke({ userId: req.user.id, id: req.params.id });
+    return revoked
+      ? res.json({ success: true, revoked: true })
+      : res.status(404).json({ success: false, error: "Active connector token not found" });
+  });
+
+  app.post("/api/aria/connector/tasks", connectorAuthenticate, requireConnectorScope("aria:tasks:submit"), async (req, res) => {
+    try {
+      const body = typeof req.body.body === "string" ? req.body.body : "";
+      const subject = typeof req.body.subject === "string" ? req.body.subject : "ChatGPT handoff";
+      const result = await ariaServerRuntime.submitUserTask({ userId: req.connector.userId, body, subject });
+      if (!result.ok) return res.status(403).json({ success: false, error: "Aria task submission was not authorized" });
+      return res.status(202).json({ success: true, status: "queued", correlationId: result.correlationId });
+    } catch (error) {
+      return res.status(400).json({
+        success: false,
+        error: error && error.message === "task body must be a non-empty string up to 50000 characters"
+          ? error.message : "Could not queue Aria task"
+      });
+    }
+  });
+
+  app.get("/api/aria/connector/tasks/:correlationId", connectorAuthenticate, requireConnectorScope("aria:tasks:read"), (req, res) => {
+    const correlationId = req.params.correlationId;
+    if (!/^task-[a-f0-9-]{36}$/.test(correlationId)) {
+      return res.status(400).json({ success: false, error: "Invalid task correlation ID" });
+    }
+    const results = ariaServerRuntime.readUserResults({
+      userId: req.connector.userId,
+      correlationId,
+      limit: 20
+    });
+    return res.json({ success: true, correlationId, results });
+  });
 
   app.post("/api/aria/tasks", authenticate, authLimiter, async (req, res) => {
     try {
