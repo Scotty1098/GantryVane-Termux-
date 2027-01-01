@@ -14,7 +14,7 @@ Aria does not configure, store, or receive a GitHub repository token. Aria canno
 
 ## Binder implementation
 
-The contract is implemented in `server/aria-github-tool-binder.js`. It has no token configuration, no network client, and cannot independently call GitHub. The host must inject:
+The contract is implemented in `server/aria-github-tool-binder.js`. The trusted-host adapter in `server/aria-github-trusted-executor.js` maps binder requests to the existing server-side GitHub bridge. It has no token configuration, no network client, and cannot independently call GitHub. The host must supply the configured bridge instance and inject:
 - `execute(toolName, validatedArgs, metadata)`: the trusted GitHub executor.
 - `isWriteApproved(request)`: an approval check that returns true only for a founder-approved operation.
 
