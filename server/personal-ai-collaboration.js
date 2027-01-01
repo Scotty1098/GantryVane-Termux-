@@ -180,8 +180,8 @@ function getCollaborationBudgetMs() {
   return Math.max(5000, Math.min(180000, Math.floor(configured)));
 }
 
-async function runCollaboration(task) {
-  const agents = getCollaborationAgents();
+async function runCollaboration(task, assignedAgents = getCollaborationAgents()) {
+  const agents = assignedAgents;
   if (!agents.length) return { status: "unavailable", runs: [] };
   const deadline = Date.now() + getCollaborationBudgetMs();
   const runs = [];
@@ -229,6 +229,13 @@ async function runCollaboration(task) {
 
 function ensureCollaborationSchema(db, save) {
   db.run(`
+    CREATE TABLE IF NOT EXISTS personal_ai_user_agent_assignments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, agent_id TEXT NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (user_id, agent_id), FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_ai_user_agent_assignments_owner ON personal_ai_user_agent_assignments(user_id);
     CREATE TABLE IF NOT EXISTS personal_ai_collaboration_tasks (
       id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, task TEXT NOT NULL,
       status TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -277,6 +284,26 @@ function ensureCollaborationSchema(db, save) {
   save();
 }
 
+function getUserCollaborationAgents(db, userId, queryAll) {
+  const configured = getCollaborationAgents();
+  // Lazy, idempotent migration gives existing accounts a private roster without
+  // changing credentials, profiles, or production data. New accounts are seeded
+  // on their first authenticated collaboration request.
+  for (const agent of configured) {
+    db.run(
+      "INSERT INTO personal_ai_user_agent_assignments (user_id, agent_id, enabled) SELECT ?, ?, 1 WHERE NOT EXISTS (SELECT 1 FROM personal_ai_user_agent_assignments WHERE user_id = ? AND agent_id = ?)",
+      [userId, agent.id, userId, agent.id]
+    );
+  }
+  const rows = queryAll(
+    db,
+    "SELECT agent_id FROM personal_ai_user_agent_assignments WHERE user_id = ? AND enabled = 1",
+    [userId]
+  );
+  const assigned = new Set(rows.map(row => row.agent_id));
+  return configured.filter(agent => assigned.has(agent.id));
+}
+
 function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authenticate, rateLimit }) {
   const limiter = rateLimit({ windowMs: 60 * 1000, limit: 5 });
   const audit = (taskId, userId, event, details = {}) => {
@@ -284,10 +311,15 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
   };
 
   app.get("/api/personal-ai/collaboration/agents", authenticate, (req, res) => {
-    const agents = getCollaborationAgents().map(agent => ({
+    const allAgents = getCollaborationAgents();
+    const assigned = getUserCollaborationAgents(db, req.user.id, queryAll);
+    const assignedIds = new Set(assigned.map(agent => agent.id));
+    save();
+    const agents = allAgents.map(agent => ({
       id: agent.id, name: agent.name, role: agent.role || "specialist",
       adapter: agent.config?.adapter || "openai-compatible",
-      status: agent.config ? "configured" : "unavailable"
+      status: agent.config ? "configured" : "unavailable",
+      assigned: assignedIds.has(agent.id)
     }));
     res.json({ success: true, agents, registryMode: process.env.GANTRY_AGENT_REGISTRY_JSON ? "custom" : "default" });
   });
@@ -307,7 +339,8 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
     audit(taskId, req.user.id, "task_created", { characterCount: task.length });
     let result;
     try {
-      result = await runCollaboration(task);
+      const assignedAgents = getUserCollaborationAgents(db, req.user.id, queryAll);
+      result = await runCollaboration(task, assignedAgents);
     } catch {
       // A provider or orchestration exception must not leave a durable task stuck as "running".
       result = {
@@ -404,4 +437,4 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
   });
 }
 
-module.exports = { ensureCollaborationSchema, registerCollaborationRoutes, runCollaboration, getCollaborationAgents, buildCollaborationSynthesis, detectDisagreementSignals, runSynthesisAgent };
+module.exports = { ensureCollaborationSchema, registerCollaborationRoutes, runCollaboration, getCollaborationAgents, getUserCollaborationAgents, buildCollaborationSynthesis, detectDisagreementSignals, runSynthesisAgent };
