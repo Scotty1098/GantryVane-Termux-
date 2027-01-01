@@ -235,10 +235,14 @@ export function bindTasksRemindersPanel() {
       if (notificationsEnabled) {
         for (const reminder of reminders) await scheduleReminderNotification(reminder);
       }
-      report("Your tasks and reminder records are up to date. " +
-        (reminderResult.delivery === "scheduled-record-only"
-          ? "Reminder delivery is not active yet; these are saved schedules only."
-          : ""));
+      const deliveryNote = reminderResult.delivery === "scheduled-record-only"
+        ? (window.Capacitor?.isNativePlatform?.()
+          ? (notificationsEnabled
+            ? "Android local reminder notifications are enabled on this device."
+            : "Enable device notifications to receive Android alerts while the app is closed.")
+          : "This browser saves reminder schedules but cannot guarantee background alerts.")
+        : "";
+      report("Your tasks and reminder records are up to date. " + deliveryNote);
     } catch (error) {
       report(error.message, true);
       taskList.replaceChildren(element("p", error.message, "gantry-small"));
