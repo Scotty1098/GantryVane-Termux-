@@ -110,4 +110,40 @@ describe("private research records", () => {
       assert.equal(current.body.records[0].payload.hypothesis, "Baseline");
     });
   });
+  it("deletes only the owner's record and makes its history inaccessible", async () => {
+    await withServer(async ({ baseUrl }) => {
+      const owner = await register(baseUrl, "research-delete-owner@example.com");
+      const other = await register(baseUrl, "research-delete-other@example.com");
+      const created = await json(baseUrl, "/api/research/records", {
+        method: "POST",
+        headers: auth(owner),
+        body: JSON.stringify({
+          type: "field_record",
+          title: "Instrument field record",
+          payload: { provenance: "synthetic" }
+        })
+      });
+      assert.equal(created.response.status, 201);
+      const id = created.body.record.id;
+
+      const denied = await json(baseUrl, "/api/research/records/" + id, {
+        method: "DELETE",
+        headers: auth(other)
+      });
+      assert.equal(denied.response.status, 404);
+
+      const removed = await json(baseUrl, "/api/research/records/" + id, {
+        method: "DELETE",
+        headers: auth(owner)
+      });
+      assert.equal(removed.response.status, 200);
+      assert.equal(removed.body.success, true);
+
+      const ownerList = await json(baseUrl, "/api/research/records", { headers: auth(owner) });
+      assert.equal(ownerList.body.records.length, 0);
+      const history = await json(baseUrl, "/api/research/records/" + id + "/versions", { headers: auth(owner) });
+      assert.equal(history.response.status, 404);
+    });
+  });
+
 });
