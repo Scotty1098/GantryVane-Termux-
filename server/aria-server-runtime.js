@@ -25,11 +25,12 @@ function createAriaServerRuntime({
   if (!messageStore) throw new TypeError('durable messageStore is required');
   if (!Array.isArray(agentDirectory)) throw new TypeError('trusted agentDirectory must be an array');
 
+  const registeredUserAgents = new Set();
   const bridge = createAgentCapabilityBridge({
     messageStore,
     authorizeSend: typeof authorizeSend === 'function'
       ? authorizeSend
-      : async ({ envelope }) => envelope.from === 'aria',
+      : async ({ envelope }) => envelope.from === 'aria' || registeredUserAgents.has(envelope.from),
     authorizeCapability: typeof authorizeCapability === 'function'
       ? authorizeCapability
       : async () => false,
@@ -70,10 +71,58 @@ function createAriaServerRuntime({
     onEvent
   });
 
+  function userAgentId(userId) {
+    const value = String(userId);
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(value)) {
+      throw new TypeError('authenticated user id is invalid');
+    }
+    return 'user-' + value;
+  }
+
+  function ensureUserAgent(userId) {
+    const id = userAgentId(userId);
+    if (!registeredUserAgents.has(id)) {
+      bridge.registerAgent({ id, displayName: 'GANTRY Personal AI user' });
+      registeredUserAgents.add(id);
+    }
+    return id;
+  }
+
+  async function submitUserTask({ userId, body, subject = 'Personal AI task' } = {}) {
+    if (typeof body !== 'string' || !body.trim() || body.length > 50000) {
+      throw new TypeError('task body must be a non-empty string up to 50000 characters');
+    }
+    if (typeof subject !== 'string' || subject.length > 240) {
+      throw new TypeError('task subject must be a string up to 240 characters');
+    }
+    const from = ensureUserAgent(userId);
+    const correlationId = 'task-' + require('crypto').randomUUID();
+    const result = await bridge.send({
+      from, to: 'aria', kind: 'task', subject, body, correlationId
+    }, { source: 'authenticated_personal_ai', userId: String(userId) });
+    return Object.freeze({ ...result, correlationId });
+  }
+
+  function readUserResults({ userId, correlationId, limit = 20 } = {}) {
+    const id = ensureUserAgent(userId);
+    const rows = messageStore.listInbox(id, { status: 'pending', limit });
+    return rows.filter(item => !correlationId || item.correlationId === correlationId)
+      .map(item => Object.freeze({
+        id: item.id,
+        kind: item.kind,
+        subject: item.subject,
+        body: item.body,
+        correlationId: item.correlationId,
+        createdAt: item.createdAt
+      }));
+  }
+
   return Object.freeze({
     bridge,
     runtime,
     status: runtime.status,
+    submitUserTask,
+    readUserResults,
     stop: runtime.stop
   });
 }
