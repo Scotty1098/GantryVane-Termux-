@@ -172,7 +172,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
     setStatus('Research experiment record saved in this browser.')
     recordEvent('Research','Experiment Record',`Saved ${record.title} with ${record.readingIds.length} linked synthetic instrument runs.`)
   }
-  const [instrumentReadings, setInstrumentReadings] = useState<Array<{id:string;instrument:string;destination:string;site:string;channels:Array<{label:string;value:number;unit:string}>;at:string}>>(() => loadJson(researchStorageKey('instrument-readings'), []))
+  const [instrumentReadings, setInstrumentReadings] = useState<Array<{id:string;instrument:string;destination:string;site:string;channels:Array<{label:string;value:number;unit:string}>;metadata?:{instrumentProfile:string;instrumentConfiguration:{profileRevision:string;channelDefinitions:Array<{label:string;unit:string}>;deterministicSeed:number};softwareVersion:string;testConditions:{destination:string;surveySite:string;environment:string;generationMethod:string};calibrationStatus:string;dataProvenance:string};at:string}>>(() => loadJson(researchStorageKey('instrument-readings'), []))
   useEffect(() => { if (researchAccountRef.current === researchStorageKey('account')) saveJson(researchStorageKey('instrument-readings'), instrumentReadings) }, [instrumentReadings])
   const runInstrumentTraining = (destination: (typeof PLANET_DESTINATIONS)[number]) => {
     const definitions:Record<string,Array<{label:string;unit:string;base:number;spread:number}>> = {
