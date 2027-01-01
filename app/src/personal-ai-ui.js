@@ -144,6 +144,7 @@ export async function renderPersonalAI(app, profile = {}) {
         <button type="button" data-gantry-tab="world">AI World</button>
         <button type="button" data-gantry-tab="tools">Tools</button>
         <button type="button" data-gantry-tab="saved">Saved Workspace</button>
+        <button type="button" data-gantry-tab="office">Office Studio</button>
       </nav>
       <p id="gantryTimerAlert" class="gantry-timer-alert" hidden></p>
 
@@ -305,6 +306,10 @@ export async function renderPersonalAI(app, profile = {}) {
           </section>
         </main>
 
+        <main class="gantry-chat" id="gantryOfficePanel" hidden>
+          <div id="gantryOfficeStudio"></div>
+        </main>
+
         <main class="gantry-chat" id="gantryTimerPanel" hidden>
           <div class="gantry-chat-heading">
             <h2>Timer</h2>
@@ -377,6 +382,8 @@ export async function renderPersonalAI(app, profile = {}) {
   `;
 
   document.querySelector("#gantryBluetoothHost").innerHTML = bluetoothPanelHtml();
+  const { mountOfficeStudio } = await import("./office-studio.js");
+  mountOfficeStudio(document.querySelector("#gantryOfficeStudio"), { api });
 
   const messages = document.querySelector("#gantryMessages");
   const input = document.querySelector("#gantryMessageInput");
@@ -401,6 +408,7 @@ export async function renderPersonalAI(app, profile = {}) {
   function showTab(tab) {
     const chat = document.querySelector("#gantryChatPanel");
     const timer = document.querySelector("#gantryTimerPanel");
+    const office = document.querySelector("#gantryOfficePanel");
     const bluetooth = document.querySelector("#gantryBluetoothHost");
     const tools = document.querySelector(".gantry-sidebar");
     const world = document.querySelector("#gantryWorldPanel");
@@ -416,6 +424,7 @@ export async function renderPersonalAI(app, profile = {}) {
     });
     chat.hidden = tab !== "chat";
     timer.hidden = tab !== "timer";
+    if (office) office.hidden = tab !== "office";
     if (bluetooth) bluetooth.hidden = tab !== "bluetooth";
     Object.entries(extra).forEach(([name, panel]) => {
       if (panel) panel.hidden = tab !== name;
