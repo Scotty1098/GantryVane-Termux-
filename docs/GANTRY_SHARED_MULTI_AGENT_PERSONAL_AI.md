@@ -136,6 +136,15 @@ The collaboration API now returns a deterministic synthesis envelope alongside t
 This is an attributed combined response, not yet an AI-generated reconciliation. A later synthesis stage should use a configured reviewer/synthesis agent to identify agreements, contradictions, evidence gaps, and confidence, with tests and clear attribution.
 
 
+## Bounded collaboration execution
+
+- A collaboration run has a total execution budget of 90 seconds by default.
+- Operators can set `GANTRY_COLLABORATION_BUDGET_MS`; accepted values are clamped between 5,000 and 180,000 milliseconds.
+- Each provider call is limited to the smaller of the remaining task budget and 30 seconds.
+- Agents that cannot start before the budget expires are explicitly recorded as `skipped` with a safe reason; they are not silently omitted.
+- VANE synthesis is attempted only while budget remains. If time is exhausted, the attributed fallback is returned with synthesis marked skipped.
+- Partial and failed outcomes remain visible so users can distinguish completed work from work that did not run.
+
 ## Orchestration failure recovery
 
 The collaboration task route now catches unexpected orchestration exceptions and persists a terminal `failed` task with a safe fallback synthesis and an audit event. This prevents an unhandled provider/orchestration exception from leaving the task permanently marked `running`. The failure record intentionally does not expose raw provider exception text or credentials to the user.
