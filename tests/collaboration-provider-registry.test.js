@@ -23,6 +23,7 @@ test("default collaboration roster includes Grok, ChatGPT, Antigravity and NOVA"
     const agents = getCollaborationAgents();
     assert.deepEqual(agents.map(agent => agent.id), ["grok", "chatgpt", "antigravity", "nova"]);
     assert.equal(agents.find(agent => agent.id === "antigravity").status, "unavailable");
+    assert.equal(agents.find(agent => agent.id === "antigravity").config, null);
     assert.equal(agents.find(agent => agent.id === "grok").status, "not_configured");
     assert.equal(agents.find(agent => agent.id === "chatgpt").status, "not_configured");
     assert.equal(agents.find(agent => agent.id === "nova").status, "not_configured");
@@ -60,5 +61,15 @@ test("NOVA remains unavailable unless its explicit endpoint is configured", () =
     process.env.NOVA_API_KEY = "test-nova-key";
     process.env.NOVA_MODEL = "nova-test";
     assert.equal(getCollaborationAgents().find(agent => agent.id === "nova").config, null);
+  });
+});
+
+test("Antigravity uses the managed Interactions API when independently configured", () => {
+  withCleanProviderEnv(() => {
+    process.env.ANTIGRAVITY_API_KEY = "test-antigravity-key";
+    const antigravity = getCollaborationAgents().find(agent => agent.id === "antigravity");
+    assert.equal(antigravity.status, "configured_unverified");
+    assert.equal(antigravity.config.adapter, "google-antigravity-interactions");
+    assert.equal(antigravity.config.model, "antigravity-preview-09-2026");
   });
 });
