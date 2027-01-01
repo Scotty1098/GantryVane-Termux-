@@ -168,5 +168,6 @@ test('worker start is idempotent and stop clears the scheduled timer', async () 
   assert.equal(calls, 1);
   worker.stop();
   assert.equal(cleared, firstTimer);
-  assert.equal(worker.status().health, 'stopped');
+  assert.equal(worker.status().status, 'stopped');
+  assert.equal(worker.status().health, 'healthy');
 });
