@@ -26,8 +26,7 @@ export function AIWorldMembershipPage() {
           <article className="panel stack" key={plan.code}>
             <div className="row-between"><h3 style={{ margin: 0 }}>{plan.name}</h3>{plan.code === 'world_free' && <span className="pill">Free forever</span>}</div>
             <div className="price">{plan.priceCents === 0 ? '$0' : '$' + (plan.priceCents / 100).toFixed(2)}<small>/month</small></div>
-            {plan.annualPriceCents > 0 && <p className="muted">Proposed annual: ${'</p>}
-            <ul>{plan.features.map((feature) => <li key={feature}>{feature.replaceAll('-', ' ')}</li>)}</ul>
+            {plan.annualPriceCents > 0 && <p className="muted">Proposed annual: {'$' + (plan.annualPriceCents / 100).toFixed(2)} (10 months' price)</p>}
             <p className="muted">Same device-access policy on every tier.</p>
             <button className={plan.code === 'world_free' ? 'primary' : ''} disabled={plan.priceCents > 0} onClick={() => { window.location.hash = '#/world' }}>{plan.priceCents === 0 ? 'Enter AI World free' : 'Coming after launch'}</button>
           </article>
