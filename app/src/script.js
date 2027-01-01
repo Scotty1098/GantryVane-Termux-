@@ -2797,7 +2797,7 @@ function invitationAcceptancePage(token) {
         status.textContent = error.message || "Account creation failed. Please try again.";
         submit.disabled = false;
       }
-    }, { once: true });
+    });
   }).catch(error => {
     status.textContent = error.message || "This invitation is invalid, expired, revoked, or already used.";
   });
