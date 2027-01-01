@@ -50,7 +50,7 @@ function registerAgentCommunicationTools({ registerTool, bridge, agentId } = {})
   if (typeof registerTool !== 'function') throw new TypeError('host registerTool function is required');
   if (!bridge || typeof bridge.send !== 'function' ||
       typeof bridge.readInbox !== 'function' || typeof bridge.describe !== 'function' ||
-      typeof bridge.invoke !== 'function') {
+      typeof bridge.invoke !== 'function' || typeof bridge.claimMessage !== 'function' ||\n      typeof bridge.completeMessage !== 'function') {
     throw new TypeError('agent capability bridge is required');
   }
   if (typeof agentId !== 'string' || !agentId.trim()) throw new TypeError('agentId is required');
@@ -61,6 +61,17 @@ function registerAgentCommunicationTools({ registerTool, bridge, agentId } = {})
       context
     ),
     'agent.read_inbox': async input => ({ ok: true, messages: bridge.readInbox(agentId, input || {}) }),
+    'agent.claim_message': async input => ({
+      ok: true,
+      message: bridge.claimMessage(input.messageId, agentId)
+    }),
+    'agent.complete_message': async input => ({
+      ok: true,
+      message: bridge.completeMessage(input.messageId, agentId, {
+        failed: input.failed === true,
+        errorCode: input.errorCode || null
+      })
+    }),
     'agent.list_capabilities': async () => ({ ok: true, capabilities: bridge.describe(agentId) }),
     'agent.invoke_capability': async (input, context = {}) => bridge.invoke(
       agentId, input.capability, input.input, context
