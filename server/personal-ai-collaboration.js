@@ -217,6 +217,12 @@ function ensureCollaborationSchema(db, save) {
       FOREIGN KEY (task_id) REFERENCES personal_ai_collaboration_tasks(id),
       FOREIGN KEY (user_id) REFERENCES users(id)
     );
+    CREATE TABLE IF NOT EXISTS personal_ai_collaboration_syntheses (
+      task_id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, synthesis_json TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (task_id) REFERENCES personal_ai_collaboration_tasks(id),
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
     CREATE TABLE IF NOT EXISTS personal_ai_collaboration_reviews (
       id INTEGER PRIMARY KEY AUTOINCREMENT, task_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
       decision TEXT NOT NULL CHECK (decision IN ('approved', 'rejected')), notes TEXT,
@@ -279,6 +285,11 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
       audit(taskId, req.user.id, "agent_" + run.status, { agentId: run.agentId });
     }
     db.run("UPDATE personal_ai_collaboration_tasks SET status = ? WHERE id = ? AND user_id = ?", [result.status, taskId, req.user.id]);
+    db.run(
+      "INSERT INTO personal_ai_collaboration_syntheses (task_id, user_id, synthesis_json) VALUES (?, ?, ?)",
+      [taskId, req.user.id, JSON.stringify(result.synthesis || buildCollaborationSynthesis(result.runs))]
+    );
+    audit(taskId, req.user.id, "synthesis_" + (result.synthesis?.synthesisAgent?.status || "fallback"), {});
     save();
     res.status(result.status === "unavailable" ? 503 : result.status === "failed" ? 502 : 201).json({
       success: result.status !== "unavailable", taskId, status: result.status, runs: result.runs,
@@ -296,7 +307,12 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
     const runs = queryAll(db, "SELECT agent_id, agent_name, status, output, error, created_at FROM personal_ai_agent_runs WHERE task_id = ? AND user_id = ? ORDER BY id", [id, req.user.id]);
     const reviews = queryAll(db, "SELECT decision, notes, created_at FROM personal_ai_collaboration_reviews WHERE task_id = ? AND user_id = ? ORDER BY id", [id, req.user.id]);
     const messages = queryAll(db, "SELECT from_agent_id, to_agent_id, content, created_at FROM personal_ai_collaboration_messages WHERE task_id = ? AND user_id = ? ORDER BY id", [id, req.user.id]);
-    res.json({ success: true, task, runs, messages, reviews, synthesis: buildCollaborationSynthesis(runs) });
+    const savedSynthesis = queryOne("SELECT synthesis_json FROM personal_ai_collaboration_syntheses WHERE task_id = ? AND user_id = ?", [id, req.user.id]);
+    let synthesis = buildCollaborationSynthesis(runs);
+    if (savedSynthesis?.synthesis_json) {
+      try { synthesis = JSON.parse(savedSynthesis.synthesis_json); } catch { /* use safe rebuilt fallback */ }
+    }
+    res.json({ success: true, task, runs, messages, reviews, synthesis });
   });
 
   app.post("/api/personal-ai/collaboration/tasks/:id/review", authenticate, (req, res) => {
