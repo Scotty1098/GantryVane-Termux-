@@ -17,11 +17,14 @@ function bounded(value, name, max) {
  * and requires an explicit founder approval before the injected write executor
  * can run. This module does not write to GitHub by itself.
  */
-function createAriaChangeReviewGate({ executeApprovedChange = null, audit = () => {}, authorizedAgentIds = [] } = {}) {
+function createAriaChangeReviewGate({ executeApprovedChange = null, runProposalChecks = null, audit = () => {}, authorizedAgentIds = [] } = {}) {
   if (executeApprovedChange !== null && typeof executeApprovedChange !== 'function') {
     throw new TypeError('executeApprovedChange must be a trusted host function');
   }
   if (typeof audit !== 'function') throw new TypeError('audit callback is required');
+  if (runProposalChecks !== null && typeof runProposalChecks !== 'function') {
+    throw new TypeError('runProposalChecks must be a trusted host function');
+  }
 
   if (!Array.isArray(authorizedAgentIds) || authorizedAgentIds.some(id => typeof id !== 'string')) {
     throw new TypeError('authorizedAgentIds must be an array of agent IDs');
@@ -50,7 +53,7 @@ function createAriaChangeReviewGate({ executeApprovedChange = null, audit = () =
     const proposal = {
       id: proposalId, branch, path, content, message, author,
       status: 'pending_review', reviews: [], createdAt: new Date().toISOString(),
-      approval: null, appliedAt: null
+      approval: null, appliedAt: null, checks: null
     };
     proposals.set(proposalId, proposal);
     audit({ action: 'change_proposed', proposalId, branch, path, author });
@@ -134,11 +137,34 @@ function createAriaChangeReviewGate({ executeApprovedChange = null, audit = () =
     });
   }
 
+  async function runChecks(proposalId) {
+    const proposal = proposals.get(proposalId);
+    if (!proposal) return Object.freeze({ ok: false, status: 'proposal_not_found' });
+    if (!runProposalChecks) return Object.freeze({ ok: false, status: 'check_runner_unavailable' });
+    const result = await runProposalChecks(Object.freeze({
+      branch: proposal.branch, path: proposal.path, content: proposal.content,
+      proposalId, author: proposal.author
+    }));
+    const passed = Boolean(result && result.passed === true);
+    proposal.checks = Object.freeze({
+      passed,
+      summary: String(result && result.summary || '').slice(0, 2000),
+      checks: Array.isArray(result && result.checks)
+        ? result.checks.slice(0, 50).map(item => String(item).slice(0, 500)) : [],
+      completedAt: new Date().toISOString()
+    });
+    audit({ action: 'change_checks_completed', proposalId, passed });
+    return Object.freeze({ ok: passed, status: passed ? 'checks_passed' : 'checks_failed', checks: proposal.checks });
+  }
+
   function prepareApproval(proposalId, { requiredReviewers = 2 } = {}) {
     const proposal = proposals.get(proposalId);
     if (!proposal) return Object.freeze({ ok: false, status: 'proposal_not_found' });
     if (!Number.isInteger(requiredReviewers) || requiredReviewers < 1 || requiredReviewers > 12) {
       throw new TypeError('requiredReviewers must be between 1 and 12');
+    }
+    if (runProposalChecks && (!proposal.checks || proposal.checks.passed !== true)) {
+      return Object.freeze({ ok: false, status: 'checks_required_or_failed' });
     }
     const conflictReport = detectConflicts(proposalId);
     if (conflictReport.hasConflicts) {
@@ -217,7 +243,7 @@ function createAriaChangeReviewGate({ executeApprovedChange = null, audit = () =
     return proposal ? snapshot(proposal) : null;
   }
 
-  return Object.freeze({ propose, stageAgentPatch, recordReview, detectConflicts, compareProposals, prepareApproval, approveAndApply, reject, get });
+  return Object.freeze({ propose, stageAgentPatch, recordReview, detectConflicts, compareProposals, runChecks, prepareApproval, approveAndApply, reject, get });
 }
 
 module.exports = { createAriaChangeReviewGate, MAX_PATCH_CHARS, STATUSES };
