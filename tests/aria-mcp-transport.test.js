@@ -532,3 +532,94 @@ test('returns a safe denied response when the runtime returns null', async () =>
   assert.equal(decoded.status, 'denied');
   assert.equal(response.payload.result.isError, true);
 });
+
+
+test('MCP handoff is processed by Aria autonomy worker and returns its real runtime result', async () => {
+  const messages = [];
+  let sequence = 0;
+  const messageStore = {
+    enqueue(envelope) {
+      const row = { ...envelope, id: envelope.id || 'worker-msg-' + (++sequence), status: 'pending', createdAt: new Date().toISOString() };
+      messages.push(row);
+      return { id: row.id, status: row.status };
+    },
+    listInbox(agentId, { status = 'pending', limit = 20 } = {}) {
+      return messages.filter(item => item.to === agentId &&
+        (status === 'all' || item.status === status)).slice(0, limit);
+    },
+    claim(id, agentId) {
+      const row = messages.find(item => item.id === id && item.to === agentId && item.status === 'pending');
+      if (!row) return null;
+      row.status = 'claimed';
+      return { ...row };
+    },
+    complete(id, agentId, { failed = false, errorCode = null } = {}) {
+      const row = messages.find(item => item.id === id && item.to === agentId && item.status === 'claimed');
+      if (!row) return null;
+      row.status = failed ? 'failed' : 'completed';
+      row.errorCode = errorCode;
+      return { ...row };
+    }
+  };
+  const aria = createAriaServerRuntime({
+    messageStore,
+    env: { ARIA_AUTONOMY_ENABLED: 'true' },
+    runAgentTurn: async (task, context) => {
+      assert.equal(context.agentId, 'aria');
+      assert.equal(context.userId, '17');
+      assert.equal(context.autonomyMode, 'background');
+      assert.match(task.body, /execute through the Aria worker/);
+      return 'Aria worker processed the submitted MCP task successfully.';
+    }
+  });
+  const handlerApp = { post(_path, _limiter, handler) { this.handler = handler; } };
+  registerAriaMcpRoute(handlerApp, {
+    authenticateToken: token => token === 'valid'
+      ? { userId: 17, scopes: ['aria:tasks:submit', 'aria:tasks:read'] } : null,
+    ariaRuntime: aria
+  });
+  const invokeMcp = async body => {
+    let payload;
+    const res = {
+      setHeader() {},
+      status() { return this; },
+      json(value) { payload = value; return this; },
+      end() { return this; }
+    };
+    await handlerApp.handler({
+      headers: {
+        authorization: 'Bearer valid',
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream'
+      },
+      body
+    }, res);
+    return payload;
+  };
+
+  try {
+    const submitted = await invokeMcp({
+      jsonrpc: '2.0', id: 51, method: 'tools/call',
+      params: { name: 'aria_submit_task', arguments: {
+        subject: 'Live worker integration',
+        body: 'Please execute through the Aria worker and return the result.'
+      } }
+    });
+    const receipt = JSON.parse(submitted.result.content[0].text);
+    assert.equal(receipt.status, 'queued');
+    assert.ok(receipt.correlationId);
+
+    let result = [];
+    for (let attempt = 0; attempt < 30 && result.length === 0; attempt += 1) {
+      await new Promise(resolve => setImmediate(resolve));
+      result = aria.readUserResults({ userId: 17, correlationId: receipt.correlationId });
+    }
+    assert.equal(result.length, 1, 'Aria worker should return one correlated result');
+    assert.match(result[0].body, /Aria worker processed the submitted MCP task/);
+    const task = messages.find(item => item.correlationId === receipt.correlationId && item.to === 'aria');
+    assert.equal(task.status, 'completed');
+    assert.equal(aria.status().autonomy.processed, 1);
+  } finally {
+    aria.stop();
+  }
+});
