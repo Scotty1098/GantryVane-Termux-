@@ -11,6 +11,8 @@ test('creates only explicitly enabled OpenAI-compatible provider clients', () =>
   }
   const result = createAriaProviderClients({
     env: {
+      ARIA_OPENROUTER_ENABLED: 'true',
+      OPENROUTER_API_KEY: 'router-secret',
       ARIA_GROK_ENABLED: 'true',
       XAI_API_KEY: 'grok-secret',
       ARIA_GEMINI_ENABLED: 'true',
@@ -20,11 +22,14 @@ test('creates only explicitly enabled OpenAI-compatible provider clients', () =>
     },
     OpenAIClient: FakeClient
   });
+  assert.equal(result.statuses.openrouter, 'configured');
+  assert.equal(result.models.openrouter, 'openai/gpt-4.1-mini');
   assert.equal(result.statuses.grok, 'configured');
   assert.equal(result.statuses.gemini, 'configured');
   assert.equal(result.statuses.openai, 'disabled');
   assert.equal(result.models.gemini, 'gemini-test');
-  assert.equal(constructed.length, 2);
+  assert.equal(constructed.length, 3);
+  assert.equal(constructed[0].baseURL, 'https://openrouter.ai/api/v1');
   assert.equal(constructed[0].baseURL, 'https://api.x.ai/v1');
   assert.equal(constructed[1].baseURL, 'https://generativelanguage.googleapis.com/v1beta/openai/');
   assert.equal(JSON.stringify(result).includes('secret'), false);
