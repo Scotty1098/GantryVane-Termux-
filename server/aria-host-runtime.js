@@ -2,22 +2,24 @@
 
 /**
  * Composition root for a trusted Aria host runtime.
- *
- * This module is an integration seam, not a provider/model implementation.
- * The real host must inject its tool registrar, permission-scoped agent
- * bridge, durable message store, model runner, and (optionally) trusted
- * GitHub bridge. No credentials are passed to agent tool handlers.
+ * Provider clients and GitHub authorization remain in the trusted host.
+ * Background execution is opt-in and never starts without an injected runner.
  */
 
 const { registerAgentCommunicationTools } = require('./agent-capability-runtime-registration');
 const { registerAriaGitHubTools } = require('./aria-github-runtime-registration');
 const { createAriaAutonomyWorker } = require('./aria-autonomy-worker');
+const { createCompatibleAgentRunner } = require('./compatible-agent-runner');
 
 function createAriaHostRuntime({
   registerTool,
   agentBridge,
   messageStore,
   runAgentTurn,
+  providerClient = null,
+  providerModel = null,
+  systemPrompt,
+  maxToolRounds = 6,
   githubBridge = null,
   isWriteApproved = null,
   agentId = 'aria',
@@ -32,40 +34,66 @@ function createAriaHostRuntime({
   if (!agentBridge) throw new TypeError('permission-scoped agent bridge is required');
   if (!messageStore) throw new TypeError('durable agent message store is required');
 
+  const registeredTools = [];
+  const hostRegisterTool = definition => {
+    registeredTools.push(definition);
+    registerTool(definition);
+  };
+
   const communication = registerAgentCommunicationTools({
-    registerTool,
+    registerTool: hostRegisterTool,
     bridge: agentBridge,
     agentId
   });
 
-  let github = Object.freeze({ registered: Object.freeze([]), status: 'trusted_executor_unavailable' });
+  let github = Object.freeze({
+    registered: Object.freeze([]),
+    status: 'trusted_executor_unavailable'
+  });
   if (githubBridge) {
     github = registerAriaGitHubTools({
-      registerTool,
+      registerTool: hostRegisterTool,
       bridge: githubBridge,
       isWriteApproved
     });
     github = Object.freeze({ ...github, status: 'registered' });
   }
 
+  let effectiveRunner = typeof runAgentTurn === 'function' ? runAgentTurn : null;
+  let runnerSource = effectiveRunner ? 'injected_host_runner' : 'unavailable';
+  if (!effectiveRunner && providerClient) {
+    effectiveRunner = createCompatibleAgentRunner({
+      client: providerClient,
+      model: providerModel,
+      getRegisteredTools: () => registeredTools,
+      ...(systemPrompt ? { systemPrompt } : {}),
+      maxToolRounds
+    });
+    runnerSource = 'injected_openai_compatible_provider';
+  }
+
   let worker = null;
   let autonomy = Object.freeze({
     running: false,
-    status: typeof runAgentTurn === 'function'
+    status: effectiveRunner
       ? (autonomyEnabled ? 'not_started' : 'disabled_by_configuration')
-      : 'model_runner_unavailable'
+      : 'model_runner_unavailable',
+    runnerSource
   });
 
-  if (typeof runAgentTurn === 'function') {
+  if (effectiveRunner) {
     worker = createAriaAutonomyWorker({
       store: messageStore,
-      runAgentTurn,
+      runAgentTurn: effectiveRunner,
       enabled: autonomyEnabled,
       intervalMs,
       batchSize,
       onEvent
     });
-    if (autonomyEnabled) autonomy = worker.start();
+    if (autonomyEnabled) autonomy = Object.freeze({
+      ...worker.start(),
+      runnerSource
+    });
   }
 
   function status() {
@@ -79,7 +107,9 @@ function createAriaHostRuntime({
         status: github.status,
         tools: github.registered
       }),
-      autonomy: worker ? worker.status() : autonomy
+      autonomy: worker
+        ? Object.freeze({ ...worker.status(), runnerSource })
+        : autonomy
     });
   }
 
