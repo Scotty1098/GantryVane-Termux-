@@ -151,6 +151,19 @@ export async function renderPersonalAI(app, profile = {}) {
 
 
 
+      <section id="gantryWelcomeVideo" class="gantry-welcome-video" hidden role="dialog" aria-modal="true" aria-labelledby="gantryWelcomeTitle">
+        <div class="gantry-welcome-stage">
+          <div class="gantry-welcome-topline"><span>GANTRY PERSONAL AI</span><span>YOUR PRIVATE AI TEAM</span></div>
+          <p class="gantry-welcome-eyebrow">PERSONALIZED ACCOUNT INTRODUCTION</p>
+          <h2 id="gantryWelcomeTitle">Welcome. Your AI team is here.</h2>
+          <p id="gantryWelcomeCaption" class="gantry-welcome-caption" aria-live="polite">Meet your personal AI agent.</p>
+          <div id="gantryWelcomeAvatars" class="gantry-welcome-avatars"><div class="gantry-welcome-avatar primary"><div class="gantry-avatar-orb">AI</div><strong>${aiName}</strong><span>Your personal agent</span></div></div>
+          <div class="gantry-welcome-progress"><span id="gantryWelcomeProgress"></span></div>
+          <p class="gantry-welcome-note">Voice narration uses your device’s available speech voice. You can skip or replay this introduction.</p>
+          <div class="gantry-welcome-actions"><button id="gantryWelcomeReplay" type="button">Replay introduction</button><button id="gantryWelcomeSkip" type="button">Enter GANTRY</button></div>
+        </div>
+      </section>
+
       <section id="gantryOnboarding" class="workspace-card" hidden>
         <h2>Welcome to GANTRY Personal AI</h2>
         <p>This app is free. Every signed-in user gets chat, memory, notes, files, goals, translation, and voice.</p>
@@ -1256,6 +1269,82 @@ export async function renderPersonalAI(app, profile = {}) {
       wakeLoop();
     }
   });
+
+  const welcomeVideo = document.querySelector("#gantryWelcomeVideo");
+  const welcomeCaption = document.querySelector("#gantryWelcomeCaption");
+  const welcomeAvatars = document.querySelector("#gantryWelcomeAvatars");
+  const welcomeProgress = document.querySelector("#gantryWelcomeProgress");
+  const welcomeKey = "gv_welcome_video_seen_" + String(profile.userId || "account");
+  let welcomeTimer = null;
+
+  function closeWelcomeVideo() {
+    if (welcomeTimer) clearInterval(welcomeTimer);
+    welcomeTimer = null;
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    welcomeVideo.hidden = true;
+    localStorage.setItem(welcomeKey, "1");
+    document.querySelector("#gantryOnboarding").hidden = false;
+  }
+
+  async function playWelcomeVideo() {
+    if (welcomeTimer) clearInterval(welcomeTimer);
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    welcomeVideo.hidden = false;
+    welcomeProgress.style.width = "0%";
+    welcomeCaption.textContent = "Meet " + aiName + ", your personal AI agent.";
+    welcomeAvatars.replaceChildren();
+    const roster = [{ name: aiName, role: "Your personal AI agent", primary: true }];
+    try {
+      const result = await api("/api/personal-ai/collaboration/agents");
+      for (const agent of (result.agents || []).filter(item => item.assigned).slice(0, 4)) {
+        roster.push({ name: agent.name, role: agent.role || "AI collaborator" });
+      }
+    } catch { /* The personal agent introduction remains available offline. */ }
+    roster.forEach((agent, index) => {
+      const card = document.createElement("div");
+      card.className = "gantry-welcome-avatar" + (agent.primary ? " primary" : "");
+      const orb = document.createElement("div");
+      orb.className = "gantry-avatar-orb";
+      orb.textContent = agent.name.slice(0, 2).toUpperCase();
+      const name = document.createElement("strong");
+      name.textContent = agent.name;
+      const role = document.createElement("span");
+      role.textContent = agent.role;
+      card.append(orb, name, role);
+      welcomeAvatars.appendChild(card);
+      card.style.setProperty("--avatar-delay", (index * 120) + "ms");
+    });
+    const lines = [
+      "Hello. I'm " + aiName + ", your personal GANTRY AI agent. Welcome to your own private workspace.",
+      "I can help you think, write, research, code, organize your goals, translate languages, and work with your tools.",
+      roster.length > 1 ? "Your account also has " + (roster.length - 1) + " assigned AI collaborators. We can work together on tasks and show you our contributions." : "You can meet and assign additional AI collaborators from the AI Collaboration workspace when they are available.",
+      "Your conversations and personal workspace are scoped to your account. You stay in control of actions and approvals.",
+      "Whenever you're ready, say hello or tell me what you'd like to accomplish. Welcome to GANTRY."
+    ];
+    const totalMs = 26000;
+    const started = Date.now();
+    welcomeTimer = setInterval(() => {
+      const pct = Math.min(100, ((Date.now() - started) / totalMs) * 100);
+      welcomeProgress.style.width = pct + "%";
+      if (pct >= 100) closeWelcomeVideo();
+    }, 150);
+    for (let i = 0; i < lines.length; i++) {
+      welcomeCaption.textContent = lines[i];
+      if ("speechSynthesis" in window) {
+        const utterance = new SpeechSynthesisUtterance(lines[i]);
+        utterance.rate = 0.96;
+        utterance.pitch = 1;
+        window.speechSynthesis.speak(utterance);
+      }
+      await new Promise(resolve => setTimeout(resolve, 5200));
+      if (welcomeVideo.hidden) return;
+    }
+    closeWelcomeVideo();
+  }
+
+  document.querySelector("#gantryWelcomeSkip").addEventListener("click", closeWelcomeVideo);
+  document.querySelector("#gantryWelcomeReplay").addEventListener("click", playWelcomeVideo);
+  if (!localStorage.getItem(welcomeKey)) playWelcomeVideo();
 
   document.querySelector("#gantryOnboardingDone").addEventListener("click", () => {
     localStorage.setItem("gv_onboarding_done", "1");
