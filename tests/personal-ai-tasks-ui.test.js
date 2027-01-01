@@ -64,3 +64,10 @@ test("collaboration UI preserves human review and no-external-action boundary", 
   assert.match(collaborationUi, /Collaboration audit trail/);
 
 });
+
+test("assistant chat can explicitly delegate work to assigned specialists", () => {
+  assert.match(ui, /delegationRequest = value\.match/);
+  assert.match(ui, /collaborationController\.delegateTask\(delegatedTask\)/);
+  assert.match(ui, /showTab\("collaboration"\)/);
+  assert.match(collaborationUi, /return \{ delegateTask \}/);
+});
