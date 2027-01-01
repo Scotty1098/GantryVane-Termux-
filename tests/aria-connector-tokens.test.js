@@ -34,7 +34,8 @@ function harness() {
   const queryOne = (_sql, params) => rows.find(row =>
     row.token_hash === params[0] && !row.revoked_at && row.expires_at > params[1]
   ) || null;
-  return { db, rows, service: createAriaConnectorTokenService({ db, save, queryOne }) };
+  const queryAll = (_sql, params) => rows.filter(row => row.user_id === params[0]);
+  return { db, rows, service: createAriaConnectorTokenService({ db, save, queryOne, queryAll }) };
 }
 
 test('creates a one-time scoped connector credential and authenticates only its hash', () => {
@@ -73,4 +74,18 @@ test('creates token table with account ownership, expiry, and revocation fields'
   assert.match(schema, /user_id INTEGER NOT NULL/);
   assert.match(schema, /expires_at TEXT NOT NULL/);
   assert.match(schema, /revoked_at TEXT/);
+});
+
+
+test('lists credential metadata for only the owning account without exposing token hashes', () => {
+  const { service } = harness();
+  const first = service.issue({ userId: 42, label: 'Primary bridge', ttlDays: 7 });
+  service.issue({ userId: 7, label: 'Other account' });
+  const listed = service.list({ userId: 42 });
+  assert.equal(listed.length, 1);
+  assert.equal(listed[0].id, first.id);
+  assert.equal(listed[0].label, 'Primary bridge');
+  assert.equal(listed[0].status, 'active');
+  assert.equal(Object.hasOwn(listed[0], 'token'), false);
+  assert.equal(Object.hasOwn(listed[0], 'token_hash'), false);
 });
