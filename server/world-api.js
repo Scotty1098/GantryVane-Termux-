@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const { queryAll } = require("./query");
 const { isAIConfigured, resolveAIConfig, completeChat } = require("./ai-provider");
 const { logAIError } = require("./ai-errors");
+const { getAIWorldPlan } = require("./ai-world-plans");
 
 function newId(prefix) {
   return prefix + "_" + crypto.randomBytes(8).toString("hex");
@@ -12,6 +13,34 @@ function now() {
 }
 
 function registerWorldApi(app, { db, save, queryOne, authenticate }) {
+  // Read-only entitlement lookup. Paid access can only be written by a future
+  // verified billing webhook; this endpoint never trusts client-supplied plans.
+  app.get("/api/ai-world/access", authenticate, (req, res) => {
+    const row = queryOne(
+      "SELECT plan_code, status, current_period_end, updated_at FROM ai_world_entitlements WHERE user_id = ?",
+      [req.user.id]
+    );
+    const nowMs = Date.now();
+    const isFree = !row || row.plan_code === "world_free";
+    const storedPlan = row ? getAIWorldPlan(row.plan_code) : null;
+    const periodValid = !row || row.current_period_end == null || Number(row.current_period_end) > nowMs;
+    const statusValid = isFree || (Boolean(storedPlan) && (row.status === "active" || row.status === "trialing"));
+    const effectivePlan = isFree || !periodValid || !statusValid
+      ? getAIWorldPlan("world_free")
+      : storedPlan;
+    const plan = effectivePlan || getAIWorldPlan("world_free");
+
+    res.json({
+      success: true,
+      product: "ai-world",
+      planCode: plan.code,
+      planName: plan.name,
+      entitlementStatus: !row ? "free" : (periodValid && statusValid ? row.status : "inactive"),
+      features: [...plan.features],
+      devices: [...plan.devices],
+      paidAccessEnabled: plan.code !== "world_free"
+    });
+  });
   app.get("/api/ai/status", (req, res) => {
     const config = resolveAIConfig();
     const live = Boolean(config);
@@ -230,6 +259,35 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
   app.post("/api/notifications/read-all", authenticate, (req, res) => res.json({ success: true }));
   app.post("/api/notifications/:id/read", authenticate, (req, res) => res.json({ success: true }));
   app.get("/api/projects", authenticate, (req, res) => res.json({ projects: [] }));
+  app.get("/api/civilization/projects", authenticate, (req, res) => {
+    const projects = queryAll(db, `
+      SELECT id, project_json, created_at, updated_at
+      FROM civilization_projects
+      WHERE user_id = ?
+      ORDER BY updated_at DESC
+    `, [req.user.id]).map((row) => ({
+      id: row.id,
+      ...JSON.parse(row.project_json),
+      createdAt: row.created_at,
+      updatedAt: row.updated_at
+    }));
+    res.json({ projects });
+  });
+
+  app.post("/api/civilization/projects", authenticate, (req, res) => {
+    const { validateCivilizationProject } = require("./civilization-schema");
+    const result = validateCivilizationProject(req.body);
+    if (!result.ok) return res.status(400).json({ error: result.error });
+    const id = newId("civilization");
+    const stamp = now();
+    db.run(
+      "INSERT INTO civilization_projects (id, user_id, project_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+      [id, req.user.id, JSON.stringify(result.project), stamp, stamp]
+    );
+    save();
+    res.status(201).json({ project: { id, ...result.project, createdAt: stamp, updatedAt: stamp } });
+  });
+
   app.get("/api/presets", authenticate, (req, res) => res.json({ presets: [] }));
   app.get("/api/reports", authenticate, (req, res) => res.json({ reports: [] }));
   app.get("/api/lessons", authenticate, (req, res) => res.json({ lessons: [] }));

@@ -1,5 +1,12 @@
 function ensurePersonalAISchema(db, save) {
   db.run(`
+    CREATE TABLE IF NOT EXISTS personal_ai_user_preferences (
+      user_id INTEGER PRIMARY KEY,
+      display_name TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+
     CREATE TABLE IF NOT EXISTS personal_ai_conversations (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL,

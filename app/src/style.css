@@ -425,3 +425,48 @@ a { color: #00e5ff; }
   .gv-experience-grid { grid-template-columns: 1fr; }
   .gv-site-header { margin-left: 0; margin-right: 0; }
 }
+
+
+.gantry-music-services {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+.gantry-music-services .gantry-panel {
+  min-width: 0;
+}
+.gantry-music-services .gantry-panel button {
+  width: 100%;
+}
+#gantryMusicSearchForm {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+#gantryMusicSearchForm input {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  #gantryMusicSearchForm {
+    flex-direction: column;
+  }
+}
+
+.gantry-music-playlist {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.gantry-music-playlist button {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.gantry-music-playlist button.active {
+  border-color: #00e5ff;
+  background: #07516a;
+}

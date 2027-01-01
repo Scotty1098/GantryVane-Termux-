@@ -280,12 +280,16 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
 
     // Surrounding districts extend the view beyond one settlement into a connected metro region.
     // Deterministic placement keeps the city layout stable across renders.
-    const districtOffsets = [
-      { x: -width * 0.65, z: -depth * 0.58, radius: 0.36, towers: 8 },
-      { x: width * 0.68, z: -depth * 0.55, radius: 0.34, towers: 6 },
-      { x: -width * 0.62, z: depth * 0.64, radius: 0.32, towers: 5 },
-      { x: width * 0.65, z: depth * 0.66, radius: 0.36, towers: 7 },
-    ]
+    const districtOffsets = Array.from({ length: 8 }, (_, index) => {
+      const angle = (Math.PI * 2 * index) / 8 + Math.PI / 8
+      const radius = index % 2 === 0 ? 0.72 : 0.9
+      return {
+        x: Math.cos(angle) * width * radius,
+        z: Math.sin(angle) * depth * radius,
+        radius: index % 2 === 0 ? 0.34 : 0.29,
+        towers: 6 + (index % 4) * 2,
+      }
+    })
     const districtRoadMat = new THREE.MeshStandardMaterial({ color: 0x3c4650, roughness: 0.96 })
     const districtGlass = [
       new THREE.MeshStandardMaterial({ color: 0x829ba9, roughness: 0.42, metalness: 0.22 }),
@@ -315,7 +319,21 @@ export function VillageScene3D({ tiles, xrSession = null, onObjectSelected }: Pr
       const crossStreet = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.09, depth * 0.76), districtRoadMat)
       crossStreet.position.set(centerX * 0.48, 0.13, centerZ * 0.48)
       town.add(crossStreet)
-      for (let index = 0; index < 24; index += 1) {
+
+      // A readable local street grid gives each outer district an urban block structure.
+      // Roads remain visual simulation geometry and do not imply real-world routing.
+      const blockSpan = Math.min(width, depth) * district.radius * 1.55
+      for (let street = -2; street <= 2; street += 1) {
+        const offset = street * blockSpan * 0.2
+        const eastWest = new THREE.Mesh(new THREE.BoxGeometry(blockSpan, 0.075, 1.45), districtRoadMat)
+        eastWest.position.set(centerX + offset, 0.115, centerZ)
+        town.add(eastWest)
+        const northSouth = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.075, blockSpan), districtRoadMat)
+        northSouth.position.set(centerX, 0.115, centerZ + offset)
+        town.add(northSouth)
+      }
+
+      for (let index = 0; index < 28; index += 1) {
         const angle = seeded(districtIndex, index, 51) * Math.PI * 2
         const radius = (0.28 + seeded(districtIndex, index, 52) * 0.72) * Math.min(width, depth) * district.radius
         const x = centerX + Math.cos(angle) * radius

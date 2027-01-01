@@ -140,6 +140,8 @@ export async function renderPersonalAI(app, profile = {}) {
       <nav class="gantry-tabs" aria-label="GANTRY sections">
         <button type="button" data-gantry-tab="chat" class="active">Assistant</button>
         <button type="button" data-gantry-tab="timer">Timer</button>
+        <button type="button" data-gantry-tab="music">Music</button>
+        <button type="button" data-gantry-tab="textnow">TextNow</button>
         <button type="button" data-gantry-tab="bluetooth">Bluetooth</button>
         <button type="button" data-gantry-tab="phone">Phone</button>
         <button type="button" data-gantry-tab="music">Music Center</button>
@@ -149,6 +151,70 @@ export async function renderPersonalAI(app, profile = {}) {
       <p id="gantryTimerAlert" class="gantry-timer-alert" hidden></p>
 
 
+
+      <section id="gantryMusicPanel" class="workspace-card" hidden aria-label="GANTRY Music">
+        <h2>GANTRY Music</h2>
+        <p>Choose a music service and search for a song, artist, album, or playlist. GANTRY opens the official service so playback stays under your account and its licensing rules.</p>
+        <form id="gantryMusicSearchForm" class="gantry-input-area">
+          <input id="gantryMusicQuery" type="search" maxlength="180" placeholder="Search songs, artists, albums, or playlists" aria-label="Music search">
+          <button type="submit">Search Spotify</button>
+        </form>
+        <div class="gantry-panel">
+          <strong>Your music library</strong>
+          <p>Play audio files stored on this device. Your files stay on your device; GANTRY does not upload them.</p>
+          <label for="gantryMusicFiles">Add audio files</label>
+          <input id="gantryMusicFiles" type="file" accept="audio/*" multiple>
+          <div id="gantryMusicPlayer" hidden>
+            <p id="gantryMusicTrack" class="gantry-small" aria-live="polite">Choose a track</p>
+            <audio id="gantryMusicAudio" controls preload="metadata" style="width:100%"></audio>
+            <div id="gantryMusicPlaylist" class="gantry-music-playlist" aria-label="Music playlist"></div>
+          </div>
+          <p id="gantryMusicLibraryStatus" class="gantry-small" aria-live="polite">No local tracks loaded.</p>
+        </div>
+        <div class="gantry-music-services">
+          <article class="gantry-panel">
+            <strong>Spotify</strong>
+            <p>Search Spotify and continue in its official app or website.</p>
+            <button type="button" data-music-provider="spotify">Open Spotify</button>
+          </article>
+          <article class="gantry-panel">
+            <strong>YouTube Music</strong>
+            <p>Search YouTube Music and continue in its official app or website.</p>
+            <button type="button" data-music-provider="youtube">Open YouTube Music</button>
+          </article>
+          <article class="gantry-panel">
+            <strong>Apple Music</strong>
+            <p>Search Apple Music and continue in its official app or website.</p>
+            <button type="button" data-music-provider="apple">Open Apple Music</button>
+          </article>
+        </div>
+        <p id="gantryMusicStatus" class="gantry-small" aria-live="polite">No music service needs to be connected to use GANTRY. Sign in with the provider when it opens.</p>
+      </section>
+
+      <section id="gantryTextNowPanel" class="workspace-card" hidden aria-label="TextNow calling and texting">
+        <h2>TextNow · Free calling &amp; texting</h2>
+        <p>Use TextNow as an optional second phone line. Its free plan supports calling and texting over Wi-Fi or data, subject to TextNow's availability, account rules, and supported regions.</p>
+        <div class="gantry-panel">
+          <strong>Connect through the official TextNow app</strong>
+          <p>Install or open TextNow, create or sign in to your TextNow account, and choose your number there. GANTRY does not access your TextNow messages, calls, or account credentials.</p>
+          <button id="gantryOpenTextNowApp" type="button">Get TextNow for Android</button>
+          <button id="gantryOpenTextNowWeb" type="button">Open TextNow website</button>
+        </div>
+        <div class="gantry-panel">
+          <strong>Prepare a message with GANTRY</strong>
+          <p>Enter a recipient and message. GANTRY will copy the draft and open TextNow so you can review and send it there. This does not read your TextNow inbox or send messages automatically.</p>
+          <form id="gantryTextNowDraftForm">
+            <label for="gantryTextNowRecipient">Recipient phone number</label>
+            <input id="gantryTextNowRecipient" type="tel" inputmode="tel" maxlength="32" placeholder="Enter recipient number" autocomplete="tel">
+            <label for="gantryTextNowMessage">Message</label>
+            <textarea id="gantryTextNowMessage" rows="4" maxlength="2000" placeholder="Write your message..." required></textarea>
+            <button type="submit">Copy draft and open TextNow</button>
+          </form>
+          <p id="gantryTextNowDraftStatus" class="gantry-small" aria-live="polite">You review and send every message inside TextNow.</p>
+        </div>
+        <p class="gantry-small">TextNow is a separate service. The free plan is supported by ads; wireless data, international calling, and some features may cost extra. GANTRY currently provides message drafting and handoff, not inbox access or in-app SMS/call control.</p>
+        <p class="gantry-small"><a href="https://www.textnow.com/terms" target="_blank" rel="noopener noreferrer">TextNow terms</a> · <a href="https://www.textnow.com/privacy" target="_blank" rel="noopener noreferrer">Privacy policy</a></p>
+      </section>
 
       <section id="gantryOnboarding" class="workspace-card" hidden>
         <h2>Welcome to GANTRY Personal AI</h2>
@@ -260,6 +326,15 @@ export async function renderPersonalAI(app, profile = {}) {
           <input id="gantryLanguage" type="text" maxlength="80" placeholder="Target language, e.g. Spanish">
 
           <h3>Personal Systems</h3>
+          <div class="gantry-panel">
+            <strong>Your name</strong>
+            <p>Set the name you want your Personal AI to use. It is saved to your account and shared with your own assistant only.</p>
+            <form id="gantryNameForm">
+              <input id="gantryDisplayName" maxlength="80" autocomplete="name" placeholder="What should GANTRY call you?" required>
+              <button type="submit">Save my name</button>
+            </form>
+            <p id="gantryNameStatus" class="gantry-small" aria-live="polite"></p>
+          </div>
           <div class="gantry-panel">
             <strong>Personal Memory</strong>
             <p>Say “Remember this: …” or save a memory below.</p>
@@ -404,6 +479,11 @@ export async function renderPersonalAI(app, profile = {}) {
   const connectionStatus = document.querySelector("#gantryConnectionStatus");
   const modeSelect = document.querySelector("#gantryMode");
   const languageInput = document.querySelector("#gantryLanguage");
+  const displayNameInput = document.querySelector("#gantryDisplayName");
+  displayNameInput.value = profile.displayName || "";
+  document.querySelector("#gantryNameStatus").textContent = profile.displayName
+    ? "Your name is saved. Your Personal AI will use it in future conversations."
+    : "Your name has not been set yet.";
 
   let conversationId = null;
   let sending = false;
@@ -419,6 +499,8 @@ export async function renderPersonalAI(app, profile = {}) {
   function showTab(tab) {
     const chat = document.querySelector("#gantryChatPanel");
     const timer = document.querySelector("#gantryTimerPanel");
+    const music = document.querySelector("#gantryMusicPanel");
+    const textNow = document.querySelector("#gantryTextNowPanel");
     const bluetooth = document.querySelector("#gantryBluetoothHost");
     const tools = document.querySelector(".gantry-sidebar");
     const world = document.querySelector("#gantryWorldPanel");
@@ -436,6 +518,8 @@ export async function renderPersonalAI(app, profile = {}) {
     });
     chat.hidden = tab !== "chat";
     timer.hidden = tab !== "timer";
+    if (music) music.hidden = tab !== "music";
+    if (textNow) textNow.hidden = tab !== "textnow";
     if (bluetooth) bluetooth.hidden = tab !== "bluetooth";
     Object.entries(extra).forEach(([name, panel]) => {
       if (panel) panel.hidden = tab !== name;
@@ -576,6 +660,25 @@ export async function renderPersonalAI(app, profile = {}) {
     status.textContent = aiName + " is thinking...";
 
     try {
+      if (/\\b(open|launch)\\s+textnow\\b/i.test(value)) {
+        addMessage("assistant", "Opening TextNow. Sign in there to use your TextNow number.", aiName);
+        showTab("textnow");
+        await openExternal("https://www.textnow.com/");
+        return;
+      }
+      const musicCommand = value.match(/^\\s*(?:hey gantry[, ]*)?(?:please\\s+)?(?:play|find|search for)\\s+(.+?)(?:\\s+on\\s+(spotify|youtube music|apple music))?\\s*$/i);
+      if (musicCommand && (musicCommand[2] || /\\b(music|song|songs|artist|album|playlist)\\b/i.test(value))) {
+        const requested = musicCommand[1].replace(/\\s+on\\s+(spotify|youtube music|apple music)\\s*$/i, "").trim();
+        const providerText = (musicCommand[2] || "spotify").toLowerCase();
+        const provider = providerText === "youtube music" ? "youtube" : providerText === "apple music" ? "apple" : "spotify";
+        document.querySelector("#gantryMusicQuery").value = requested;
+        const providerName = provider === "youtube" ? "YouTube Music" : provider === "apple" ? "Apple Music" : "Spotify";
+        addMessage("assistant", "Opening " + providerName + " for " + requested + ". Playback and sign-in are handled by the music service.", aiName);
+        showTab("music");
+        await openMusicProvider(provider);
+        return;
+      }
+
       if (/time travel|take me to|enter ai world/i.test(value)) {
         sessionStorage.setItem("gv_world_intent", value);
         addMessage("assistant", "Opening AI World. Aria will take you there.", aiName);
@@ -787,6 +890,129 @@ export async function renderPersonalAI(app, profile = {}) {
     }
   });
 
+  function musicUrl(provider, query) {
+    const term = encodeURIComponent(String(query || "").trim());
+    const urls = {
+      spotify: "https://open.spotify.com/search/" + term,
+      youtube: "https://music.youtube.com/search?q=" + term,
+      apple: "https://music.apple.com/us/search?term=" + term
+    };
+    return urls[provider] || "";
+  }
+
+  async function openMusicProvider(provider) {
+    const query = document.querySelector("#gantryMusicQuery").value.trim();
+    const status = document.querySelector("#gantryMusicStatus");
+    const url = musicUrl(provider, query);
+    if (!url) return;
+    const names = { spotify: "Spotify", youtube: "YouTube Music", apple: "Apple Music" };
+    status.textContent = "Opening " + names[provider] + ". Sign in there if prompted.";
+    await openExternal(url);
+  }
+
+  document.querySelector("#gantryOpenTextNowApp").addEventListener("click", () => {
+    openExternal("https://play.google.com/store/apps/details?id=com.enflick.android.TextNow");
+  });
+  document.querySelector("#gantryOpenTextNowWeb").addEventListener("click", () => {
+    openExternal("https://www.textnow.com/");
+  });
+
+  document.querySelector("#gantryTextNowDraftForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const recipient = document.querySelector("#gantryTextNowRecipient").value.trim();
+    const message = document.querySelector("#gantryTextNowMessage").value.trim();
+    const draftStatus = document.querySelector("#gantryTextNowDraftStatus");
+    if (!message) {
+      draftStatus.textContent = "Write a message before continuing.";
+      return;
+    }
+    const draft = (recipient ? "To: " + recipient + "\\n" : "") + message;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(draft);
+        draftStatus.textContent = "Draft copied. TextNow is opening; review the recipient and message there before sending.";
+      } else {
+        const helper = document.createElement("textarea");
+        helper.value = draft;
+        helper.setAttribute("readonly", "");
+        helper.style.position = "fixed";
+        helper.style.opacity = "0";
+        document.body.appendChild(helper);
+        helper.select();
+        const copied = document.execCommand("copy");
+        helper.remove();
+        if (!copied) throw new Error("Clipboard access is unavailable. Copy the draft manually.");
+        draftStatus.textContent = "Draft copied. TextNow is opening; review the recipient and message there before sending.";
+      }
+      await openExternal("https://www.textnow.com/");
+    } catch (error) {
+      draftStatus.textContent = error.message || "Could not copy the draft. Please copy it manually.";
+    }
+  });
+
+  const musicFilesInput = document.querySelector("#gantryMusicFiles");
+  const musicAudio = document.querySelector("#gantryMusicAudio");
+  const musicPlayer = document.querySelector("#gantryMusicPlayer");
+  const musicTrackLabel = document.querySelector("#gantryMusicTrack");
+  const musicPlaylist = document.querySelector("#gantryMusicPlaylist");
+  const musicLibraryStatus = document.querySelector("#gantryMusicLibraryStatus");
+  let localMusicTracks = [];
+  let activeMusicIndex = -1;
+
+  function playLocalTrack(index) {
+    const track = localMusicTracks[index];
+    if (!track) return;
+    activeMusicIndex = index;
+    musicAudio.src = track.url;
+    musicTrackLabel.textContent = track.name;
+    musicPlayer.hidden = false;
+    musicPlaylist.querySelectorAll("button").forEach((button, i) => {
+      button.classList.toggle("active", i === index);
+      button.setAttribute("aria-current", i === index ? "true" : "false");
+    });
+    musicAudio.play().catch(() => {
+      musicLibraryStatus.textContent = "Press Play to start this track.";
+    });
+  }
+
+  musicFilesInput.addEventListener("change", () => {
+    localMusicTracks.forEach(track => URL.revokeObjectURL(track.url));
+    localMusicTracks = Array.from(musicFilesInput.files || [])
+      .filter(file => file.type.startsWith("audio/"))
+      .map(file => ({ name: file.name, url: URL.createObjectURL(file) }));
+    musicPlaylist.replaceChildren();
+    localMusicTracks.forEach((track, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = track.name;
+      button.addEventListener("click", () => playLocalTrack(index));
+      musicPlaylist.appendChild(button);
+    });
+    musicLibraryStatus.textContent = localMusicTracks.length
+      ? localMusicTracks.length + " track(s) ready on this device."
+      : "No supported audio files selected.";
+    if (localMusicTracks.length) playLocalTrack(0);
+    else musicPlayer.hidden = true;
+  });
+
+  musicAudio.addEventListener("ended", () => {
+    if (activeMusicIndex + 1 < localMusicTracks.length) playLocalTrack(activeMusicIndex + 1);
+  });
+
+  document.querySelector("#gantryMusicSearchForm").addEventListener("submit", event => {
+    event.preventDefault();
+    const query = document.querySelector("#gantryMusicQuery").value.trim();
+    if (!query) {
+      document.querySelector("#gantryMusicStatus").textContent = "Enter a song, artist, album, or playlist first.";
+      return;
+    }
+    openMusicProvider("spotify");
+  });
+
+  document.querySelectorAll("[data-music-provider]").forEach(button => {
+    button.addEventListener("click", () => openMusicProvider(button.dataset.musicProvider));
+  });
+
   document.querySelectorAll("[data-gantry-tab]").forEach(button => {
     button.addEventListener("click", () => showTab(button.dataset.gantryTab));
   });
@@ -990,6 +1216,22 @@ export async function renderPersonalAI(app, profile = {}) {
   document.querySelector("#gantryOnboardingDone").addEventListener("click", () => {
     localStorage.setItem("gv_onboarding_done", "1");
     document.querySelector("#gantryOnboarding").hidden = true;
+  });
+
+  document.querySelector("#gantryNameForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const name = displayNameInput.value.trim();
+    const nameStatus = document.querySelector("#gantryNameStatus");
+    try {
+      const result = await api("/api/personal-ai/me/name", {
+        method: "PUT",
+        body: JSON.stringify({ displayName: name })
+      });
+      displayNameInput.value = result.displayName;
+      nameStatus.textContent = "Saved. Your Personal AI will remember to call you " + result.displayName + ".";
+    } catch (error) {
+      nameStatus.textContent = error.message;
+    }
   });
 
   document.querySelector("#gantryMemoryForm").addEventListener("submit", async event => {

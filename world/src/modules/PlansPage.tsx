@@ -26,6 +26,11 @@ export function PlansPage() {
         {note && <div className="banner">{note}</div>}
       </section>
       <section className="panel stack">
+        <h2 style={{ margin: 0 }}>AI World membership preview</h2>
+        <p>GANTRY AI World has a separate proposed membership model for research capacity, engineering tools, and simulation resources. It does not change GANTRY Personal AI pricing or access.</p>
+        <button onClick={() => { window.location.hash = '#/ai-world-membership' }}>View AI World pricing and VR access</button>
+      </section>
+      <section className="panel stack">
         <h2 style={{ margin: 0 }}>Optional membership — future</h2>
         <p>GANTRY may introduce optional Basic, Advanced, and Premium memberships after the AI World experience is ready. No future membership is needed to use Free Explorer, and no paid tier is being sold here.</p>
       </section>

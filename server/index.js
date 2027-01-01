@@ -33,6 +33,7 @@ const { registerPersonalAIRoutes } = require("./personal-ai");
 const { registerLocalBotRoutes } = require("./local-bot");
 const { registerPersonalDataRoutes } = require("./personal-data");
 const { registerPaymentRoutes } = require("./payments");
+const { registerAIWorldPlanRoutes } = require("./ai-world-plans");
 const { registerAnnouncementRoutes, seedFounderAnnouncements } = require("./announcements");
 const { registerMessagingRoutes } = require("./messaging");
 const { registerPersonalInvitationRoutes } = require("./personal-invitations");
@@ -268,6 +269,7 @@ async function startServer(options = {}) {
   });
 
   registerPaymentRoutes(app);
+  registerAIWorldPlanRoutes(app);
 
   registerAccountRoutes(app, {
     db,

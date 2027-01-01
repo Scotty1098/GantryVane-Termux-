@@ -19,6 +19,7 @@ import { KnowledgeHub } from './modules/KnowledgeHub'
 import { LearnHub } from './modules/LearnHub'
 import { LibraryPage } from './modules/LibraryPage'
 import { ConstructionHub } from './modules/ConstructionHub'
+import { BlueprintStudio } from './modules/BlueprintStudio'
 import { MathHub } from './modules/MathHub'
 import { GrokBridgeHub } from './modules/GrokBridgeHub'
 import { LanguageForgeHub } from './modules/LanguageForgeHub'
@@ -50,6 +51,7 @@ import { VillageGov } from './modules/VillageGov'
 import { WorldHub } from './modules/WorldHub'
 import { AgentRelayPage } from './modules/AgentRelayPage'
 import { PlansPage } from './modules/PlansPage'
+import { AIWorldMembershipPage } from './modules/AIWorldMembershipPage'
 import { PrivacyPage } from './modules/PrivacyPage'
 import { SecurityCenter } from './modules/SecurityCenter'
 import { SettingsPage } from './modules/SettingsPage'
@@ -179,6 +181,7 @@ export default function App() {
     if (route === 'tab-library') return <TabLibrary onJump={go} />
     if (route === 'math') return <MathHub />
     if (route === 'construction') return <ConstructionHub />
+    if (route === 'blueprint-studio') return <BlueprintStudio />
     if (route === 'rockets') return <RocketHub />
     if (route === 'space') return <SpaceHub />
     if (route === 'measurements') return <MeasurementsHub />
@@ -197,6 +200,7 @@ export default function App() {
     if (route === 'notes') return <NotesHub />
     if (route === 'village-gov') return <VillageGov />
     if (route === 'plans') return <PlansPage />
+    if (route === 'ai-world-membership') return <AIWorldMembershipPage />
     if (route === 'team') return <TeamReview />
     if (route === 'privacy') return <PrivacyPage />
     if (route === 'settings') {
