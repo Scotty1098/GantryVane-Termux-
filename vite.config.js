@@ -24,7 +24,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: 'index.html',
-        personalAiDemo: 'personal-ai-demo.html'
+        personalAiDemo: 'personal-ai-demo.html',
+        aiNetworkDemo: 'ai-network-demo.html'
       }
     }
   }
