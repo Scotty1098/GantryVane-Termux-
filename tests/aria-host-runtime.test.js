@@ -291,3 +291,37 @@ test('selects OpenRouter as Aria primary provider from trusted host configuratio
   assert.equal(JSON.stringify(runtime.status()).includes('test-secret'), false);
   runtime.stop();
 });
+
+
+test('routes an OpenRouter-backed specialist through its own isolated worker', () => {
+  const openrouter = {
+    chat: { completions: { create: async () => ({
+      choices: [{ message: { role: 'assistant', content: 'OpenRouter specialist result.' } }]
+    }) } }
+  };
+  const runtime = createAriaHostRuntime({
+    registerTool() {},
+    agentBridge: agentBridgeStub(),
+    messageStore: storeStub(),
+    openaiProviderOptions: {
+      env: {
+        ARIA_OPENROUTER_ENABLED: 'true',
+        OPENROUTER_API_KEY: 'test-secret',
+        ARIA_OPENROUTER_MODEL: 'openai/test-model'
+      }
+    },
+    providerClients: { openrouter },
+    providerStatuses: [{ id: 'openrouter', label: 'OpenRouter', status: 'configured', credentialPresent: true }],
+    agentDirectory: [{
+      agentId: 'openrouter-researcher',
+      providerId: 'openrouter',
+      role: 'researcher',
+      enabled: true
+    }],
+    autonomyEnabled: true
+  });
+  assert.equal(runtime.listAgentRoutes()[0].providerStatus, 'configured');
+  assert.equal(runtime.status().specialistWorkers[0].agentId, 'openrouter-researcher');
+  assert.equal(runtime.status().specialistWorkers[0].running, true);
+  runtime.stop();
+});
