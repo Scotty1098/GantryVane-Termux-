@@ -6,7 +6,12 @@ const { registerAriaMcpRoute, PROTOCOL_VERSION } = require('../server/aria-mcp-t
 
 function harness(scopes = ['aria:tasks:submit', 'aria:tasks:read']) {
   let handler;
-  const app = { post(path, fn) { assert.equal(path, '/mcp'); handler = fn; } };
+  let limiter;
+  const app = { post(path, middleware, fn) {
+    assert.equal(path, '/mcp');
+    limiter = middleware;
+    handler = fn;
+  } };
   const calls = [];
   const ariaRuntime = {
     async submitUserTask(input) {
@@ -24,10 +29,10 @@ function harness(scopes = ['aria:tasks:submit', 'aria:tasks:read']) {
       : null,
     ariaRuntime
   });
-  return { handler, calls };
+  return { handler, limiter, calls };
 }
 
-async function invoke(handler, { authorization = 'Bearer valid', body } = {}) {
+async function invoke(handler, { limiter = (_req, _res, next) => next(), authorization = 'Bearer valid', body } = {}) {
   let statusCode = 200;
   let payload;
   let ended = false;
@@ -36,7 +41,10 @@ async function invoke(handler, { authorization = 'Bearer valid', body } = {}) {
     json(value) { payload = value; return this; },
     end() { ended = true; return this; }
   };
-  await handler({ headers: { authorization }, body }, res);
+  const req = { headers: { authorization }, body };
+  let allowed = false;
+  limiter(req, res, () => { allowed = true; });
+  if (allowed) await handler(req, res);
   return { statusCode, payload, ended };
 }
 
