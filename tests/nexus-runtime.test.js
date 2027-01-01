@@ -117,6 +117,31 @@ describe("NEXUS private file execution adapter", () => {
     });
   });
 
+  it("allows a user to cancel only their own queued task", async () => {
+    await withServer(async ({ baseUrl }) => {
+      const owner = await register(baseUrl, "nexus-cancel-owner@example.com");
+      const other = await register(baseUrl, "nexus-cancel-other@example.com");
+      const queued = await json(baseUrl, "/api/nexus/tasks", {
+        method: "POST", headers: auth(owner),
+        body: JSON.stringify({ request: "A task to cancel" })
+      });
+      const id = queued.body.task.id;
+      const crossUser = await json(baseUrl, "/api/nexus/tasks/" + id + "/cancel", {
+        method: "POST", headers: auth(other), body: "{}"
+      });
+      assert.equal(crossUser.response.status, 404);
+      const cancelled = await json(baseUrl, "/api/nexus/tasks/" + id + "/cancel", {
+        method: "POST", headers: auth(owner), body: "{}"
+      });
+      assert.equal(cancelled.response.status, 200);
+      assert.equal(cancelled.body.status, "cancelled");
+      const retry = await json(baseUrl, "/api/nexus/tasks/" + id + "/cancel", {
+        method: "POST", headers: auth(owner), body: "{}"
+      });
+      assert.equal(retry.response.status, 409);
+    });
+  });
+
   it("allows only one concurrent request to claim a task", async () => {
     await withServer(async ({ baseUrl }) => {
       const token = await register(baseUrl, "nexus-race@example.com");
