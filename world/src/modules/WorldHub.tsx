@@ -147,6 +147,23 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const [selectedPlanetDestination, setSelectedPlanetDestination] = useState('europa')
   const [planetSurveySite, setPlanetSurveySite] = useState('Landing Zone Alpha')
   const [planetScanCount, setPlanetScanCount] = useState(0)
+  const [researchInstrument, setResearchInstrument] = useState('Imaging spectrometer')
+  const [instrumentReadings, setInstrumentReadings] = useState<Array<{id:string;instrument:string;destination:string;site:string;channels:Array<{label:string;value:number;unit:string}>;at:string}>>(() => loadJson('gv-instrument-training-readings', []))
+  useEffect(() => { saveJson('gv-instrument-training-readings', instrumentReadings) }, [instrumentReadings])
+  const runInstrumentTraining = (destination: (typeof PLANET_DESTINATIONS)[number]) => {
+    const definitions:Record<string,Array<{label:string;unit:string;base:number;spread:number}>> = {
+      'Imaging spectrometer':[{label:'Visible band response',unit:'relative units',base:0.62,spread:0.18},{label:'Near-infrared response',unit:'relative units',base:0.38,spread:0.2},{label:'Thermal channel',unit:'relative units',base:0.27,spread:0.16}],
+      'Ground-penetrating radar':[{label:'Shallow reflection',unit:'relative amplitude',base:0.48,spread:0.2},{label:'Subsurface interface',unit:'relative amplitude',base:0.31,spread:0.18},{label:'Signal attenuation',unit:'relative factor',base:0.54,spread:0.15}],
+      'Environmental package':[{label:'Temperature channel',unit:'illustrative °C',base:-85,spread:24},{label:'Pressure channel',unit:'illustrative kPa',base:0.7,spread:0.6},{label:'Radiation channel',unit:'relative index',base:0.45,spread:0.3}],
+    }
+    const seed=[...destination.id,...planetSurveySite,...researchInstrument].reduce((sum,char)=>sum+char.charCodeAt(0),0)
+    const channels=(definitions[researchInstrument]??definitions['Imaging spectrometer']).map((item,index)=>({label:item.label,unit:item.unit,value:Number((item.base+Math.sin(seed*(index+1)*.17)*item.spread).toFixed(2))}))
+    const record={id:uid('instrument'),instrument:researchInstrument,destination:destination.name,site:planetSurveySite,channels,at:new Date().toISOString()}
+    setInstrumentReadings((current)=>[record,...current].slice(0,100))
+    setFieldCard(`Instrument training run: ${researchInstrument} · ${destination.name} · ${planetSurveySite}. Values are synthetic interface-test data, not observations.`)
+    setStatus(`Synthetic ${researchInstrument} training run saved.`)
+    recordEvent('Research','Instrument Training',`Saved synthetic ${researchInstrument} channel values for ${destination.name} at ${planetSurveySite}.`)
+  }
   const [scienceRecords, setScienceRecords] = useState<Array<{id:string;destination:string;site:string;kind:'scan'|'sample';detail:string;at:string}>>(() => loadJson('gv-science-field-records', []))
   useEffect(() => { saveJson('gv-science-field-records', scienceRecords) }, [scienceRecords])
   const collectResearchSample = (destination: (typeof PLANET_DESTINATIONS)[number]) => {
@@ -2579,6 +2596,17 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
                         <span className="muted">Training scans recorded: {planetScanCount}</span>
                         <button className="tab" onClick={()=>{setPlanetScanCount((count)=>count+1);const detail=`Training scan at ${destination.name} · ${planetSurveySite}. No real instrument data was collected.`;setScienceRecords((current)=>[{id:uid('science'),destination:destination.name,site:planetSurveySite,kind:'scan',detail,at:new Date().toISOString()},...current].slice(0,100));setFieldCard(detail);setStatus(`Training scan record saved: ${destination.name} · ${planetSurveySite}.`);recordEvent('Research','Field Scan',detail)}}>Run training scan</button>
                         <button className="tab" onClick={()=>collectResearchSample(destination)}>Catalogue sample</button>
+                      </div>
+                      <div className="card stack">
+                        <strong>Research instrument workbench</strong>
+                        <p className="muted">Select an instrument interface and run a synthetic test to exercise data capture, storage, and review. These values are generated locally for software testing; they are not measured, calibrated, or scientifically valid.</p>
+                        <div className="row">
+                          {['Imaging spectrometer','Ground-penetrating radar','Environmental package'].map((instrument)=><button key={instrument} className={researchInstrument===instrument?'chip active':'chip'} onClick={()=>setResearchInstrument(instrument)}>{instrument}</button>)}
+                        </div>
+                        <button className="tab" onClick={()=>runInstrumentTraining(destination)}>Run instrument interface test</button>
+                        <strong>Latest synthetic readings</strong>
+                        {instrumentReadings.filter((item)=>item.destination===destination.name).slice(0,1).map((reading)=><div key={reading.id} className="stack"><span>{reading.instrument} · {reading.site}</span>{reading.channels.map((channel)=><div key={channel.label} className="row" style={{justifyContent:'space-between'}}><span>{channel.label}</span><strong>{channel.value} {channel.unit}</strong></div>)}<span className="muted">{new Date(reading.at).toLocaleString()}</span></div>)}
+                        {!instrumentReadings.some((item)=>item.destination===destination.name)&&<span className="muted">No instrument interface tests recorded for this destination.</span>}
                       </div>
                       <div className="card stack">
                         <strong>Research record · {scienceRecords.filter((item)=>item.destination===destination.name).length} entries for {destination.name}</strong>
