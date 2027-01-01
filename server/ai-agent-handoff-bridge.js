@@ -111,6 +111,135 @@ class AIAgentHandoffBridge {
       }));
   }
 
+  async listBranches(options = {}) {
+    const perPage = Number.isInteger(options.perPage)
+      ? Math.min(Math.max(options.perPage, 1), 100) : 50;
+    const data = await this.request(
+      '/repos/' + encodeURIComponent(this.owner) + '/' + encodeURIComponent(this.repo) +
+      '/branches?per_page=' + perPage
+    );
+    if (!Array.isArray(data)) throw new Error('GitHub returned an invalid branches response');
+    return data.map(item => ({
+      name: item.name,
+      sha: item.commit && item.commit.sha,
+      protected: Boolean(item.protected)
+    }));
+  }
+
+  async readFile(path, ref = 'main') {
+    const filePath = requiredString(path, 'path', 500);
+    const branchRef = requiredString(ref, 'ref', 200);
+    if (filePath.startsWith('/') || filePath.split('/').some(part => !part || part === '.' || part === '..')) {
+      throw new TypeError('file path is invalid');
+    }
+    const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
+    const data = await this.request(
+      '/repos/' + encodeURIComponent(this.owner) + '/' + encodeURIComponent(this.repo) +
+      '/contents/' + encodedPath + '?ref=' + encodeURIComponent(branchRef)
+    );
+    if (data.type !== 'file' || typeof data.content !== 'string' || data.encoding !== 'base64') {
+      throw new Error('Requested path is not a readable file');
+    }
+    return {
+      path: data.path,
+      sha: data.sha,
+      size: data.size,
+      content: Buffer.from(data.content.replace(/\\n/g, ''), 'base64').toString('utf8')
+    };
+  }
+
+  async listPullRequests(options = {}) {
+    const state = ['open', 'closed', 'all'].includes(options.state) ? options.state : 'open';
+    const perPage = Number.isInteger(options.perPage)
+      ? Math.min(Math.max(options.perPage, 1), 50) : 20;
+    const data = await this.request(
+      '/repos/' + encodeURIComponent(this.owner) + '/' + encodeURIComponent(this.repo) +
+      '/pulls?state=' + state + '&per_page=' + perPage
+    );
+    if (!Array.isArray(data)) throw new Error('GitHub returned an invalid pull request response');
+    return data.map(item => ({
+      number: item.number,
+      title: item.title,
+      state: item.state,
+      draft: Boolean(item.draft),
+      head: item.head && item.head.ref,
+      base: item.base && item.base.ref,
+      url: item.html_url
+    }));
+  }
+
+  validateDevelopmentBranch(branch) {
+    const value = requiredString(branch, 'branch', 200);
+    if (!/^(?:gantry|handoff)\\/aria-[a-z0-9][a-z0-9._/-]{0,150}$/.test(value) ||
+        value.includes('..') || value.endsWith('/') || value.includes('//')) {
+      throw new TypeError('writes are restricted to gantry/aria-* or handoff/aria-* branches');
+    }
+    return value;
+  }
+
+  async createDevelopmentBranch(branch, baseRef = 'main') {
+    const name = this.validateDevelopmentBranch(branch);
+    const base = requiredString(baseRef, 'baseRef', 200);
+    if (['main', 'master', 'production', 'prod'].includes(name.toLowerCase())) {
+      throw new TypeError('protected branch names are not allowed');
+    }
+    const source = await this.request(
+      '/repos/' + encodeURIComponent(this.owner) + '/' + encodeURIComponent(this.repo) +
+      '/git/ref/heads/' + base.split('/').map(encodeURIComponent).join('/')
+    );
+    if (!source.object || typeof source.object.sha !== 'string') {
+      throw new Error('GitHub did not return a valid base branch commit');
+    }
+    const created = await this.request(
+      '/repos/' + encodeURIComponent(this.owner) + '/' + encodeURIComponent(this.repo) + '/git/refs',
+      'POST',
+      { ref: 'refs/heads/' + name, sha: source.object.sha }
+    );
+    return { name, sha: created.object && created.object.sha };
+  }
+
+  async writeFileToDevelopmentBranch({ branch, path, content, message, sha } = {}) {
+    const targetBranch = this.validateDevelopmentBranch(branch);
+    const filePath = requiredString(path, 'path', 500);
+    const fileContent = requiredString(content, 'content', 1000000);
+    const commitMessage = requiredString(message, 'message', 200);
+    if (filePath.startsWith('/') || filePath.split('/').some(part => !part || part === '.' || part === '..')) {
+      throw new TypeError('file path is invalid');
+    }
+    const payload = {
+      message: commitMessage,
+      content: Buffer.from(fileContent, 'utf8').toString('base64'),
+      branch: targetBranch
+    };
+    if (sha !== undefined) payload.sha = requiredString(sha, 'sha', 100);
+    const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
+    const result = await this.request(
+      '/repos/' + encodeURIComponent(this.owner) + '/' + encodeURIComponent(this.repo) +
+      '/contents/' + encodedPath,
+      'PUT',
+      payload
+    );
+    return {
+      path: result.content && result.content.path,
+      commitSha: result.commit && result.commit.sha,
+      contentSha: result.content && result.content.sha
+    };
+  }
+
+  async createDraftPullRequest({ title, body, head, base = 'main' } = {}) {
+    const branch = this.validateDevelopmentBranch(head);
+    const prTitle = requiredString(title, 'title', 180);
+    const prBody = typeof body === 'string' ? body.slice(0, MAX_BODY) : '';
+    const baseBranch = requiredString(base, 'base', 200);
+    if (baseBranch === branch) throw new TypeError('PR base and head must be different');
+    const result = await this.request(
+      '/repos/' + encodeURIComponent(this.owner) + '/' + encodeURIComponent(this.repo) + '/pulls',
+      'POST',
+      { title: prTitle, body: prBody, head: branch, base: baseBranch, draft: true }
+    );
+    return { number: result.number, url: result.html_url, draft: Boolean(result.draft) };
+  }
+
   async submitHandoff(input = {}) {
     const sender = requiredString(input.sender, 'sender', 80);
     const recipient = requiredString(input.recipient, 'recipient', 80);
