@@ -118,6 +118,7 @@ function createAriaAutonomyWorker({
   function status() {
     return Object.freeze({
       running,
+      status: running ? 'running' : enabled ? 'stopped' : 'disabled_by_configuration',
       mode: 'cloud_worker',
       intervalMs: tickMs,
       batchSize: batch,
