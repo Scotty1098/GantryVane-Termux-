@@ -302,10 +302,16 @@ function registerPersonalDataRoutes(app, { db, save, queryOne, authenticate }) {
         !["low", "normal", "high"].includes(priority) || dueAt === undefined) {
       return res.status(400).json({ success: false, error: "Provide a task title (1-160 characters), optional details (up to 2000 characters), valid priority, and valid due date" });
     }
-    db.run("INSERT INTO personal_tasks (user_id, title, details, priority, due_at) VALUES (?, ?, ?, ?, ?)",
-      [req.user.id, title, details || null, priority, dueAt]);
+    const inserted = db.exec(
+      "INSERT INTO personal_tasks (user_id, title, details, priority, due_at) VALUES (?, ?, ?, ?, ?) RETURNING id",
+      [req.user.id, title, details || null, priority, dueAt]
+    );
+    const taskId = inserted?.[0]?.values?.[0]?.[0];
+    if (!Number.isSafeInteger(taskId) || taskId < 1) {
+      return res.status(500).json({ success: false, error: "Could not create task" });
+    }
     save();
-    const task = queryOne("SELECT id, title, details, status, priority, due_at, created_at, updated_at FROM personal_tasks WHERE user_id = ? ORDER BY id DESC LIMIT 1", [req.user.id]);
+    const task = queryOne("SELECT id, title, details, status, priority, due_at, created_at, updated_at FROM personal_tasks WHERE id = ? AND user_id = ?", [taskId, req.user.id]);
     res.status(201).json({ success: true, task });
   });
 
@@ -362,10 +368,16 @@ function registerPersonalDataRoutes(app, { db, save, queryOne, authenticate }) {
     if (taskId !== null && !queryOne("SELECT id FROM personal_tasks WHERE id = ? AND user_id = ?", [taskId, req.user.id])) {
       return res.status(404).json({ success: false, error: "Task not found" });
     }
-    db.run("INSERT INTO personal_reminders (user_id, task_id, title, remind_at) VALUES (?, ?, ?, ?)",
-      [req.user.id, taskId, title, remindAt]);
+    const inserted = db.exec(
+      "INSERT INTO personal_reminders (user_id, task_id, title, remind_at) VALUES (?, ?, ?, ?) RETURNING id",
+      [req.user.id, taskId, title, remindAt]
+    );
+    const reminderId = inserted?.[0]?.values?.[0]?.[0];
+    if (!Number.isSafeInteger(reminderId) || reminderId < 1) {
+      return res.status(500).json({ success: false, error: "Could not create reminder" });
+    }
     save();
-    const reminder = queryOne("SELECT id, task_id, title, remind_at, status, created_at, updated_at FROM personal_reminders WHERE user_id = ? ORDER BY id DESC LIMIT 1", [req.user.id]);
+    const reminder = queryOne("SELECT id, task_id, title, remind_at, status, created_at, updated_at FROM personal_reminders WHERE id = ? AND user_id = ?", [reminderId, req.user.id]);
     res.status(201).json({ success: true, reminder, delivery: "scheduled-record-only" });
   });
 
