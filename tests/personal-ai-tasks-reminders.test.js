@@ -123,4 +123,66 @@ describe("Personal AI tasks and reminders API", () => {
       assert.equal(list.body.delivery, "scheduled-record-only");
     });
   });
+
+  it("exports and imports tasks and reminders without reusing another account's IDs", async () => {
+    await withServer(async ({ baseUrl }) => {
+      const tokenA = await register(baseUrl, "portable-a@example.com");
+      const tokenB = await register(baseUrl, "portable-b@example.com");
+      const task = await json(baseUrl, "/api/personal-ai/tasks", {
+        method: "POST",
+        headers: auth(tokenA),
+        body: JSON.stringify({
+          title: "Portable task",
+          details: "Export this task",
+          status: "todo",
+          priority: "high",
+          dueAt: "2027-01-08T12:00:00Z"
+        })
+      });
+      assert.equal(task.response.status, 201);
+      const reminder = await json(baseUrl, "/api/personal-ai/reminders", {
+        method: "POST",
+        headers: auth(tokenA),
+        body: JSON.stringify({
+          title: "Portable reminder",
+          remindAt: "2027-01-08T11:00:00Z",
+          taskId: task.body.task.id
+        })
+      });
+      assert.equal(reminder.response.status, 201);
+
+      const exported = await json(baseUrl, "/api/personal-ai/export", {
+        headers: auth(tokenA)
+      });
+      assert.equal(exported.response.status, 200);
+      assert.equal(exported.body.data.tasks.length, 1);
+      assert.equal(exported.body.data.reminders.length, 1);
+
+      const imported = await json(baseUrl, "/api/personal-ai/import", {
+        method: "POST",
+        headers: auth(tokenB),
+        body: JSON.stringify({ data: exported.body.data })
+      });
+      assert.equal(imported.response.status, 200);
+      assert.deepEqual(imported.body.imported, {
+        memories: 0,
+        notes: 0,
+        goals: 0,
+        tasks: 1,
+        reminders: 1
+      });
+
+      const tasksB = await json(baseUrl, "/api/personal-ai/tasks", {
+        headers: auth(tokenB)
+      });
+      const remindersB = await json(baseUrl, "/api/personal-ai/reminders", {
+        headers: auth(tokenB)
+      });
+      assert.equal(tasksB.body.tasks.length, 1);
+      assert.equal(tasksB.body.tasks[0].title, "Portable task");
+      assert.equal(remindersB.body.reminders.length, 1);
+      assert.equal(remindersB.body.reminders[0].title, "Portable reminder");
+      assert.equal(remindersB.body.reminders[0].task_id, null);
+    });
+  });
 });
