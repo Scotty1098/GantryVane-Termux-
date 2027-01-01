@@ -10,9 +10,8 @@ GANTRY Personal AI (VANE) remains the coordinator. The current default specialis
 | --- | --- | --- |
 | Grok | `XAI_API_KEY`, `XAI_MODEL` | Uses xAI's OpenAI-compatible API at `https://api.x.ai/v1`. |
 | ChatGPT | `GANTRY_CHATGPT_API_KEY`, `GANTRY_CHATGPT_MODEL` | Uses the OpenAI API with an independent credential; it does not implicitly reuse the general Personal AI key. |
+| Google Antigravity | `ANTIGRAVITY_API_KEY` | Uses Google's managed Antigravity Interactions API with agent ID `antigravity-preview-09-2026`. Only Google Search and URL Context tools are enabled; it has no GANTRY repository write access. |
 | NOVA | `NOVA_API_KEY`, `NOVA_MODEL`, `NOVA_BASE_URL` | Requires an explicitly supplied OpenAI-compatible endpoint. No default endpoint is assumed. |
-| Google Antigravity | `ANTIGRAVITY_API_KEY` | Uses the managed Antigravity Interactions API with agent ID `antigravity-preview-09-2026`. |
-| Google Antigravity | `ANTIGRAVITY_API_KEY` | Uses Google's managed Antigravity Interactions API with the configured preview agent ID. The implementation restricts tools to Google Search and URL Context; it does not grant repository write access. |
 
 ## Status semantics
 
