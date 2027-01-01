@@ -8,6 +8,7 @@ type Project = {
   title: string
   type: ProjectType
   status: string
+  simulationProgress: number
   summary: string
   dimensions: { width?: number; depth?: number; height?: number }
   location: { district: string; region: string }
@@ -141,7 +142,16 @@ export function BlueprintStudio() {
             <button className="ghost" onClick={() => setPreviewId((current) => current === project.id ? '' : project.id)}>
               {previewId === project.id ? 'Hide 3D concept' : 'Generate 3D concept'}
             </button>
-            {previewId === project.id && <CampusConceptPreview project={project} />}
+            {previewId === project.id && <CampusConceptPreview project={project} initialStage={project.simulationProgress ?? -1} onStageChange={(stage) => {
+              setProjects((current) => current.map((item) => item.id === project.id ? { ...item, simulationProgress: stage } : item))
+              void api<{ project: Project }>('/api/civilization/projects/' + encodeURIComponent(project.id), {
+                method: 'PATCH',
+                body: { simulationProgress: stage },
+              }).then((result) => {
+                if (!result.ok) setStatus('Could not save simulation progress: ' + result.error)
+                else setProjects((current) => current.map((item) => item.id === project.id ? result.data.project : item))
+              })
+            }} />}
           </article>
         ))}
       </section>
