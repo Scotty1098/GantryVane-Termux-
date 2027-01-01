@@ -144,7 +144,7 @@ class AIAgentHandoffBridge {
       path: data.path,
       sha: data.sha,
       size: data.size,
-      content: Buffer.from(data.content.replace(/\\n/g, ''), 'base64').toString('utf8')
+      content: Buffer.from(data.content.replace(/\s/g, ''), 'base64').toString('utf8')
     };
   }
 
