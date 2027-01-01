@@ -50,7 +50,8 @@ function registerAgentCommunicationTools({ registerTool, bridge, agentId } = {})
   if (typeof registerTool !== 'function') throw new TypeError('host registerTool function is required');
   if (!bridge || typeof bridge.send !== 'function' ||
       typeof bridge.readInbox !== 'function' || typeof bridge.describe !== 'function' ||
-      typeof bridge.invoke !== 'function' || typeof bridge.claimMessage !== 'function' ||\n      typeof bridge.completeMessage !== 'function') {
+      typeof bridge.invoke !== 'function' || typeof bridge.claimMessage !== 'function' ||
+      typeof bridge.completeMessage !== 'function') {
     throw new TypeError('agent capability bridge is required');
   }
   if (typeof agentId !== 'string' || !agentId.trim()) throw new TypeError('agentId is required');
