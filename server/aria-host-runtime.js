@@ -9,6 +9,7 @@
 const { registerAgentCommunicationTools } = require('./agent-capability-runtime-registration');
 const { registerAriaGitHubTools } = require('./aria-github-runtime-registration');
 const { createAriaAutonomyWorker } = require('./aria-autonomy-worker');
+const { createAriaCloudSupervisor } = require('./aria-cloud-supervisor');
 const { createCompatibleAgentRunner } = require('./compatible-agent-runner');
 const { resolveAriaProviderStatuses } = require('./aria-provider-registry');
 const { createAriaTaskDispatcher } = require('./aria-task-dispatcher');
@@ -31,6 +32,10 @@ function createAriaHostRuntime({
   autonomyEnabled = false,
   intervalMs = 5000,
   batchSize = 3,
+  autonomySupervisorEnabled = false,
+  supervisorHealthCheckIntervalMs = 15000,
+  supervisorUnhealthyAfterMs = 90000,
+  supervisorRestartDelayMs = 5000,
   onEvent = () => {},
   providerStatuses = null,
   agentDirectory = [],
@@ -113,6 +118,7 @@ function createAriaHostRuntime({
   }
 
   let worker = null;
+  let supervisor = null;
   let autonomy = Object.freeze({
     running: false,
     status: effectiveRunner
@@ -122,18 +128,34 @@ function createAriaHostRuntime({
   });
 
   if (effectiveRunner) {
-    worker = createAriaAutonomyWorker({
-      store: messageStore,
-      runAgentTurn: effectiveRunner,
-      enabled: autonomyEnabled,
-      intervalMs,
-      batchSize,
-      onEvent
-    });
-    if (autonomyEnabled) autonomy = Object.freeze({
-      ...worker.start(),
-      runnerSource
-    });
+    const createWorker = () => {
+      worker = createAriaAutonomyWorker({
+        store: messageStore,
+        runAgentTurn: effectiveRunner,
+        enabled: autonomyEnabled,
+        intervalMs,
+        batchSize,
+        onEvent
+      });
+      return worker;
+    };
+    if (autonomySupervisorEnabled && autonomyEnabled) {
+      supervisor = createAriaCloudSupervisor({
+        createWorker,
+        enabled: true,
+        healthCheckIntervalMs: supervisorHealthCheckIntervalMs,
+        unhealthyAfterMs: supervisorUnhealthyAfterMs,
+        restartDelayMs: supervisorRestartDelayMs,
+        onEvent
+      });
+      supervisor.start();
+    } else {
+      worker = createWorker();
+      if (autonomyEnabled) autonomy = Object.freeze({
+        ...worker.start(),
+        runnerSource
+      });
+    }
   }
 
   function status() {
@@ -152,13 +174,16 @@ function createAriaHostRuntime({
         status: github.status,
         tools: github.registered
       }),
-      autonomy: worker
-        ? Object.freeze({ ...worker.status(), runnerSource })
-        : autonomy
+      autonomy: supervisor
+        ? Object.freeze({ ...supervisor.status(), runnerSource })
+        : worker
+          ? Object.freeze({ ...worker.status(), runnerSource })
+          : autonomy
     });
   }
 
   function stop() {
+    if (supervisor) return supervisor.stop();
     if (worker) return worker.stop();
     return autonomy;
   }
