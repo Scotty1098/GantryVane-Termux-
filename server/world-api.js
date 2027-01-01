@@ -171,6 +171,43 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
     res.json({ success: true });
   });
 
+
+  // Account-private AI travel assignments. The server executes each assignment with the configured AI provider.
+  app.get("/api/world/ai-assignments", authenticate, (req, res) => {
+    const rows = queryAll(db, "SELECT id, agent_name, country, focus, status, report_text, error_text, created_at, updated_at FROM world_ai_assignments WHERE user_id = ? ORDER BY created_at DESC LIMIT 30", [req.user.id]);
+    res.json({ assignments: rows.map(row => ({ id: row.id, name: row.agent_name, country: row.country, focus: row.focus, status: row.status, report: row.report_text, error: row.error_text, createdAt: row.created_at, updatedAt: row.updated_at })) });
+  });
+
+  app.post("/api/world/ai-assignments", authenticate, async (req, res) => {
+    const country = typeof req.body.country === "string" ? req.body.country.trim().slice(0, 100) : "";
+    const focus = typeof req.body.focus === "string" ? req.body.focus.trim().slice(0, 180) : "";
+    if (!country || !focus) return res.status(400).json({ error: "A destination country and work focus are required." });
+    if (!isAIConfigured()) return res.status(503).json({ error: "Autonomous AI work is unavailable because no server AI provider is configured." });
+    const id = newId("worldagent");
+    const stamp = now();
+    const agentName = "GANTRY Research AI " + id.slice(-5).toUpperCase();
+    db.run("INSERT INTO world_ai_assignments (id, user_id, agent_name, country, focus, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'working', ?, ?)", [id, req.user.id, agentName, country, focus, stamp, stamp]);
+    save();
+    res.status(202).json({ assignment: { id, name: agentName, country, focus, status: "working", report: "", createdAt: stamp, updatedAt: stamp } });
+
+    // Work continues server-side after the request returns; results are private to the requesting account.
+    void (async () => {
+      try {
+        const report = await completeChat({
+          instructions: "You are a GANTRY autonomous research assistant operating inside a technology-advancement environment. Perform a concise, useful desk-research work cycle for the assigned country and focus. Never claim to have physically travelled, contacted people, accessed private systems, conducted experiments, or verified live facts unless tools actually did so. Clearly label general knowledge, uncertainty, and recommended next steps. Do not impersonate or speak for governments, companies, or institutions.",
+          input: [{ role: "user", content: "Work independently on this assignment. Destination country: " + country + ". Focus: " + focus + ". Produce a structured progress report with: objective, country context, useful findings, evidence limitations, and next actions." }]
+        });
+        if (!report) throw new Error("The AI provider returned an empty report.");
+        db.run("UPDATE world_ai_assignments SET status = 'completed', report_text = ?, updated_at = ? WHERE id = ? AND user_id = ?", [report.slice(0, 12000), now(), id, req.user.id]);
+        save();
+      } catch (error) {
+        const message = error && error.status === 503 ? "AI provider unavailable." : (error && error.message ? String(error.message).slice(0, 400) : "AI work failed.");
+        db.run("UPDATE world_ai_assignments SET status = 'failed', error_text = ?, updated_at = ? WHERE id = ? AND user_id = ?", [message, now(), id, req.user.id]);
+        save();
+      }
+    })();
+  });
+
   app.get("/api/notes", authenticate, (req, res) => {
     const notes = queryAll(db, `
       SELECT id, title, body, category, created_at, updated_at
