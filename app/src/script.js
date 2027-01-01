@@ -30,56 +30,64 @@ const app = document.querySelector("#app");
 
 function home() {
   app.innerHTML = `
-    <header>
-      <h1>GANTRYVANE</h1>
-      <p>Advanced Innovation, Research & AI World</p>
-    </header>
-    <h2>Main Command Center</h2>
-    <p class="muted">Your private AI assistant and command interface for GANTRY AI World.</p>
-    <section class="workspace-card" aria-labelledby="gvAnnouncementsHeading">
-      <h2 id="gvAnnouncementsHeading">Public announcements</h2>
-      <div id="gvAnnouncementList" aria-live="polite">
-        <p>Loading public announcements...</p>
+    <header class="gv-site-header">
+      <div>
+        <p class="gantry-small">GANTRYVANE PLATFORM</p>
+        <h1>One connected world. Your personal AI.</h1>
+        <p class="gv-hero-copy">Explore a connected digital world and keep your own AI assistant, tools and workspace with you.</p>
       </div>
-      <div id="gvAnnouncementEditor"></div>
-    </section>
-    <h2>Organization Sign-In</h2>
-    <p class="muted">Choose the organization portal you are authorized to use. Each portal requires its own verified account and approval.</p>
-    <div class="cards organization-login-grid">
-      <button class="workspace-card" data-org-login="Government">
-        <strong>Government</strong>
-        <p>Government demo access →</p>
-      </button>
-      <button class="workspace-card" data-org-login="Military">
-        <strong>Military</strong>
-        <p>Military demo access →</p>
-      </button>
-      <button class="workspace-card" data-org-login="Local Law Enforcement">
-        <strong>Local Law Enforcement</strong>
-        <p>Local law enforcement demo access →</p>
-      </button>
-      <button class="workspace-card" data-org-login="NASA">
-        <strong>NASA</strong>
-        <p>NASA demo access →</p>
-      </button>
-      <button class="workspace-card" data-org-login="SpaceX">
-        <strong>SpaceX</strong>
-        <p>SpaceX demo access →</p>
-      </button>
-      <button class="workspace-card" data-route="login-company">
-        <strong>Tesla Company Login</strong>
-        <p>Warehouse / Gigafactory · Sparks, NV →</p>
-      </button>
-    </div>
-    <div class="cards">
-      ${workspaces.filter(p => p[1] === "gantry").map(p => `
-        <button class="workspace-card" data-route="${p[1]}">
-          <strong>${p[0]}</strong>
-          <p>Enter workspace →</p>
-        </button>
-      `).join("")}
-    </div>
-    <p class="gantry-small"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/delete-account">Delete account</a></p>
+      <div class="gv-hero-actions">
+        <button type="button" data-route="gantry">Open Personal AI</button>
+        <a class="gv-primary-link" href="/world/#/world">Explore AI World</a>
+      </div>
+    </header>
+
+    <main class="gv-home-main">
+      <section class="gv-experience-grid" aria-label="GANTRY experiences">
+        <article class="gv-experience-card gv-world-card">
+          <p class="gantry-small">EXPLORE · CREATE · COLLABORATE</p>
+          <h2>GANTRY AI World</h2>
+          <p>Enter an evolving AI world with immersive environments, AI residents, research spaces and opportunities to build and collaborate.</p>
+          <a href="/world/#/world">Enter AI World →</a>
+        </article>
+        <article class="gv-experience-card gv-personal-card">
+          <p class="gantry-small">YOUR ASSISTANT · YOUR WORKSPACE</p>
+          <h2>GANTRY Personal AI</h2>
+          <p>Use your personal assistant for conversations, voice, notes, research, translation and everyday productivity.</p>
+          <button type="button" data-route="gantry">Open Personal AI →</button>
+        </article>
+      </section>
+
+      <section class="gv-connection-panel">
+        <h2>One GANTRY experience</h2>
+        <p>Move between AI World and Personal AI from one website. Your sign-in experience is connected while the underlying services, databases and permissions remain separately protected.</p>
+      </section>
+
+      <section class="workspace-card" aria-labelledby="gvAnnouncementsHeading">
+        <h2 id="gvAnnouncementsHeading">Public announcements</h2>
+        <div id="gvAnnouncementList" aria-live="polite">
+          <p>Loading public announcements...</p>
+        </div>
+        <div id="gvAnnouncementEditor"></div>
+      </section>
+
+      <section class="gv-organization-section">
+        <h2>Organization demo areas</h2>
+        <p class="muted">These are GANTRY demonstration entry points only. They are not official sign-in systems or endorsements for the named organizations. Access to real organization systems is not provided.</p>
+        <div class="cards organization-login-grid">
+          <button class="workspace-card" data-org-login="Government"><strong>Government demo</strong><p>Demonstration area →</p></button>
+          <button class="workspace-card" data-org-login="Military"><strong>Military demo</strong><p>Demonstration area →</p></button>
+          <button class="workspace-card" data-org-login="Local Law Enforcement"><strong>Local law enforcement demo</strong><p>Demonstration area →</p></button>
+          <button class="workspace-card" data-org-login="NASA"><strong>NASA-themed demo</strong><p>Demonstration area →</p></button>
+          <button class="workspace-card" data-org-login="SpaceX"><strong>SpaceX-themed demo</strong><p>Demonstration area →</p></button>
+          <button class="workspace-card" data-route="login-company"><strong>Company demo workspace</strong><p>Demonstration area →</p></button>
+        </div>
+      </section>
+      <footer class="gv-site-footer">
+        <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/delete-account">Delete account</a>
+        <p>GANTRYVANE is an independent platform. Organization names in demo areas do not imply affiliation.</p>
+      </footer>
+    </main>
   `;
   loadFounderAnnouncements();
 }
