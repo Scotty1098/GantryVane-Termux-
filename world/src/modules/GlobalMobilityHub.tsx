@@ -6,7 +6,6 @@ type AgentState = { id: string; name: string; country: string; focus: string; st
 
 const COUNTRIES_URL = 'https://api.worldbank.org/v2/country?format=json&per_page=400'
 const PROFILE_KEY = 'gv-world-traveller-profile-v1'
-const AGENT_KEY = 'gv-world-autonomous-agents-v1'
 
 function readJson<T>(key: string, fallback: T): T {
   try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback } catch { return fallback }
@@ -49,7 +48,11 @@ export function GlobalMobilityHub() {
       .then((payload) => {
         if (!active || !payload.profile) return
         setProfile({ displayName: payload.profile.displayName || '', avatar: payload.profile.avatar || '', country: payload.profile.country || '' })
-        if (payload.profile.country) setDestination(payload.profile.country)
+        if (payload.profile.country) {
+          setDestination(payload.profile.country)
+          setUserTrip({ country: payload.profile.country, startedAt: new Date(payload.profile.updatedAt || Date.now()).toISOString(), status: 'Current in-world location' })
+        }
+        setAccountConnected(true)
         setProfileReady(true)
       })
       .catch(() => { if (active) setProfileReady(true) })
