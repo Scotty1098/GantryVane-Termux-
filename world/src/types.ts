@@ -43,6 +43,7 @@ export type RouteId =
   | 'notes'
   | 'village-gov'
   | 'plans'
+  | 'ai-world-membership'
   | 'team'
   | 'privacy'
   | 'settings'
