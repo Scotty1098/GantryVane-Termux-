@@ -85,6 +85,22 @@ async function runAgent(agent, task, priorRuns = []) {
   }
 }
 
+function buildCollaborationSynthesis(runs = []) {
+  const completed = runs.filter(run => run.status === "completed" && typeof run.output === "string" && run.output.trim());
+  return {
+    status: completed.length ? "ready_for_human_review" : "no_agent_output",
+    method: "combined_agent_outputs",
+    summary: completed.length
+      ? completed.map(run => run.agentName + ":\\n" + run.output).join("\\n\\n---\\n\\n")
+      : "No agent produced a response.",
+    contributions: completed.map(run => ({ agentId: run.agentId, agentName: run.agentName })),
+    unavailableAgents: runs.filter(run => run.status === "unavailable").map(run => run.agentName),
+    failedAgents: runs.filter(run => run.status === "failed").map(run => run.agentName),
+    disagreementAssessment: "not_assessed",
+    requiresHumanReview: true
+  };
+}
+
 async function runCollaboration(task) {
   const agents = getCollaborationAgents();
   if (!agents.length) return { status: "unavailable", runs: [] };
@@ -103,7 +119,7 @@ async function runCollaboration(task) {
   }
   const completed = runs.filter(run => run.status === "completed").length;
   const failed = runs.filter(run => run.status === "failed").length;
-  return { status: completed === runs.length ? "completed" : completed > 0 ? "partial" : failed > 0 ? "failed" : "unavailable", runs, handoffs };
+  return { status: completed === runs.length ? "completed" : completed > 0 ? "partial" : failed > 0 ? "failed" : "unavailable", runs, handoffs, synthesis: buildCollaborationSynthesis(runs) };
 }
 
 function ensureCollaborationSchema(db, save) {
@@ -187,6 +203,7 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
     res.status(result.status === "unavailable" ? 503 : result.status === "failed" ? 502 : 201).json({
       success: result.status !== "unavailable", taskId, status: result.status, runs: result.runs,
       reviewRequired: result.status === "completed" || result.status === "partial",
+      synthesis: result.synthesis || buildCollaborationSynthesis(result.runs),
       note: "Agent outputs are proposals only. No external action has been performed."
     });
   });
@@ -199,7 +216,7 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
     const runs = queryAll(db, "SELECT agent_id, agent_name, status, output, error, created_at FROM personal_ai_agent_runs WHERE task_id = ? AND user_id = ? ORDER BY id", [id, req.user.id]);
     const reviews = queryAll(db, "SELECT decision, notes, created_at FROM personal_ai_collaboration_reviews WHERE task_id = ? AND user_id = ? ORDER BY id", [id, req.user.id]);
     const messages = queryAll(db, "SELECT from_agent_id, to_agent_id, content, created_at FROM personal_ai_collaboration_messages WHERE task_id = ? AND user_id = ? ORDER BY id", [id, req.user.id]);
-    res.json({ success: true, task, runs, messages, reviews });
+    res.json({ success: true, task, runs, messages, reviews, synthesis: buildCollaborationSynthesis(runs) });
   });
 
   app.post("/api/personal-ai/collaboration/tasks/:id/review", authenticate, (req, res) => {
@@ -221,4 +238,4 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
   });
 }
 
-module.exports = { ensureCollaborationSchema, registerCollaborationRoutes, runCollaboration, getCollaborationAgents };
+module.exports = { ensureCollaborationSchema, registerCollaborationRoutes, runCollaboration, getCollaborationAgents, buildCollaborationSynthesis };
