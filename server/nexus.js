@@ -39,6 +39,7 @@ function ensureNexusSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_nexus_tasks_user
       ON nexus_tasks(user_id, updated_at);
   `);
+  save();
 }
 
 function registerNexusRoutes(app, { db, save, queryOne, authenticate }) {
