@@ -31,6 +31,7 @@ export function mountRecordingStudio(root) {
         <div class="gantry-studio-library-heading"><h3>Your takes</h3><label class="gantry-studio-import">Import audio/video <input id="gantryStudioImport" type="file" accept="audio/*,video/*"></label></div>
         <div id="gantryStudioTakes"><p class="gantry-small">No recordings yet.</p></div>
       </section>
+      <div id="gantryStudioEditor"></div>
     </section>`;
   let mode = "audio";
   let stream = null;
@@ -92,6 +93,13 @@ export function mountRecordingStudio(root) {
         link.download = take.filename;
         link.click();
       });
+      const addToEdit = document.createElement("button");
+      addToEdit.type = "button";
+      addToEdit.textContent = "Add to editing timeline";
+      addToEdit.addEventListener("click", () => {
+        window.dispatchEvent(new CustomEvent("gantry-studio-add-media", { detail: { file: take.file, name: take.name } }));
+        status.textContent = "Added " + take.name + " to the editing timeline.";
+      });
       const remove = document.createElement("button");
       remove.type = "button";
       remove.textContent = "Delete";
@@ -100,7 +108,7 @@ export function mountRecordingStudio(root) {
         takes.splice(takes.indexOf(take), 1);
         renderTakes();
       });
-      actions.append(download, remove);
+      actions.append(download, addToEdit, remove);
       card.append(heading, meta, media, actions);
       library.appendChild(card);
     });
@@ -201,6 +209,7 @@ export function mountRecordingStudio(root) {
     const kind = file.type.startsWith("video/") ? "video" : "audio";
     const url = URL.createObjectURL(file);
     takes.unshift({ name: file.name, kind, file, url, duration: 0, filename: file.name });
+    window.dispatchEvent(new CustomEvent("gantry-studio-add-media", { detail: { file, name: file.name } }));
     renderTakes();
     status.textContent = "Imported for playback. Download remains available.";
     event.target.value = "";
