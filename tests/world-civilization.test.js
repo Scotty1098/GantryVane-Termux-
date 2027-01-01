@@ -1,5 +1,9 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { startServer } = require("../server/index");
 const { withServer, json } = require("./helpers");
 
 async function register(baseUrl, email) {
@@ -75,6 +79,62 @@ describe("persistent AI World inhabitant foundation", () => {
       assert.equal(listed.body.inhabitants.length, 1);
       assert.equal(listed.body.inhabitants[0].id, inhabitant.id);
     });
+  });
+
+
+  it("retains inhabitant identity and activity history after a server restart", async () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "gantry-world-persistence-"));
+    const previous = {};
+    const env = { DATA_DIR: dataDir, PORT: "", HOST: "127.0.0.1", NODE_ENV: "test" };
+    let server;
+    try {
+      for (const [key, value] of Object.entries(env)) {
+        previous[key] = process.env[key];
+        process.env[key] = value;
+      }
+      server = await startServer({ port: 0, host: "127.0.0.1" });
+      const baseUrl = "http://127.0.0.1:" + server.port;
+      const token = await register(baseUrl, "restart-persistence@example.com");
+      const headers = auth(token);
+      const created = await json(baseUrl, "/api/world/civilization/inhabitants", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ name: "Orion", role: "Aerospace Researcher", memory: { mission: "lunar habitat study" } })
+      });
+      assert.equal(created.response.status, 201);
+      const id = created.body.inhabitant.id;
+      const activity = await json(baseUrl, "/api/world/civilization/inhabitants/" + id + "/activities", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ eventType: "research_update", summary: "Stored a simulated lunar habitat note." })
+      });
+      assert.equal(activity.response.status, 201);
+      await server.close();
+      server = null;
+
+      server = await startServer({ port: 0, host: "127.0.0.1" });
+      const restartedUrl = "http://127.0.0.1:" + server.port;
+      const login = await json(restartedUrl, "/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "restart-persistence@example.com", password: "correct-horse-battery" })
+      });
+      assert.equal(login.response.status, 200);
+      const restartedHeaders = auth(login.body.token);
+      const fetched = await json(restartedUrl, "/api/world/civilization/inhabitants/" + id, { headers: restartedHeaders });
+      assert.equal(fetched.response.status, 200);
+      assert.equal(fetched.body.inhabitant.memory.mission, "lunar habitat study");
+      const history = await json(restartedUrl, "/api/world/civilization/inhabitants/" + id + "/activities", { headers: restartedHeaders });
+      assert.equal(history.response.status, 200);
+      assert.equal(history.body.activities.length, 1);
+    } finally {
+      if (server) await server.close();
+      for (const [key, value] of Object.entries(previous)) {
+        if (value == null) delete process.env[key];
+        else process.env[key] = value;
+      }
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    }
   });
 
   it("isolates inhabitant profiles and activity records between accounts", async () => {
