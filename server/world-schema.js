@@ -34,6 +34,18 @@ function ensureWorldSchema(db, save) {
       FOREIGN KEY (user_id) REFERENCES users(id)
     );
 
+    CREATE TABLE IF NOT EXISTS ai_world_entitlements (
+      user_id INTEGER PRIMARY KEY,
+      plan_code TEXT NOT NULL DEFAULT 'world_free',
+      status TEXT NOT NULL DEFAULT 'free',
+      billing_provider TEXT,
+      provider_customer_id TEXT,
+      provider_subscription_id TEXT,
+      current_period_end BIGINT,
+      updated_at BIGINT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
+
     CREATE TABLE IF NOT EXISTS civilization_projects (
       id TEXT PRIMARY KEY,
       user_id INTEGER NOT NULL,
