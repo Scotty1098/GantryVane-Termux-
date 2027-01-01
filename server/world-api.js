@@ -172,6 +172,26 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
   });
 
 
+
+  app.get("/api/world/travel-profile", authenticate, (req, res) => {
+    const profile = queryOne("SELECT display_name, avatar_data_url, current_country, updated_at FROM world_travel_profiles WHERE user_id = ?", [req.user.id]);
+    res.json({ profile: profile ? { displayName: profile.display_name, avatar: profile.avatar_data_url, country: profile.current_country, updatedAt: profile.updated_at } : { displayName: "", avatar: "", country: "", updatedAt: 0 } });
+  });
+
+  app.put("/api/world/travel-profile", authenticate, (req, res) => {
+    const displayName = typeof req.body.displayName === "string" ? req.body.displayName.trim().slice(0, 48) : "";
+    const avatar = typeof req.body.avatar === "string" ? req.body.avatar : "";
+    const country = typeof req.body.country === "string" ? req.body.country.trim().slice(0, 100) : "";
+    if (avatar && (!/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(avatar) || avatar.length > 1800000)) {
+      return res.status(400).json({ error: "Avatar must be a supported image under approximately 1.3 MB." });
+    }
+    if (displayName.length > 48) return res.status(400).json({ error: "Display name is too long." });
+    const stamp = now();
+    db.run("INSERT INTO world_travel_profiles (user_id, display_name, avatar_data_url, current_country, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET display_name = excluded.display_name, avatar_data_url = excluded.avatar_data_url, current_country = CASE WHEN excluded.current_country = '' THEN world_travel_profiles.current_country ELSE excluded.current_country END, updated_at = excluded.updated_at", [req.user.id, displayName, avatar, country, stamp]);
+    save();
+    res.json({ success: true, profile: { displayName, avatar, country, updatedAt: stamp } });
+  });
+
   // Account-private AI travel assignments. The server executes each assignment with the configured AI provider.
   app.get("/api/world/ai-assignments", authenticate, (req, res) => {
     const rows = queryAll(db, "SELECT id, agent_name, country, focus, status, report_text, error_text, created_at, updated_at FROM world_ai_assignments WHERE user_id = ? ORDER BY created_at DESC LIMIT 30", [req.user.id]);
