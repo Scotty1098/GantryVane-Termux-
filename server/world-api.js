@@ -144,15 +144,20 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
     const nextVersion = Number(latest && latest.version_number || 0) + 1;
     const current = queryOne("SELECT updated_at FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
     const stamp = Math.max(now(), Number(current && current.updated_at || 0) + 1);
-    withResearchTransaction(db, () => {
-      db.run("UPDATE world_research_records SET title = ?, payload_json = ?, updated_at = ? WHERE id = ? AND user_id = ? AND updated_at = ?", [target.title, target.payload_json, stamp, req.params.id, req.user.id, current.updated_at]);
-      const saved = queryOne("SELECT updated_at FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
-      if (!saved || Number(saved.updated_at) !== stamp) throw Object.assign(new Error("Research record changed while restoring. Refresh it before retrying."), { status: 409 });
-      db.run("INSERT INTO world_research_versions (id, record_id, user_id, version_number, title, payload_json, change_note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [newId("researchver"), req.params.id, req.user.id, nextVersion, target.title, target.payload_json, "Restored prior version " + req.params.versionId, stamp]);
-      db.run("INSERT INTO audit_log (user_id, action, details) VALUES (?, ?, ?)", [req.user.id, "research_record_restored", "Restored version " + req.params.versionId + " for record " + req.params.id]);
-    });
-    save();
-    res.json({ success: true, id: req.params.id, restoredFrom: req.params.versionId, newVersion: nextVersion });
+    try {
+      withResearchTransaction(db, () => {
+        db.run("UPDATE world_research_records SET title = ?, payload_json = ?, updated_at = ? WHERE id = ? AND user_id = ? AND updated_at = ?", [target.title, target.payload_json, stamp, req.params.id, req.user.id, current.updated_at]);
+        const saved = queryOne("SELECT updated_at FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+        if (!saved || Number(saved.updated_at) !== stamp) throw Object.assign(new Error("Research record changed while restoring. Refresh it before retrying."), { status: 409 });
+        db.run("INSERT INTO world_research_versions (id, record_id, user_id, version_number, title, payload_json, change_note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [newId("researchver"), req.params.id, req.user.id, nextVersion, target.title, target.payload_json, "Restored prior version " + req.params.versionId, stamp]);
+        db.run("INSERT INTO audit_log (user_id, action, details) VALUES (?, ?, ?)", [req.user.id, "research_record_restored", "Restored version " + req.params.versionId + " for record " + req.params.id]);
+      });
+      save();
+      res.json({ success: true, id: req.params.id, restoredFrom: req.params.versionId, newVersion: nextVersion });
+    } catch (error) {
+      if (error && error.status === 409) return res.status(409).json({ error: error.message });
+      throw error;
+    }
   });
 
   app.delete("/api/research/records/:id", authenticate, (req, res) => {
