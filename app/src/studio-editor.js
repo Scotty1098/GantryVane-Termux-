@@ -133,14 +133,11 @@ export function mountStudioEditor(root) {
     event.target.value = "";
   });
   root.querySelector("#gantryEditAddTitle").addEventListener("click", () => {
-    const blob = new Blob(["GANTRY title card"],{type:"text/plain"});
-    addFile(blob, "Title card " + (sequence + 1));
-    const track = tracks[tracks.length - 1];
-    track.kind = "title"; track.duration = 5; track.end = 5; track.title = "Your title here";
-    const media = mediaCache.get(track.id); if (media) mediaCache.delete(track.id);
+    const id = ++sequence;
+    tracks.push({ id, file: null, url: "", name: "Title card " + id, kind: "title", start: 0, end: 5, duration: 5, volume: 0, transition: "fade", title: "Your title here" });
     render();
   });
-  ratio.addEventListener("change", () => {
+    ratio.addEventListener("change", () => {
     const [w,h] = ratio.value.split(":").map(Number);
     const width = 1280; canvas.width = width; canvas.height = Math.round(width*h/w);
     drawFrame(0);
