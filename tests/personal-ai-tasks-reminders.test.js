@@ -1,0 +1,126 @@
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
+const { withServer, json } = require("./helpers");
+
+async function register(baseUrl, email) {
+  const result = await json(baseUrl, "/api/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password: "correct-horse-battery" })
+  });
+  assert.equal(result.response.status, 201);
+  return result.body.token;
+}
+
+function auth(token) {
+  return { Authorization: "Bearer " + token, "Content-Type": "application/json" };
+}
+
+describe("Personal AI tasks and reminders API", () => {
+  it("creates, updates, lists, and deletes owner-scoped tasks", async () => {
+    await withServer(async ({ baseUrl }) => {
+      const tokenA = await register(baseUrl, "tasks-a@example.com");
+      const tokenB = await register(baseUrl, "tasks-b@example.com");
+
+      const created = await json(baseUrl, "/api/personal-ai/tasks", {
+        method: "POST",
+        headers: auth(tokenA),
+        body: JSON.stringify({
+          title: "Prepare project review",
+          details: "Collect the latest build results",
+          priority: "high",
+          dueAt: "2027-01-05T17:00:00-08:00"
+        })
+      });
+      assert.equal(created.response.status, 201);
+      assert.equal(created.body.task.priority, "high");
+      assert.equal(created.body.task.due_at, "2027-01-06T01:00:00.000Z");
+
+      const list = await json(baseUrl, "/api/personal-ai/tasks", {
+        headers: auth(tokenA)
+      });
+      assert.equal(list.response.status, 200);
+      assert.equal(list.body.tasks.length, 1);
+
+      const update = await json(baseUrl, "/api/personal-ai/tasks/" + created.body.task.id, {
+        method: "PATCH",
+        headers: auth(tokenA),
+        body: JSON.stringify({ status: "completed", priority: "normal" })
+      });
+      assert.equal(update.response.status, 200);
+      assert.equal(update.body.task.status, "completed");
+
+      const privateRead = await json(baseUrl, "/api/personal-ai/tasks/" + created.body.task.id, {
+        headers: auth(tokenB)
+      });
+      assert.equal(privateRead.response.status, 404);
+
+      const invalid = await json(baseUrl, "/api/personal-ai/tasks", {
+        method: "POST",
+        headers: auth(tokenA),
+        body: JSON.stringify({ title: "Bad date", dueAt: "not-a-date" })
+      });
+      assert.equal(invalid.response.status, 400);
+
+      const deleted = await json(baseUrl, "/api/personal-ai/tasks/" + created.body.task.id, {
+        method: "DELETE",
+        headers: auth(tokenA)
+      });
+      assert.equal(deleted.response.status, 200);
+      assert.equal(deleted.body.deleted, true);
+    });
+  });
+
+  it("stores reminders against only the signed-in user's tasks and makes no delivery claim", async () => {
+    await withServer(async ({ baseUrl }) => {
+      const tokenA = await register(baseUrl, "reminders-a@example.com");
+      const tokenB = await register(baseUrl, "reminders-b@example.com");
+
+      const task = await json(baseUrl, "/api/personal-ai/tasks", {
+        method: "POST",
+        headers: auth(tokenA),
+        body: JSON.stringify({ title: "Review prototype" })
+      });
+      assert.equal(task.response.status, 201);
+
+      const foreignTask = await json(baseUrl, "/api/personal-ai/reminders", {
+        method: "POST",
+        headers: auth(tokenB),
+        body: JSON.stringify({
+          title: "Do not attach to another user's task",
+          taskId: task.body.task.id,
+          remindAt: "2027-01-04T10:00:00Z"
+        })
+      });
+      assert.equal(foreignTask.response.status, 404);
+
+      const created = await json(baseUrl, "/api/personal-ai/reminders", {
+        method: "POST",
+        headers: auth(tokenA),
+        body: JSON.stringify({
+          title: "Review prototype",
+          taskId: task.body.task.id,
+          remindAt: "2027-01-04T10:00:00Z"
+        })
+      });
+      assert.equal(created.response.status, 201);
+      assert.equal(created.body.reminder.task_id, task.body.task.id);
+      assert.equal(created.body.delivery, "scheduled-record-only");
+
+      const updated = await json(baseUrl, "/api/personal-ai/reminders/" + created.body.reminder.id, {
+        method: "PATCH",
+        headers: auth(tokenA),
+        body: JSON.stringify({ status: "completed" })
+      });
+      assert.equal(updated.response.status, 200);
+      assert.equal(updated.body.reminder.status, "completed");
+
+      const list = await json(baseUrl, "/api/personal-ai/reminders", {
+        headers: auth(tokenA)
+      });
+      assert.equal(list.response.status, 200);
+      assert.equal(list.body.reminders.length, 1);
+      assert.equal(list.body.delivery, "scheduled-record-only");
+    });
+  });
+});
