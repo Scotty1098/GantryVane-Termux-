@@ -23,6 +23,71 @@ const GENERAL_BLOCKS: Block[] = [
   { label: 'Utilities', x: 13, y: 17, w: 13, d: 12, h: 11, color: '#9cae8c' },
 ]
 
+const TYPE_BLOCKS: Record<string, Block[]> = {
+  residential: [
+    { label: 'Homes', x: 18, y: 28, w: 17, d: 16, h: 12, color: '#c6ad86' },
+    { label: 'Homes', x: 39, y: 17, w: 17, d: 16, h: 12, color: '#c6ad86' },
+    { label: 'Apartments', x: 62, y: 30, w: 20, d: 18, h: 29, color: '#9eb6c0' },
+    { label: 'Community', x: 22, y: 57, w: 19, d: 15, h: 17, color: '#c6c1a0' },
+    { label: 'Shops', x: 58, y: 59, w: 22, d: 13, h: 13, color: '#c58c78' },
+  ],
+  commercial: [
+    { label: 'Office tower', x: 34, y: 23, w: 22, d: 20, h: 52, color: '#7caec4' },
+    { label: 'Business hub', x: 60, y: 25, w: 22, d: 17, h: 32, color: '#91b7c5' },
+    { label: 'Retail', x: 15, y: 53, w: 22, d: 16, h: 14, color: '#c58c78' },
+    { label: 'Conference', x: 43, y: 59, w: 21, d: 14, h: 19, color: '#9cae8c' },
+    { label: 'Parking', x: 15, y: 17, w: 14, d: 12, h: 5, color: '#89939a' },
+  ],
+  industrial: [
+    { label: 'Production', x: 30, y: 27, w: 34, d: 24, h: 20, color: '#9cae8c' },
+    { label: 'Warehouse', x: 62, y: 22, w: 21, d: 24, h: 17, color: '#899da7' },
+    { label: 'Assembly', x: 15, y: 53, w: 24, d: 17, h: 18, color: '#b6a17f' },
+    { label: 'Utilities', x: 60, y: 58, w: 20, d: 13, h: 13, color: '#c58c78' },
+  ],
+  civic: [
+    { label: 'Civic hall', x: 34, y: 29, w: 27, d: 22, h: 28, color: '#c6c1a0' },
+    { label: 'Public services', x: 13, y: 51, w: 23, d: 16, h: 17, color: '#93b9c6' },
+    { label: 'Library', x: 62, y: 20, w: 20, d: 18, h: 20, color: '#9cae8c' },
+    { label: 'Community', x: 61, y: 56, w: 21, d: 14, h: 15, color: '#c58c78' },
+  ],
+  'public-safety': [
+    { label: 'Training', x: 32, y: 25, w: 28, d: 23, h: 22, color: '#93b9c6' },
+    { label: 'Learning', x: 13, y: 52, w: 21, d: 16, h: 15, color: '#c6c1a0' },
+    { label: 'Simulation', x: 62, y: 20, w: 20, d: 18, h: 17, color: '#9cae8c' },
+    { label: 'Support', x: 62, y: 56, w: 20, d: 14, h: 13, color: '#c58c78' },
+  ],
+  'defense-research': [
+    { label: 'Research lab', x: 32, y: 26, w: 29, d: 23, h: 27, color: '#93b9c6' },
+    { label: 'Materials lab', x: 13, y: 52, w: 21, d: 16, h: 18, color: '#9cae8c' },
+    { label: 'Aerospace lab', x: 62, y: 20, w: 20, d: 18, h: 22, color: '#7caec4' },
+    { label: 'Utilities', x: 62, y: 56, w: 20, d: 14, h: 13, color: '#c58c78' },
+  ],
+  education: [
+    { label: 'Learning center', x: 32, y: 26, w: 28, d: 22, h: 25, color: '#c6c1a0' },
+    { label: 'Science', x: 13, y: 51, w: 21, d: 16, h: 19, color: '#93b9c6' },
+    { label: 'Library', x: 62, y: 20, w: 20, d: 18, h: 18, color: '#9cae8c' },
+    { label: 'Student center', x: 62, y: 56, w: 20, d: 14, h: 15, color: '#c58c78' },
+  ],
+  transport: [
+    { label: 'Terminal', x: 30, y: 27, w: 36, d: 22, h: 19, color: '#93b9c6' },
+    { label: 'Operations', x: 13, y: 53, w: 20, d: 15, h: 16, color: '#9cae8c' },
+    { label: 'Maintenance', x: 64, y: 19, w: 19, d: 18, h: 14, color: '#b6a17f' },
+    { label: 'Parking', x: 60, y: 57, w: 23, d: 13, h: 5, color: '#89939a' },
+  ],
+  energy: [
+    { label: 'Power center', x: 31, y: 26, w: 29, d: 22, h: 25, color: '#c6ad86' },
+    { label: 'Storage', x: 13, y: 53, w: 21, d: 16, h: 15, color: '#93b9c6' },
+    { label: 'Grid systems', x: 63, y: 20, w: 20, d: 18, h: 19, color: '#9cae8c' },
+    { label: 'Operations', x: 62, y: 56, w: 20, d: 14, h: 14, color: '#c58c78' },
+  ],
+  utilities: [
+    { label: 'Water systems', x: 31, y: 26, w: 29, d: 22, h: 18, color: '#7caec4' },
+    { label: 'Treatment', x: 13, y: 53, w: 21, d: 16, h: 17, color: '#93b9c6' },
+    { label: 'Service depot', x: 63, y: 20, w: 20, d: 18, h: 14, color: '#b6a17f' },
+    { label: 'Control', x: 62, y: 56, w: 20, d: 14, h: 16, color: '#9cae8c' },
+  ],
+}
+
 function CampusBlock({ block }: { block: Block }) {
   const x = 70 + block.x * 3.6
   const y = 45 + block.y * 2.2
@@ -50,16 +115,17 @@ function CampusBlock({ block }: { block: Block }) {
 }
 
 export function CampusConceptPreview({ project }: { project: CampusProject }) {
-  const blocks = project.type === 'healthcare' ? HEALTHCARE_BLOCKS : GENERAL_BLOCKS
+  const blocks = project.type === 'healthcare' ? HEALTHCARE_BLOCKS : TYPE_BLOCKS[project.type] ?? GENERAL_BLOCKS
   const width = project.dimensions.width ?? 0
   const depth = project.dimensions.depth ?? 0
   const height = project.dimensions.height ?? 0
+  const heightScale = Math.max(0.55, Math.min(2.1, height / 28))
   return (
     <section className="panel stack" aria-label="Generated 3D campus concept">
       <div>
         <p className="eyebrow">AI-GENERATED MASSING STUDY · SIMULATION</p>
         <h3 style={{ margin: '0 0 6px' }}>3D campus concept</h3>
-        <p className="muted">An axonometric site concept generated from the saved project category and dimensions. Buildings are illustrative massing blocks, not architectural drawings.</p>
+        <p className="muted">An axonometric site concept generated from the saved project category and dimensions. Facility arrangement and relative building heights adapt to the selected project type. Buildings are illustrative massing blocks, not architectural drawings.</p>
       </div>
       <div style={{ width: '100%', maxWidth: 620, margin: '8px auto 0', borderRadius: 14, overflow: 'hidden', background: 'linear-gradient(145deg, #294657, #172d3a 68%, #1c3a38)', border: '1px solid rgba(151,204,219,.35)' }}>
         <svg viewBox="0 0 520 330" role="img" aria-label={`Axonometric conceptual site plan for ${project.title}`} style={{ display: 'block', width: '100%', height: 'auto' }}>
@@ -71,7 +137,7 @@ export function CampusConceptPreview({ project }: { project: CampusProject }) {
           <polygon points="238,39 282,39 459,143 437,158 260,55 83,158 61,143" fill="#424e56" stroke="#78858a" strokeWidth="1" />
           <polygon points="238,39 282,39 282,279 238,279" fill="#424e56" stroke="#78858a" strokeWidth="1" opacity=".95" />
           <path d="M260 26 L260 286 M46 150 L474 150" stroke="#d8e0d5" strokeDasharray="3 8" opacity=".5" />
-          {blocks.map((block) => <CampusBlock key={block.label} block={block} />)}
+          {blocks.map((block, index) => <CampusBlock key={`${block.label}-${index}`} block={{ ...block, h: block.h * heightScale }} />)}
           <g fill="#b5d68d" stroke="#e1efce" strokeWidth="1">
             <circle cx="105" cy="111" r="6"/><circle cx="405" cy="215" r="7"/><circle cx="354" cy="75" r="5"/><circle cx="166" cy="239" r="6"/>
           </g>
