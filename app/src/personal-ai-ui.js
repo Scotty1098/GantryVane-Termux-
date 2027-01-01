@@ -186,7 +186,19 @@ export async function renderPersonalAI(app, profile = {}) {
           <button id="gantryOpenTextNowApp" type="button">Get TextNow for Android</button>
           <button id="gantryOpenTextNowWeb" type="button">Open TextNow website</button>
         </div>
-        <p class="gantry-small">TextNow is a separate service. The free plan is supported by ads; wireless data, international calling, and some features may cost extra. GANTRY currently provides a secure launch shortcut, not in-app SMS/call control.</p>
+        <div class="gantry-panel">
+          <strong>Prepare a message with GANTRY</strong>
+          <p>Enter a recipient and message. GANTRY will copy the draft and open TextNow so you can review and send it there. This does not read your TextNow inbox or send messages automatically.</p>
+          <form id="gantryTextNowDraftForm">
+            <label for="gantryTextNowRecipient">Recipient phone number</label>
+            <input id="gantryTextNowRecipient" type="tel" inputmode="tel" maxlength="32" placeholder="Enter recipient number" autocomplete="tel">
+            <label for="gantryTextNowMessage">Message</label>
+            <textarea id="gantryTextNowMessage" rows="4" maxlength="2000" placeholder="Write your message..." required></textarea>
+            <button type="submit">Copy draft and open TextNow</button>
+          </form>
+          <p id="gantryTextNowDraftStatus" class="gantry-small" aria-live="polite">You review and send every message inside TextNow.</p>
+        </div>
+        <p class="gantry-small">TextNow is a separate service. The free plan is supported by ads; wireless data, international calling, and some features may cost extra. GANTRY currently provides message drafting and handoff, not inbox access or in-app SMS/call control.</p>
         <p class="gantry-small"><a href="https://www.textnow.com/terms" target="_blank" rel="noopener noreferrer">TextNow terms</a> · <a href="https://www.textnow.com/privacy" target="_blank" rel="noopener noreferrer">Privacy policy</a></p>
       </section>
 
@@ -816,6 +828,39 @@ export async function renderPersonalAI(app, profile = {}) {
   });
   document.querySelector("#gantryOpenTextNowWeb").addEventListener("click", () => {
     openExternal("https://www.textnow.com/");
+  });
+
+  document.querySelector("#gantryTextNowDraftForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const recipient = document.querySelector("#gantryTextNowRecipient").value.trim();
+    const message = document.querySelector("#gantryTextNowMessage").value.trim();
+    const draftStatus = document.querySelector("#gantryTextNowDraftStatus");
+    if (!message) {
+      draftStatus.textContent = "Write a message before continuing.";
+      return;
+    }
+    const draft = (recipient ? "To: " + recipient + "\\n" : "") + message;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(draft);
+        draftStatus.textContent = "Draft copied. TextNow is opening; review the recipient and message there before sending.";
+      } else {
+        const helper = document.createElement("textarea");
+        helper.value = draft;
+        helper.setAttribute("readonly", "");
+        helper.style.position = "fixed";
+        helper.style.opacity = "0";
+        document.body.appendChild(helper);
+        helper.select();
+        const copied = document.execCommand("copy");
+        helper.remove();
+        if (!copied) throw new Error("Clipboard access is unavailable. Copy the draft manually.");
+        draftStatus.textContent = "Draft copied. TextNow is opening; review the recipient and message there before sending.";
+      }
+      await openExternal("https://www.textnow.com/");
+    } catch (error) {
+      draftStatus.textContent = error.message || "Could not copy the draft. Please copy it manually.";
+    }
   });
 
   document.querySelector("#gantryMusicSearchForm").addEventListener("submit", event => {
