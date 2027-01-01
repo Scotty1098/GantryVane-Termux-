@@ -63,3 +63,35 @@ These are intended roles. An agent must be marked unavailable until its authoriz
 - Private context is not shared unless the user explicitly approves it.
 - No external action occurs without an explicit, recorded user approval.
 - No production account, database, secret, environment variable, or deployment setting is changed by this work.
+
+
+## Open agent ecosystem (beyond the named seven)
+
+The seven named roles are the initial first-party demonstration roster, not the limit of the platform. GANTRY should be designed as an extensible, provider-neutral agent ecosystem that can register and work with compatible AI agents from many developers and organizations.
+
+### Registry and discovery
+- Maintain a versioned agent registry with provider, agent name, publisher, description, capabilities, supported protocols, model/runtime requirements, data handling declaration, permissions, availability, and verification status.
+- Support manually added agents and approved discovery/catalog integrations. Do not assume there is one complete global directory.
+- Allow agents to be added, updated, disabled, revoked, and removed without changing the orchestration core.
+- Support common interoperable interfaces where available (for example, documented HTTPS APIs and supported agent-to-agent protocols), plus explicit adapters for providers that require them.
+- Treat discovery metadata and agent responses as untrusted input. Never execute code or grant access merely because an agent appears in a directory.
+
+### Trust and connection lifecycle
+1. Discover or register an agent and identify its publisher and endpoint.
+2. Review its capabilities, terms, data handling, permissions, and security posture.
+3. Test it in a sandbox with synthetic data.
+4. Obtain explicit owner/admin approval for the exact connection and data scopes.
+5. Issue narrowly scoped credentials or delegated tokens server-side; never expose secrets to browsers or other agents.
+6. Monitor health, usage, failures, cost, and audit events.
+7. Allow immediate revocation and isolate compromised or misbehaving agents.
+
+### Honest coverage statement
+No platform can truthfully promise a complete list of every AI agent ever created or guarantee compatibility with every agent. Many agents are private, unpublished, discontinued, inaccessible, or use incompatible interfaces. GANTRY must show the difference between discovered, compatible, verified, connected, unavailable, and simulated agents. It must never label an agent live until a real authorized connection succeeds.
+
+### Acceptance criteria
+- The orchestration core is not hardcoded to seven agents.
+- New compatible agents can be registered through a documented adapter/manifest without rewriting core orchestration.
+- The registry can represent a large and growing catalog, with capability-based search and filtering.
+- Discovery never auto-connects or shares user data.
+- Each user's tasks and permissions remain tenant-isolated across every agent.
+- The product describes its catalog as expandable, not exhaustive of all agents ever created.
