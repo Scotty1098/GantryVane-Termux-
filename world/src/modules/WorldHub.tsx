@@ -149,7 +149,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const [planetScanCount, setPlanetScanCount] = useState(0)
   const [scienceRecords, setScienceRecords] = useState<Array<{id:string;destination:string;site:string;kind:'scan'|'sample';detail:string;at:string}>>(() => loadJson('gv-science-field-records', []))
   useEffect(() => { saveJson('gv-science-field-records', scienceRecords) }, [scienceRecords])
-  const collectResearchSample = (destination: typeof PLANET_DESTINATIONS[number]) => {
+  const collectResearchSample = (destination: (typeof PLANET_DESTINATIONS)[number]) => {
     const sampleTypes: Record<string,string> = { europa:'Surface ice analogue', titan:'Organic-rich surface analogue', enceladus:'Ice and plume-particle analogue', io:'Volcanic material analogue', ganymede:'Icy regolith analogue', callisto:'Impact-regolith analogue', triton:'Nitrogen-ice analogue', phobos:'Rocky regolith analogue', deimos:'Rocky regolith analogue' }
     const detail = sampleTypes[destination.id] ?? 'Surface material analogue'
     const record = { id:uid('science'), destination:destination.name, site:planetSurveySite, kind:'sample' as const, detail, at:new Date().toISOString() }
