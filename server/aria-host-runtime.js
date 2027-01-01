@@ -17,6 +17,7 @@ const { createAriaMultiAgentCoordinator } = require('./aria-multi-agent-coordina
 const { createAriaChangeReviewGate } = require('./aria-change-review-gate');
 const { createAriaProposalCheckRunner } = require('./aria-proposal-check-runner');
 const { createAriaOpenAIProvider } = require('./aria-openai-provider');
+const { createAriaProviderClients } = require('./aria-provider-clients');
 
 function createAriaHostRuntime({
   registerTool,
@@ -79,9 +80,23 @@ function createAriaHostRuntime({
     github = Object.freeze({ ...github, status: 'registered' });
   }
 
-  const resolvedProviderStatuses = providerStatuses || resolveAriaProviderStatuses({
-    env: openaiProviderOptions && openaiProviderOptions.env ? openaiProviderOptions.env : process.env
+  const hostEnv = openaiProviderOptions && openaiProviderOptions.env ? openaiProviderOptions.env : process.env;
+  const openaiProvider = !providerClient && typeof runAgentTurn !== 'function'
+    ? createAriaOpenAIProvider(openaiProviderOptions || {})
+    : null;
+  const effectiveOpenAIClient = providerClient || (openaiProvider && openaiProvider.status === 'configured'
+    ? openaiProvider.client : null);
+  const providerClientSet = createAriaProviderClients({
+    env: hostEnv,
+    injectedClients: { ...(effectiveOpenAIClient ? { openai: effectiveOpenAIClient } : {}) }
   });
+  const resolvedProviderStatuses = (providerStatuses || resolveAriaProviderStatuses({ env: hostEnv }))
+    .map(item => {
+      const state = providerClientSet.statuses[item.id];
+      return state === 'configured' || state === 'injected'
+        ? Object.freeze({ ...item, status: 'configured', credentialPresent: true })
+        : Object.freeze({ ...item, status: state === 'disabled' ? 'disabled' : 'unavailable', credentialPresent: false });
+    });
   const taskDispatcher = createAriaTaskDispatcher({
     bridge: agentBridge,
     messageStore,
@@ -108,12 +123,8 @@ function createAriaHostRuntime({
     compareResults: compareAgentResults
   });
 
-  const openaiProvider = !providerClient && typeof runAgentTurn !== 'function'
-    ? createAriaOpenAIProvider(openaiProviderOptions || {})
-    : null;
-  const effectiveProviderClient = providerClient || (openaiProvider && openaiProvider.status === 'configured'
-    ? openaiProvider.client : null);
-  const effectiveProviderModel = providerModel || (openaiProvider ? openaiProvider.model : null);
+  const effectiveProviderClient = effectiveOpenAIClient;
+  const effectiveProviderModel = providerModel || (openaiProvider ? openaiProvider.model : providerClientSet.models.openai);
 
   let effectiveRunner = typeof runAgentTurn === 'function' ? runAgentTurn : null;
   let runnerSource = effectiveRunner ? 'injected_host_runner' : 'unavailable';
@@ -130,6 +141,7 @@ function createAriaHostRuntime({
 
   let worker = null;
   let supervisor = null;
+  const specialistWorkers = new Map();
   let autonomy = Object.freeze({
     running: false,
     status: effectiveRunner
@@ -167,12 +179,41 @@ function createAriaHostRuntime({
         runnerSource
       });
     }
+    for (const route of agentDirectory.filter(item => item && item.enabled === true)) {
+      const specialistClient = providerClientSet.clients[route.providerId];
+      if (!specialistClient) continue;
+      let specialistRunner;
+      if (specialistClient.chat && specialistClient.chat.completions &&
+          typeof specialistClient.chat.completions.create === 'function') {
+        specialistRunner = createCompatibleAgentRunner({
+          client: specialistClient,
+          model: route.model || providerClientSet.models[route.providerId],
+          getRegisteredTools: () => [],
+          systemPrompt: 'You are a GANTRY specialist agent. Complete only the assigned task. Do not claim external actions or repository changes were performed. Return a concise, evidence-based result.'
+        });
+      } else if (typeof specialistClient.run === 'function') {
+        specialistRunner = async task => specialistClient.run(task, Object.freeze({ agentId: route.agentId, providerId: route.providerId }));
+      }
+      if (!specialistRunner) continue;
+      const specialistWorker = createAriaAutonomyWorker({
+        store: messageStore,
+        agentId: route.agentId,
+        runAgentTurn: specialistRunner,
+        enabled: autonomyEnabled,
+        intervalMs,
+        batchSize,
+        onEvent
+      });
+      specialistWorkers.set(route.agentId, specialistWorker);
+      if (autonomyEnabled) specialistWorker.start();
+    }
   }
 
   function status() {
     return Object.freeze({
       agentId,
       providers: Object.freeze(resolvedProviderStatuses.map(item => Object.freeze({ ...item }))),
+      specialistWorkers: Object.freeze([...specialistWorkers.entries()].map(([id, item]) => Object.freeze({ agentId: id, ...item.status() }))),
       openaiRuntime: Object.freeze({
         status: openaiProvider ? openaiProvider.status : (providerClient ? 'injected_provider' : 'not_selected'),
         model: effectiveProviderModel || null
@@ -198,6 +239,7 @@ function createAriaHostRuntime({
   }
 
   function stop() {
+    for (const specialistWorker of specialistWorkers.values()) specialistWorker.stop();
     if (supervisor) return supervisor.stop();
     if (worker) return worker.stop();
     return autonomy;
