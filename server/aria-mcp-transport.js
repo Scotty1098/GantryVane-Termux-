@@ -16,6 +16,14 @@ function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (
     if (origin && !originAllowlist.has(origin)) {
       return res.status(403).json({ jsonrpc: '2.0', error: { code: -32000, message: 'Origin is not allowed' }, id: req.body && req.body.id || null });
     }
+    const requestedProtocol = req.headers['mcp-protocol-version'];
+    if (requestedProtocol && requestedProtocol !== PROTOCOL_VERSION) {
+      return res.status(400).json({
+        jsonrpc: '2.0',
+        error: { code: -32000, message: 'Unsupported MCP protocol version', data: { supported: [PROTOCOL_VERSION] } },
+        id: req.body && req.body.id !== undefined ? req.body.id : null
+      });
+    }
     const contentType = req.headers['content-type'] || '';
     if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
       return res.status(415).json({ jsonrpc: '2.0', error: { code: -32600, message: 'Content-Type must be application/json' }, id: req.body && req.body.id || null });
@@ -42,6 +50,14 @@ function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (
       return res.status(202).end();
     }
     if (message.method === 'initialize') {
+      const requested = message.params && message.params.protocolVersion;
+      if (requested && requested !== PROTOCOL_VERSION) {
+        return res.status(400).json({
+          jsonrpc: '2.0',
+          id: message.id,
+          error: { code: -32000, message: 'Unsupported MCP protocol version', data: { supported: [PROTOCOL_VERSION] } }
+        });
+      }
       return res.json({
         jsonrpc: '2.0',
         id: message.id,
