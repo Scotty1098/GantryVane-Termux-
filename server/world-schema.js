@@ -70,6 +70,14 @@ function ensureWorldSchema(db, save) {
     );
     CREATE INDEX IF NOT EXISTS idx_world_ai_assignments_owner_updated
       ON world_ai_assignments(user_id, updated_at DESC);
+    CREATE TABLE IF NOT EXISTS world_travel_profiles (
+      user_id INTEGER PRIMARY KEY,
+      display_name TEXT NOT NULL DEFAULT '',
+      avatar_data_url TEXT NOT NULL DEFAULT '',
+      current_country TEXT NOT NULL DEFAULT '',
+      updated_at INTEGER NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    );
     CREATE TABLE IF NOT EXISTS world_prefs (
       user_id INTEGER PRIMARY KEY,
       prefs_json TEXT NOT NULL DEFAULT '{}',
