@@ -16,6 +16,7 @@ const { createAriaTaskDispatcher } = require('./aria-task-dispatcher');
 const { createAriaMultiAgentCoordinator } = require('./aria-multi-agent-coordinator');
 const { createAriaChangeReviewGate } = require('./aria-change-review-gate');
 const { createAriaProposalCheckRunner } = require('./aria-proposal-check-runner');
+const { createAriaOpenAIProvider } = require('./aria-openai-provider');
 
 function createAriaHostRuntime({
   registerTool,
@@ -104,17 +105,24 @@ function createAriaHostRuntime({
     compareResults: compareAgentResults
   });
 
+  const openaiProvider = !providerClient && typeof runAgentTurn !== 'function'
+    ? createAriaOpenAIProvider()
+    : null;
+  const effectiveProviderClient = providerClient || (openaiProvider && openaiProvider.status === 'configured'
+    ? openaiProvider.client : null);
+  const effectiveProviderModel = providerModel || (openaiProvider ? openaiProvider.model : null);
+
   let effectiveRunner = typeof runAgentTurn === 'function' ? runAgentTurn : null;
   let runnerSource = effectiveRunner ? 'injected_host_runner' : 'unavailable';
-  if (!effectiveRunner && providerClient) {
+  if (!effectiveRunner && effectiveProviderClient) {
     effectiveRunner = createCompatibleAgentRunner({
-      client: providerClient,
-      model: providerModel,
+      client: effectiveProviderClient,
+      model: effectiveProviderModel,
       getRegisteredTools: () => registeredTools,
       ...(systemPrompt ? { systemPrompt } : {}),
       maxToolRounds
     });
-    runnerSource = 'injected_openai_compatible_provider';
+    runnerSource = openaiProvider ? 'host_openai_api' : 'injected_openai_compatible_provider';
   }
 
   let worker = null;
@@ -162,6 +170,10 @@ function createAriaHostRuntime({
     return Object.freeze({
       agentId,
       providers: Object.freeze(resolvedProviderStatuses.map(item => Object.freeze({ ...item }))),
+      openaiRuntime: Object.freeze({
+        status: openaiProvider ? openaiProvider.status : (providerClient ? 'injected_provider' : 'not_selected'),
+        model: effectiveProviderModel || null
+      }),
       agentRoutes: taskDispatcher.listRoutes(),
       communication: Object.freeze({
         status: 'registered',
