@@ -31,7 +31,7 @@ test('assembles Aria and trusted specialist identities without granting ambient 
   assert.equal(server.status().agentRoutes.length, 1);
   assert.equal(server.status().agentRoutes[0].agentId, 'gemini-reviewer');
   assert.equal(server.status().autonomy.status, 'model_runner_unavailable');
-  assert.equal(registered.length, 6);
+  assert.equal(registered.length, 7);
   const sent = await server.bridge.send({
     from: 'aria', to: 'gemini-reviewer', kind: 'task', body: 'Review this change.'
   });
@@ -93,5 +93,28 @@ test('only starts the OpenAI worker when both provider and autonomy flags are en
   assert.equal(server.status().autonomy.status, 'disabled_by_configuration');
   assert.equal(server.status().autonomy.runnerSource, 'host_openai_api');
   assert.equal(JSON.stringify(server.status()).includes('server-secret'), false);
+  server.stop();
+});
+
+test('registers web research only when a trusted search adapter is injected', async () => {
+  const registered = [];
+  let querySeen;
+  const server = createAriaServerRuntime({
+    messageStore: store(),
+    env: {},
+    registerTool: tool => registered.push(tool),
+    researchSearchProvider: async query => {
+      querySeen = query;
+      return [{ title: 'Example research', url: 'https://example.com/source', snippet: 'Grounded excerpt.' }];
+    },
+    authorizeCapabilityExecution: async ({ capabilityId, context }) =>
+      capabilityId === 'research.web_search' && context.userId === 'user-1'
+  });
+  const tool = registered.find(item => item.name === 'aria_capability_research_web_search');
+  assert.ok(tool);
+  const result = await tool.handler({ query: 'current research' }, { userId: 'user-1', agentId: 'aria' });
+  assert.equal(querySeen, 'current research');
+  assert.equal(result.ok, true);
+  assert.equal(result.result.sources[0].url, 'https://example.com/source');
   server.stop();
 });
