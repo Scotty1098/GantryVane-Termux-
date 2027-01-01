@@ -138,7 +138,7 @@ function createAriaAutonomyWorker({
     const health = !running ? (enabled ? 'stopped' : 'disabled')
       : consecutiveTickFailures > 0 ? 'degraded' : inFlight ? 'busy' : 'healthy';
     return Object.freeze({
-      running, status: running ? 'running' : enabled ? 'stopped' : 'disabled_by_configuration',
+      agentId, running, status: running ? 'running' : enabled ? 'stopped' : 'disabled_by_configuration',
       health, mode: 'cloud_worker', intervalMs: tickMs, nextDelayMs: nextDelay(),
       batchSize: batch, inFlight, lastTickAt, lastSuccessAt, lastErrorCode,
       consecutiveTickFailures, processed, failures
