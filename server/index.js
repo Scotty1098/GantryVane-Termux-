@@ -218,7 +218,17 @@ async function startServer(options = {}) {
     };
   }
 
-  registerAriaMcpRoute(app, { authenticateToken: ariaConnectorTokens.authenticate, ariaRuntime: ariaServerRuntime });
+  const ariaMcpLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 60,
+    standardHeaders: true,
+    legacyHeaders: false
+  });
+  registerAriaMcpRoute(app, {
+    authenticateToken: ariaConnectorTokens.authenticate,
+    ariaRuntime: ariaServerRuntime,
+    limiter: ariaMcpLimiter
+  });
 
   function createLoginSession(userId) {
     const token = createSessionToken();
