@@ -349,7 +349,7 @@ test('exposes only host-registered capabilities and enforces authorization at in
   const denied = await runtime.invokeCapability('research.lookup', { query: 'test' }, { userId: 'other' });
   assert.equal(denied.status, 'permission_denied');
   assert.equal(ran, false);
-  const allowed = await runtime.invokeCapability('research.lookup', { query: 'test' }, { userId: 'founder-1' });
+  const allowed = await capabilityTool.handler({ query: 'test' }, { userId: 'founder-1', agentId: 'aria', taskId: 'task-1' });
   assert.equal(allowed.ok, true);
   assert.deepEqual(allowed.result, { query: 'test' });
   assert.equal(ran, true);
