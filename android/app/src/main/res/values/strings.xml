@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">GANTRY Personal AI</string>
-    <string name="title_activity_main">GANTRY Personal AI</string>
-    <string name="package_name">com.gantryvane.personalai</string>
-    <string name="custom_url_scheme">com.gantryvane.personalai</string>
+    <string name="app_name">GANTRY Personal AI Test</string>
+    <string name="title_activity_main">GANTRY Personal AI Test</string>
+    <string name="package_name">com.gantryvane.personalai.test</string>
+    <string name="custom_url_scheme">com.gantryvane.personalai.test</string>
 </resources>

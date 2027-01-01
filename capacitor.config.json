@@ -1,6 +1,6 @@
 {
-  "appId": "com.gantryvane.personalai",
-  "appName": "GANTRY Personal AI",
+  "appId": "com.gantryvane.personalai.test",
+  "appName": "GANTRY Personal AI Test",
   "webDir": "app/src/dist",
   "server": {
     "url": "https://gantry-api-production.up.railway.app",
