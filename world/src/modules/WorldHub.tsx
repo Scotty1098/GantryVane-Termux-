@@ -140,6 +140,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   })
   const [spaceTab, setSpaceTab] = useState<SpaceTab>(() => (readSectionParam() === 'other' ? 'other' : 'solar'))
   const [selectedGalaxyId, setSelectedGalaxyId] = useState('milky-way')
+  const [pathfinderDeck, setPathfinderDeck] = useState('Bridge')
   const [tool, setTool] = useState<TileId | 'erase'>('solar')
   const [landscapeBrush, setLandscapeBrush] = useState<LandscapeBrush | DesertBrush | ''>('')
   const [mode, setMode] = useState<'build' | 'explore' | 'follow'>('explore')
@@ -2626,6 +2627,41 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
                 <div className="row">
                   <span className="chip">Range: Deep space</span><span className="chip">Crew capacity: 12</span><span className="chip">AI-assisted navigation</span><span className="chip">Science laboratory</span>
                 </div>
+              </div>
+              <div className="card stack">
+                <h3 style={{ margin:0 }}>Explore the Pathfinder · Ship Decks</h3>
+                <p className="muted">Select a deck to inspect its spaces and request a crew briefing. These are interactive ship-layout prototypes; fully walkable 3D interiors are a later build milestone.</p>
+                <div className="row">
+                  {[
+                    {name:'Bridge',desc:'Flight control, navigation, command stations, and GANTRY’s command interface.',crew:'GANTRY and ARIA'},
+                    {name:'Engineering',desc:'Reactor monitoring, propulsion diagnostics, power distribution, and repair bays.',crew:'ATLAS'},
+                    {name:'Science Lab',desc:'Astronomy workstations, sample analysis, exoplanet research, and observation data.',crew:'NOVA'},
+                    {name:'Medical Bay',desc:'Crew care, emergency triage simulations, and health-monitoring stations.',crew:'SAGE'},
+                    {name:'Observation Deck',desc:'Panoramic viewing windows, star charts, and deep-space observation.',crew:'ORBIT'},
+                    {name:'Crew Quarters',desc:'Rest areas, shared recreation, personal spaces, and crew readiness.',crew:'All Pathfinder crew'}
+                  ].map((deck)=>(
+                    <button key={deck.name} className={pathfinderDeck===deck.name?'chip active':'chip'} onClick={()=>setPathfinderDeck(deck.name)}>{deck.name}</button>
+                  ))}
+                </div>
+                {(() => {
+                  const decks=[
+                    {name:'Bridge',desc:'Flight control, navigation, command stations, and GANTRY’s command interface.',crew:'GANTRY and ARIA',stations:['Navigation console','Mission operations','Communications array']},
+                    {name:'Engineering',desc:'Reactor monitoring, propulsion diagnostics, power distribution, and repair bays.',crew:'ATLAS',stations:['Power systems','Propulsion diagnostics','Life-support controls']},
+                    {name:'Science Lab',desc:'Astronomy workstations, sample analysis, exoplanet research, and observation data.',crew:'NOVA',stations:['Spectral analysis','Planetary geology','Exoplanet research']},
+                    {name:'Medical Bay',desc:'Crew care, emergency triage simulations, and health-monitoring stations.',crew:'SAGE',stations:['Medical scanner','Emergency supplies','Crew wellness station']},
+                    {name:'Observation Deck',desc:'Panoramic viewing windows, star charts, and deep-space observation.',crew:'ORBIT',stations:['Telescope console','Deep-space sensor feed','Star map table']},
+                    {name:'Crew Quarters',desc:'Rest areas, shared recreation, personal spaces, and crew readiness.',crew:'All Pathfinder crew',stations:['Crew cabins','Recreation lounge','Briefing room']}
+                  ]
+                  const deck=decks.find(item=>item.name===pathfinderDeck)??decks[0]
+                  return <article className="card stack" style={{border:'1px solid #328bc4',background:'linear-gradient(145deg,#0d2741,#07111f)'}}>
+                    <div className="row" style={{justifyContent:'space-between',alignItems:'center'}}><strong>{deck.name}</strong><span className="chip">Assigned crew: {deck.crew}</span></div>
+                    <p style={{margin:0}}>{deck.desc}</p>
+                    <div className="grid" style={{gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:'.55rem'}}>
+                      {deck.stations.map((station,index)=><button className="tab" key={station} onClick={()=>{setGantryGuideOpen(true);setGantryGuideReply(`Pathfinder ${deck.name}: ${station} selected. ${deck.crew} will provide a simulated briefing. No real spacecraft systems are being controlled.`);setStatus(`Opened ${station} on the Pathfinder.`)}}><span style={{display:'block',fontSize:'1.35rem',color:'#7dd3fc'}}>{['◈','⌁','✧'][index]}</span>{station}</button>)}
+                    </div>
+                    <button className="primary" onClick={()=>{setGantryGuideOpen(true);setGantryGuideReply(`Welcome to the ${deck.name}. ${deck.crew} are assigned here. I can explain the stations and prepare a simulated ship activity.`)}}>Request {deck.crew} briefing</button>
+                  </article>
+                })()}
               </div>
               <div className="card stack">
                 <h3 style={{ margin:0 }}>Bridge · Command Deck</h3>
