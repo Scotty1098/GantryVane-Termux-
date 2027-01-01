@@ -91,13 +91,14 @@ function createAriaHostRuntime({
     env: hostEnv,
     injectedClients: { ...providerClients, ...(effectiveOpenAIClient ? { openai: effectiveOpenAIClient } : {}) }
   });
-  const resolvedProviderStatuses = (providerStatuses || resolveAriaProviderStatuses({ env: hostEnv }))
-    .map(item => {
-      const state = providerClientSet.statuses[item.id];
-      return state === 'configured' || state === 'injected'
-        ? Object.freeze({ ...item, status: 'configured', credentialPresent: true })
-        : Object.freeze({ ...item, status: state === 'disabled' ? 'disabled' : 'unavailable', credentialPresent: false });
-    });
+  const resolvedProviderStatuses = providerStatuses
+    ? providerStatuses.map(item => Object.freeze({ ...item }))
+    : resolveAriaProviderStatuses({ env: hostEnv }).map(item => {
+        const state = providerClientSet.statuses[item.id];
+        return state === 'configured' || state === 'injected'
+          ? Object.freeze({ ...item, status: 'configured', credentialPresent: true })
+          : Object.freeze({ ...item, status: state === 'disabled' ? 'disabled' : 'unavailable', credentialPresent: false });
+      });
   const taskDispatcher = createAriaTaskDispatcher({
     bridge: agentBridge,
     messageStore,
