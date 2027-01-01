@@ -136,6 +136,15 @@ The collaboration API now returns a deterministic synthesis envelope alongside t
 This is an attributed combined response, not yet an AI-generated reconciliation. A later synthesis stage should use a configured reviewer/synthesis agent to identify agreements, contradictions, evidence gaps, and confidence, with tests and clear attribution.
 
 
+## Persistent task history
+
+- Added an authenticated `GET /api/personal-ai/collaboration/tasks` endpoint that returns the requesting user's most recent tasks, newest first, with a bounded limit of 1–50 (default 20).
+- The query is scoped by authenticated user ID; users receive an empty history for other users' tasks.
+- The Personal AI collaboration panel loads up to 30 saved tasks and lets a user reopen a task to restore its stored synthesis, agent outputs, status, and final review.
+- Creating a task refreshes the history list. Users can manually refresh it after returning to the collaboration tab.
+- The existing task-detail endpoint remains the source of the full saved task record and enforces ownership before returning agent messages, runs, synthesis, and reviews.
+- No private task data is copied to browser local storage; the UI retrieves it from the authenticated API.
+
 ## Bounded collaboration execution
 
 - A collaboration run has a total execution budget of 90 seconds by default.
