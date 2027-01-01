@@ -124,7 +124,7 @@ export async function renderPersonalAI(app, profile = {}) {
       <header class="gantry-header">
         <div>
           <h1>GANTRY</h1>
-          <p>Your Personal AI Assistant · Free</p>
+          <p>GANTRY NEXUS · Your Personal AI Operating Environment</p>
         </div>
         <div class="gantry-header-actions">
           <button id="enterAIWorld" type="button">Enter AI World</button>
@@ -201,7 +201,7 @@ export async function renderPersonalAI(app, profile = {}) {
           <h3>Assistant mode</h3>
           <label class="gantry-small" for="gantryMode">Preset</label>
           <select id="gantryMode">
-            <option value="jarvis" selected>JARVIS · Personal command assistant</option>
+            <option value="nexus" selected>GANTRY NEXUS · Full computer assistant</option>
             <option value="default">Everyday assistant</option>
             <option value="coding">Coding</option>
             <option value="research">Research</option>
