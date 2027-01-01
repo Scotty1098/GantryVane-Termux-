@@ -11,6 +11,15 @@ function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (
   }
 
   const originAllowlist = new Set(Array.isArray(allowedOrigins) ? allowedOrigins.filter(value => typeof value === 'string' && value.length > 0) : []);
+  // This server is stateless and supports client-to-server POST requests only.
+  // Streamable HTTP permits servers to decline the optional server-to-client GET stream.
+  if (typeof app.get === 'function') {
+    app.get('/mcp', limiter, (_req, res) => {
+      res.setHeader('Allow', 'POST');
+      return res.status(405).json({ error: 'MCP GET stream is not supported; use POST for requests.' });
+    });
+  }
+
   app.post('/mcp', limiter, async (req, res) => {
     const origin = req.headers.origin;
     if (origin && !originAllowlist.has(origin)) {
@@ -40,6 +49,7 @@ function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (
       return res.status(401).json({ jsonrpc: '2.0', error: { code: -32001, message: 'Valid GANTRY connector token required' }, id: req.body && req.body.id || null });
     }
 
+    res.setHeader('Cache-Control', 'no-store');
     const message = req.body;
     if (!message || message.jsonrpc !== '2.0' || typeof message.method !== 'string' ||
         (message.id !== undefined && !(typeof message.id === 'string' || Number.isInteger(message.id)))) {
