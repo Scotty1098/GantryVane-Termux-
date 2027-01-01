@@ -115,7 +115,7 @@ describe("founder and invitation security", () => {
         })
       });
       assert.equal(created.response.status, 201);
-      const token = created.body.developmentActivationToken;
+      const token = created.body.activationToken;
       assert.equal(typeof token, "string");
 
       const hijack = await json(baseUrl, "/api/invitations/accept", {
