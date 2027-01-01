@@ -16,7 +16,7 @@ export function GlobalMobilityHub() {
   const [countries, setCountries] = useState<Country[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [profile, setProfile] = useState(() => readJson<{ displayName: string; avatar: string }>(PROFILE_KEY, { displayName: '', avatar: '' }))
+  const [profile, setProfile] = useState(() => readJson<{ displayName: string; avatar: string; country?: string }>(PROFILE_KEY, { displayName: '', avatar: '', country: '' }))
   const [destination, setDestination] = useState('Japan')
   const [userTrip, setUserTrip] = useState<TravelState | null>(null)
   const [agents, setAgents] = useState<AgentState[]>([])
@@ -25,6 +25,7 @@ export function GlobalMobilityHub() {
   const [reportOpen, setReportOpen] = useState('')
   const [agentBusy, setAgentBusy] = useState(false)
   const [accountConnected, setAccountConnected] = useState(false)
+  const [profileReady, setProfileReady] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -39,7 +40,32 @@ export function GlobalMobilityHub() {
     return () => { active = false }
   }, [])
 
-  useEffect(() => { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)) }, [profile])
+  useEffect(() => {
+    const token = localStorage.getItem('gv_session_token')
+    if (!token) { setProfileReady(true); return }
+    let active = true
+    fetch('/api/world/travel-profile', { headers: { Authorization: 'Bearer ' + token } })
+      .then((response) => { if (!response.ok) throw new Error('Could not load travel profile.'); return response.json() })
+      .then((payload) => {
+        if (!active || !payload.profile) return
+        setProfile({ displayName: payload.profile.displayName || '', avatar: payload.profile.avatar || '', country: payload.profile.country || '' })
+        if (payload.profile.country) setDestination(payload.profile.country)
+        setProfileReady(true)
+      })
+      .catch(() => { if (active) setProfileReady(true) })
+    return () => { active = false }
+  }, [])
+  useEffect(() => {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile))
+    const token = localStorage.getItem('gv_session_token')
+    if (!token || !profileReady) return
+    const timer = window.setTimeout(() => {
+      void fetch('/api/world/travel-profile', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ displayName: profile.displayName, avatar: profile.avatar, country: profile.country || '' }) })
+        .then((response) => { if (!response.ok) setNotice('Could not save your avatar profile to your GANTRY account.') })
+        .catch(() => setNotice('Travel profile sync is temporarily unavailable.'))
+    }, 500)
+    return () => window.clearTimeout(timer)
+  }, [profile, profileReady])
   useEffect(() => {
     const token = localStorage.getItem('gv_session_token')
     if (!token) return
@@ -55,7 +81,7 @@ export function GlobalMobilityHub() {
   const handleAvatar = (file?: File) => {
     if (!file) return
     if (!file.type.startsWith('image/')) { setNotice('Please choose an image file.'); return }
-    if (file.size > 2 * 1024 * 1024) { setNotice('Please choose an image under 2 MB.'); return }
+    if (file.size > 1024 * 1024) { setNotice('Please choose an image under 1 MB for secure account storage.'); return }
     const reader = new FileReader()
     reader.onload = () => setProfile((current) => ({ ...current, avatar: String(reader.result || '') }))
     reader.readAsDataURL(file)
@@ -63,6 +89,7 @@ export function GlobalMobilityHub() {
   const startUserTrip = () => {
     if (!destination) return
     setUserTrip({ country: destination, startedAt: new Date().toISOString(), status: 'Travel workspace active' })
+    setProfile((current) => ({ ...current, country: destination }))
     setNotice(`Your avatar travel workspace is now set to ${destination}. This is an in-world location change, not a real-world booking.`)
   }
   const dispatchAgent = async () => {
@@ -112,7 +139,7 @@ export function GlobalMobilityHub() {
           <label>Display name<input value={profile.displayName} onChange={(event) => setProfile((current) => ({ ...current, displayName: event.target.value }))} placeholder="Name shown in AI World" maxLength={48} /></label>
           <label>Upload a picture<input type="file" accept="image/*" onChange={(event) => handleAvatar(event.target.files?.[0])} /></label>
           <button type="button" className="mobility-secondary" onClick={() => setProfile((current) => ({ ...current, avatar: '' }))}>Use default avatar</button>
-          <p className="mobility-footnote">Avatar image is stored in this browser on this device. It is not uploaded to a shared account or visible to other users yet.</p>
+          <p className="mobility-footnote">When signed in, your avatar and current in-world country are saved to your private GANTRY account.</p>
         </article>
         <article className="mobility-panel">
           <h3>Travel to another country</h3>
