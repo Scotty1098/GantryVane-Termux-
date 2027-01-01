@@ -105,6 +105,7 @@ export const TAB_REGISTRY: TabEntry[] = [
     { id: 'ev', label: 'EV', keywords: ['ev'] },
     { id: 'hover', label: 'Hover', keywords: ['hover'] },
   ], nav: true },
+  { id: 'blueprint-studio', label: 'AI Blueprint Studio', icon: 'construction', title: 'AI Blueprint Studio', blurb: 'Create and manage simulation-only civilization infrastructure project briefs with human-review safeguards.', category: 'Build & Code', keywords: ['blueprint', 'architecture', 'hospital', 'campus', 'civilization project', 'infrastructure', 'engineering', 'facility'], sections: [], nav: true },
   { id: 'construction', label: 'Construction', icon: 'construction', title: 'Construction', blurb: 'Educational estimating, layout helpers, planner, sketcher, and safety reference.', category: 'Build & Code', keywords: ['concrete', 'drywall', '811'], sections: [
     { id: 'materials', label: 'Materials', keywords: ['concrete', 'lumber'] },
     { id: 'geometry', label: 'Geometry', keywords: ['stairs', 'pitch'] },
