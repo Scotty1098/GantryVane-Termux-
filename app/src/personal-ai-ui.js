@@ -260,6 +260,17 @@ export async function renderPersonalAI(app, profile = {}) {
           </select>
           <input id="gantryLanguage" type="text" maxlength="80" placeholder="Target language, e.g. Spanish">
 
+          <h3>AI Collaboration Team</h3>
+          <div class="gantry-panel" id="gantryCollaborationPanel">
+            <p>Assign your AI specialists, submit a task, and review their proposals.</p>
+            <div id="gantryCollaborationAgents" class="gantry-small" aria-live="polite">Loading AI team...</div>
+            <form id="gantryCollaborationForm">
+              <textarea id="gantryCollaborationTask" rows="3" maxlength="4000" placeholder="Describe a task for GANTRY Analyst and GANTRY Reviewer" required></textarea>
+              <button id="gantryCollaborationRun" type="submit">Run AI Team</button>
+            </form>
+            <p id="gantryCollaborationStatus" class="gantry-small" aria-live="polite"></p>
+            <div id="gantryCollaborationResult" aria-live="polite"></div>
+          </div>
           <h3>Personal Systems</h3>
           <div class="gantry-panel">
             <strong>Personal Memory</strong>
@@ -640,6 +651,121 @@ export async function renderPersonalAI(app, profile = {}) {
       input.focus();
     }
   }
+
+  const collaborationAgents = document.querySelector("#gantryCollaborationAgents");
+  const collaborationForm = document.querySelector("#gantryCollaborationForm");
+  const collaborationStatus = document.querySelector("#gantryCollaborationStatus");
+  const collaborationResult = document.querySelector("#gantryCollaborationResult");
+
+  function renderCollaborationResult(result) {
+    collaborationResult.replaceChildren();
+    const heading = document.createElement("h4");
+    heading.textContent = "Task #" + result.taskId + " · " + result.status;
+    collaborationResult.appendChild(heading);
+    for (const run of result.runs || []) {
+      const article = document.createElement("section");
+      article.className = "gantry-panel";
+      const title = document.createElement("strong");
+      title.textContent = run.agentName + " · " + run.status;
+      article.appendChild(title);
+      const body = document.createElement("p");
+      body.textContent = run.output || run.error || "No output returned.";
+      article.appendChild(body);
+      collaborationResult.appendChild(article);
+    }
+    const synthesis = result.synthesis || {};
+    const summary = document.createElement("p");
+    summary.textContent = synthesis.answer || synthesis.summary || "No synthesis was returned.";
+    collaborationResult.appendChild(summary);
+    const note = document.createElement("p");
+    note.className = "gantry-small";
+    note.textContent = "Agent outputs are proposals. Human review is required; no external action was performed.";
+    collaborationResult.appendChild(note);
+    if (result.reviewRequired) {
+      const controls = document.createElement("div");
+      for (const decision of ["approved", "rejected"]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = decision === "approved" ? "Approve review" : "Reject review";
+        button.addEventListener("click", async () => {
+          button.disabled = true;
+          try {
+            await api("/api/personal-ai/collaboration/tasks/" + result.taskId + "/review", {
+              method: "POST",
+              body: JSON.stringify({ decision })
+            });
+            collaborationStatus.textContent = "Human review recorded: " + decision + ". No external action was executed.";
+            controls.querySelectorAll("button").forEach(item => { item.disabled = true; });
+          } catch (error) {
+            button.disabled = false;
+            collaborationStatus.textContent = error.message;
+          }
+        });
+        controls.appendChild(button);
+      }
+      collaborationResult.appendChild(controls);
+    }
+  }
+
+  async function refreshCollaborationAgents() {
+    const result = await api("/api/personal-ai/collaboration/agents");
+    collaborationAgents.replaceChildren();
+    for (const agent of result.agents || []) {
+      const row = document.createElement("label");
+      row.className = "gantry-small";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = Boolean(agent.assigned);
+      checkbox.disabled = agent.status !== "configured";
+      checkbox.addEventListener("change", async () => {
+        checkbox.disabled = true;
+        try {
+          await api("/api/personal-ai/collaboration/agents/" + encodeURIComponent(agent.id) + "/assignment", {
+            method: "POST",
+            body: JSON.stringify({ enabled: checkbox.checked })
+          });
+          agent.assigned = checkbox.checked;
+        } catch (error) {
+          checkbox.checked = !checkbox.checked;
+          collaborationStatus.textContent = error.message;
+        } finally {
+          checkbox.disabled = agent.status !== "configured";
+        }
+      });
+      row.append(checkbox, document.createTextNode(" " + agent.name + " — " + (agent.status === "configured" ? "configured" : "provider not configured")));
+      collaborationAgents.appendChild(row);
+    }
+    if (!(result.agents || []).length) collaborationAgents.textContent = "No AI agents are registered.";
+  }
+
+  collaborationForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const taskInput = document.querySelector("#gantryCollaborationTask");
+    const runButton = document.querySelector("#gantryCollaborationRun");
+    const task = taskInput.value.trim();
+    if (!task) return;
+    runButton.disabled = true;
+    collaborationStatus.textContent = "Running assigned AI specialists. This may take a little while...";
+    collaborationResult.replaceChildren();
+    try {
+      const result = await api("/api/personal-ai/collaboration/tasks", {
+        method: "POST",
+        body: JSON.stringify({ task })
+      });
+      renderCollaborationResult(result);
+      collaborationStatus.textContent = result.status === "completed" || result.status === "partial"
+        ? "Team run finished. Review the proposals below."
+        : "Team run status: " + result.status;
+    } catch (error) {
+      collaborationStatus.textContent = error.message;
+    } finally {
+      runButton.disabled = false;
+    }
+  });
+
+  refreshCollaborationAgents().catch(error => {
+    collaborationAgents.textContent = "Could not load AI team: " + error.message;
+  });
 
   async function refreshMemories() {
     const list = document.querySelector("#gantryMemoryList");
