@@ -14,6 +14,7 @@ const { resolveAriaProviderStatuses } = require('./aria-provider-registry');
 const { createAriaTaskDispatcher } = require('./aria-task-dispatcher');
 const { createAriaMultiAgentCoordinator } = require('./aria-multi-agent-coordinator');
 const { createAriaChangeReviewGate } = require('./aria-change-review-gate');
+const { createAriaProposalCheckRunner } = require('./aria-proposal-check-runner');
 
 function createAriaHostRuntime({
   registerTool,
@@ -36,6 +37,8 @@ function createAriaHostRuntime({
   compareAgentResults = null,
   executeApprovedChange = null,
   runChangeChecks = null,
+  sandboxProposalExecutor = null,
+  proposalCheckTimeoutMs = 120000,
   auditChangeReview = () => {}
 } = {}) {
   if (typeof registerTool !== 'function') {
@@ -77,9 +80,16 @@ function createAriaHostRuntime({
     providerStatuses: resolvedProviderStatuses
   });
 
+  if (runChangeChecks !== null && sandboxProposalExecutor !== null) {
+    throw new TypeError('provide either runChangeChecks or sandboxProposalExecutor, not both');
+  }
+  const proposalCheckRunner = sandboxProposalExecutor
+    ? createAriaProposalCheckRunner({ executeInSandbox: sandboxProposalExecutor, timeoutMs: proposalCheckTimeoutMs })
+    : runChangeChecks;
+
   const changeReviewGate = createAriaChangeReviewGate({
     executeApprovedChange,
-    runProposalChecks: runChangeChecks,
+    runProposalChecks: proposalCheckRunner,
     audit: auditChangeReview,
     authorizedAgentIds: agentDirectory.filter(item => item && item.enabled === true).map(item => item.agentId)
   });
@@ -134,6 +144,9 @@ function createAriaHostRuntime({
       communication: Object.freeze({
         status: 'registered',
         tools: communication.registered
+      }),
+      proposalChecks: Object.freeze({
+        status: proposalCheckRunner ? 'trusted_sandbox_executor_configured' : 'unavailable'
       }),
       github: Object.freeze({
         status: github.status,
