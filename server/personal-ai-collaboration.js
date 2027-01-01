@@ -84,7 +84,8 @@ async function runCollaboration(task) {
   if (!agents.length) return { status: "unavailable", runs: [] };
   const runs = await Promise.all(agents.map(agent => runAgent(agent, task)));
   const completed = runs.filter(run => run.status === "completed").length;
-  return { status: completed === runs.length ? "completed" : completed > 0 ? "partial" : "unavailable", runs };
+  const failed = runs.filter(run => run.status === "failed").length;
+  return { status: completed === runs.length ? "completed" : completed > 0 ? "partial" : failed > 0 ? "failed" : "unavailable", runs };
 }
 
 function ensureCollaborationSchema(db, save) {
@@ -151,7 +152,7 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
     }
     db.run("UPDATE personal_ai_collaboration_tasks SET status = ? WHERE id = ? AND user_id = ?", [result.status, taskId, req.user.id]);
     save();
-    res.status(result.status === "unavailable" ? 503 : 201).json({
+    res.status(result.status === "unavailable" ? 503 : result.status === "failed" ? 502 : 201).json({
       success: result.status !== "unavailable", taskId, status: result.status, runs: result.runs,
       reviewRequired: result.status === "completed" || result.status === "partial",
       note: "Agent outputs are proposals only. No external action has been performed."
@@ -177,6 +178,9 @@ function registerCollaborationRoutes(app, { db, save, queryOne, queryAll, authen
     }
     const task = queryOne("SELECT id, status FROM personal_ai_collaboration_tasks WHERE id = ? AND user_id = ?", [id, req.user.id]);
     if (!task) return res.status(404).json({ success: false, error: "Task not found" });
+    if (!["completed", "partial"].includes(task.status)) {
+      return res.status(409).json({ success: false, error: "Only tasks with agent output can be reviewed" });
+    }
     db.run("INSERT INTO personal_ai_collaboration_reviews (task_id, user_id, decision, notes) VALUES (?, ?, ?, ?)", [id, req.user.id, decision, notes || null]);
     audit(id, req.user.id, "human_" + decision, { hasNotes: Boolean(notes) });
     save();
