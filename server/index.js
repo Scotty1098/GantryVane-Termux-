@@ -239,7 +239,58 @@ async function startServer(options = {}) {
     next();
   }
 
+  app.post("/api/aria/tasks", authenticate, authLimiter, async (req, res) => {
+    try {
+      const body = typeof req.body.body === "string" ? req.body.body : "";
+      const subject = typeof req.body.subject === "string" ? req.body.subject : "Personal AI task";
+      const result = await ariaServerRuntime.submitUserTask({
+        userId: req.user.id,
+        body,
+        subject
+      });
+      if (!result.ok) {
+        return res.status(403).json({ success: false, error: "Aria task submission was not authorized" });
+      }
+      return res.status(202).json({
+        success: true,
+        status: "queued",
+        correlationId: result.correlationId,
+        messageId: result.messageId
+      });
+    } catch (error) {
+      return res.status(400).json({
+        success: false,
+        error: error && error.message === "task body must be a non-empty string up to 50000 characters"
+          ? error.message
+          : "Could not queue Aria task"
+      });
+    }
+  });
+
+  app.get("/api/aria/tasks/:correlationId", authenticate, (req, res) => {
+    try {
+      const correlationId = req.params.correlationId;
+      if (!/^task-[a-f0-9-]{36}$/.test(correlationId)) {
+        return res.status(400).json({ success: false, error: "Invalid task correlation ID" });
+      }
+      const results = ariaServerRuntime.readUserResults({
+        userId: req.user.id,
+        correlationId,
+        limit: 20
+      });
+      return res.json({ success: true, correlationId, results });
+    } catch {
+      return res.status(400).json({ success: false, error: "Could not read Aria task results" });
+    }
+  });
+
   registerPersonalAIRoutes(app, {
+    db,
+    save,
+    queryOne,
+    authenticate,
+    rateLimit
+  });  registerPersonalAIRoutes(app, {
     db,
     save,
     queryOne,
