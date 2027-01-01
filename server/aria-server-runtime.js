@@ -3,6 +3,7 @@
 const { createAgentCapabilityBridge } = require('./agent-capability-bridge');
 const { createAriaHostRuntime } = require('./aria-host-runtime');
 const { createAriaResearchCapability } = require('./aria-research-capability');
+const { createAriaDocumentCapability } = require('./aria-document-capability');
 
 /**
  * Assemble Aria's collaboration runtime inside the trusted Personal AI server.
@@ -27,7 +28,8 @@ function createAriaServerRuntime({
   capabilityDefinitions = [],
   authorizeCapabilityExecution = async () => false,
   auditCapability = () => {},
-  researchSearchProvider = null
+  researchSearchProvider = null,
+  resolveDocument = null
 } = {}) {
   if (!messageStore) throw new TypeError('durable messageStore is required');
   if (!Array.isArray(agentDirectory)) throw new TypeError('trusted agentDirectory must be an array');
@@ -74,6 +76,9 @@ function createAriaServerRuntime({
   const effectiveCapabilityDefinitions = [...capabilityDefinitions];
   if (typeof researchSearchProvider === 'function') {
     effectiveCapabilityDefinitions.push(createAriaResearchCapability({ searchProvider: researchSearchProvider }));
+  }
+  if (typeof resolveDocument === 'function') {
+    effectiveCapabilityDefinitions.push(createAriaDocumentCapability({ resolveDocument }));
   }
 
   const autonomyEnabled = String(env.ARIA_AUTONOMY_ENABLED || '').toLowerCase() === 'true';
