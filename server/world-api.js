@@ -163,8 +163,10 @@ function registerWorldApi(app, { db, save, queryOne, authenticate }) {
   app.delete("/api/research/records/:id", authenticate, (req, res) => {
     const existing = queryOne("SELECT id FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
     if (!existing) return res.status(404).json({ error: "Research record not found." });
-    db.run("DELETE FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
-    db.run("INSERT INTO audit_log (user_id, action, details) VALUES (?, ?, ?)", [req.user.id, "research_record_deleted", "Deleted record " + req.params.id]);
+    withResearchTransaction(db, () => {
+      db.run("DELETE FROM world_research_records WHERE id = ? AND user_id = ?", [req.params.id, req.user.id]);
+      db.run("INSERT INTO audit_log (user_id, action, details) VALUES (?, ?, ?)", [req.user.id, "research_record_deleted", "Deleted record " + req.params.id]);
+    });
     save();
     res.json({ success: true });
   });
