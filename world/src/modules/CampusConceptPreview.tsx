@@ -108,7 +108,7 @@ function CampusBlock({ block, selected, onSelect }: { block: Block; selected: bo
   const centerY = (a[1] + b[1] + c[1] + e[1]) / 4
   return (
     <g role="button" tabIndex={0} aria-label={'Select ' + block.label + ' building concept'} aria-pressed={selected} onClick={onSelect} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect() } }} style={{ cursor: 'pointer' }}>
-      <polygon points={points([b, c, baseC, baseB]) fill="#304b59" stroke="#b8d2d9" strokeWidth="1" />
+      <polygon points={points([b, c, baseC, baseB])} fill="#304b59" stroke="#b8d2d9" strokeWidth="1" />
       <polygon points={points([e, c, baseC, baseE])} fill="#456675" stroke="#b8d2d9" strokeWidth="1" />
       <polygon points={points([a, b, c, e])} fill={selected ? '#d4e9a4' : block.color} stroke={selected ? '#ffffff' : '#e1f4fa'} strokeWidth={selected ? 2.6 : 1.2} />
       <text x={centerX} y={centerY + 3} fill="#f7fcff" fontSize="9" fontWeight="700" textAnchor="middle" paintOrder="stroke" stroke="#263b46" strokeWidth="2">{block.label}</text>
