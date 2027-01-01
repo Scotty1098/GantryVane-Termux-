@@ -78,7 +78,7 @@ import { WorldPrinterSupport } from './WorldPrinterSupport'
 import { SolarSystem3D } from './SolarSystem3D'
 
 type ViewId = 'village' | 'region' | 'globe' | 'space'
-type SpaceTab = 'solar' | 'other'
+type SpaceTab = 'solar' | 'other' | 'galaxies'
 
 function download(filename: string, text: string, type: string) {
   const blob = new Blob([text], { type })
@@ -138,6 +138,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
     return 'village'
   })
   const [spaceTab, setSpaceTab] = useState<SpaceTab>(() => (readSectionParam() === 'other' ? 'other' : 'solar'))
+  const [selectedGalaxyId, setSelectedGalaxyId] = useState('milky-way')
   const [tool, setTool] = useState<TileId | 'erase'>('solar')
   const [landscapeBrush, setLandscapeBrush] = useState<LandscapeBrush | DesertBrush | ''>('')
   const [mode, setMode] = useState<'build' | 'explore' | 'follow'>('explore')
@@ -2482,6 +2483,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
           <div className="row">
             <button className={`tab ${spaceTab === 'solar' ? 'active' : ''}`} onClick={() => setSpaceTab('solar')}>Solar System</button>
             <button className={`tab ${spaceTab === 'other' ? 'active' : ''}`} onClick={() => setSpaceTab('other')}>Other Worlds</button>
+            <button className={`tab ${spaceTab === 'galaxies' ? 'active' : ''}`} onClick={() => setSpaceTab('galaxies')}>Galaxy Atlas</button>
           </div>
           {spaceTab === 'solar' && (
             <>
@@ -2552,6 +2554,58 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
               </div>
               {world.probes.map((probe) => <div className="card" key={probe.id}>{probe.name} · {probe.zone} · {probe.note}</div>)}
             </>
+          )}
+          {spaceTab === 'galaxies' && (
+            <section className="stack" aria-label="Galaxy atlas">
+              <div className="banner"><strong>GANTRY Galactic Atlas</strong> · Map nearby galaxies and chart deep-space destinations.</div>
+              <p className="muted">Schematic educational sky map, not a live telescope survey. Distances are approximate. Intergalactic travel is simulated gameplay, not a real spacecraft capability.</p>
+              <div className="card stack">
+                <strong>Nearby galaxies · schematic map</strong>
+                <svg viewBox="0 0 720 390" role="img" aria-label="Schematic map of the Milky Way and nearby galaxies" style={{ width: '100%', height: 'auto', background: 'radial-gradient(ellipse at center,#142b49,#050a14 72%)', borderRadius: 14 }}>
+                  {Array.from({length:85},(_,i)=><circle key={i} cx={(i*83+29)%700+10} cy={(i*47+13)%370+10} r={i%7===0?1.7:.8} fill="#dbeafe" opacity={i%4===0?.9:.48}/>)}
+                  <path d="M105 198 C170 120 260 115 340 192 C270 275 170 278 105 198Z" fill="none" stroke="#60a5fa" strokeWidth="2" opacity=".7"/>
+                  {[
+                    ['milky-way',220,195,'Milky Way'],['large-magellanic-cloud',130,300,'Large Magellanic Cloud'],['small-magellanic-cloud',70,330,'Small Magellanic Cloud'],['andromeda',505,105,'Andromeda'],['triangulum',565,165,'Triangulum'],['whirlpool',625,280,'Whirlpool'],['sombrero',440,315,'Sombrero']
+                  ].map(([id,x,y,label])=><g key={String(id)} onClick={()=>setSelectedGalaxyId(String(id))} style={{cursor:'pointer'}}>
+                    <circle cx={Number(x)} cy={Number(y)} r={selectedGalaxyId===id?19:13} fill={selectedGalaxyId===id?'#38bdf866':'#60a5fa33'} stroke={selectedGalaxyId===id?'#fde68a':'#93c5fd'} strokeWidth="2"/>
+                    <circle cx={Number(x)} cy={Number(y)} r="3" fill="#fff"/><text x={Number(x)+14} y={Number(y)-12} fill="#eaf4ff" fontSize="12">{String(label)}</text>
+                  </g>)}
+                </svg>
+                <div className="row">
+                  {[
+                    ['milky-way','Milky Way','Spiral galaxy','Home galaxy','Our Solar System is located in the Milky Way.'],
+                    ['large-magellanic-cloud','Large Magellanic Cloud','Satellite irregular galaxy','about 163,000 light-years','A satellite galaxy of the Milky Way.'],
+                    ['small-magellanic-cloud','Small Magellanic Cloud','Satellite dwarf galaxy','about 200,000 light-years','A nearby dwarf galaxy interacting with the Milky Way.'],
+                    ['andromeda','Andromeda Galaxy (M31)','Spiral galaxy','about 2.5 million light-years','The nearest large spiral galaxy to the Milky Way.'],
+                    ['triangulum','Triangulum Galaxy (M33)','Spiral galaxy','about 2.7 million light-years','A member of the Local Group.'],
+                    ['whirlpool','Whirlpool Galaxy (M51)','Interacting spiral galaxies','about 31 million light-years','A famous interacting galaxy pair.'],
+                    ['sombrero','Sombrero Galaxy (M104)','Unbarred spiral galaxy','about 29 million light-years','A bright galaxy with a prominent dust lane.']
+                  ].map(([id,name])=><button key={id} className={selectedGalaxyId===id?'chip active':'chip'} onClick={()=>setSelectedGalaxyId(id)}>{name}</button>)}
+                </div>
+              </div>
+              {(() => {
+                const data=[
+                  {id:'milky-way',name:'Milky Way',kind:'Spiral galaxy',distance:'Home galaxy',note:'Our Solar System is located in the Milky Way.'},
+                  {id:'large-magellanic-cloud',name:'Large Magellanic Cloud',kind:'Satellite irregular galaxy',distance:'about 163,000 light-years',note:'A satellite galaxy of the Milky Way.'},
+                  {id:'small-magellanic-cloud',name:'Small Magellanic Cloud',kind:'Satellite dwarf galaxy',distance:'about 200,000 light-years',note:'A nearby dwarf galaxy interacting with the Milky Way.'},
+                  {id:'andromeda',name:'Andromeda Galaxy (M31)',kind:'Spiral galaxy',distance:'about 2.5 million light-years',note:'The nearest large spiral galaxy to the Milky Way.'},
+                  {id:'triangulum',name:'Triangulum Galaxy (M33)',kind:'Spiral galaxy',distance:'about 2.7 million light-years',note:'A member of the Local Group.'},
+                  {id:'whirlpool',name:'Whirlpool Galaxy (M51)',kind:'Interacting spiral galaxies',distance:'about 31 million light-years',note:'A famous interacting galaxy pair.'},
+                  {id:'sombrero',name:'Sombrero Galaxy (M104)',kind:'Unbarred spiral galaxy',distance:'about 29 million light-years',note:'A bright galaxy with a prominent dust lane.'}
+                ]
+                const selected=data.find(g=>g.id===selectedGalaxyId)??data[0]
+                return <article className="card stack"><strong>{selected.name}</strong><span>{selected.kind} · {selected.distance}</span><p>{selected.note}</p>
+                  <button className="primary" onClick={()=>{
+                    const note=`Simulated navigation destination: ${selected.name} (${selected.distance}). ${selected.note}`
+                    addGps({name:selected.name,domain:'Space',country:'',continent:'',lat:null,lon:null,body:selected.id,note,legKm:0})
+                    setFieldCard(note); setGantryGuideReply(`Destination selected: ${selected.name}. I can guide your simulated voyage and help map discoveries.`)
+                    recordEvent('Space','Galaxy Atlas',`Selected simulated voyage destination ${selected.name}.`)
+                    setStatus(`Galaxy destination selected: ${selected.name}. This is a simulated voyage.`)
+                  }}>Set voyage destination</button>
+                </article>
+              })()}
+              <div className="banner warn">Users can chart destinations and save waypoints in the simulation. Real intergalactic travel is not currently possible with known technology.</div>
+            </section>
           )}
           {spaceTab === 'other' && alien && (
             <>
