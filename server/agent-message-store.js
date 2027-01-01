@@ -90,6 +90,9 @@ function createSqlAgentMessageStore({ db, save, claimLeaseMs = 300000 } = {}) {
          AND (status = 'pending' OR (status = 'claimed' AND claimed_at <= ?))`,
       [now, messageId, recipientAgent, staleBefore]
     );
+    // sql.js exposes getRowsModified(); use it to distinguish a successful
+    // lease acquisition from a concurrent worker's already-claimed row.
+    if (typeof db.getRowsModified === 'function' && db.getRowsModified() === 0) return null;
     save();
     return queryAll(
       'SELECT * FROM agent_bridge_messages WHERE id = ? AND recipient_agent = ? AND status = ?',
