@@ -290,12 +290,6 @@ async function startServer(options = {}) {
     queryOne,
     authenticate,
     rateLimit
-  });  registerPersonalAIRoutes(app, {
-    db,
-    save,
-    queryOne,
-    authenticate,
-    rateLimit
   });
 
   registerLocalBotRoutes(app, authenticate);
