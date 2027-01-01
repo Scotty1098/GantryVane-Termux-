@@ -1638,7 +1638,10 @@ async function gantryPage(profile = {}) {
           <h1>GANTRY</h1>
           <p>Your Personal AI Assistant</p>
         </div>
-        <button data-route="home">← Main Dashboard</button>
+        <nav class="gantry-header-actions" aria-label="GANTRY experiences">
+          <a class="gantry-world-link" href="/world/" aria-label="Open GANTRY AI World as its own page">Open GANTRY AI World ↗</a>
+          <button type="button" data-route="home">← Main Dashboard</button>
+        </nav>
       </header>
 
       <div class="gantry-status">
