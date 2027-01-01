@@ -1,0 +1,40 @@
+.gantry-voice-toolbar {
+  margin: 14px 0;
+  padding: 14px;
+  border: 1px solid #24516a;
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(16, 43, 64, .92), rgba(8, 24, 39, .96));
+}
+.gantry-voice-toolbar h3 { margin: 0 0 10px; color: #eaf6ff; font-size: 1rem; }
+.gantry-voice-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.gantry-voice-actions button { flex: 1 1 150px; min-height: 48px; margin: 0; }
+.gantry-voice-actions #gantrySpeak { background: linear-gradient(120deg, #07516a, #0b7184); font-weight: 700; }
+.gantry-voice-toolbar [data-wake-state="foreground-listening"] { border-color: #e5b84b; }
+#gantryVoiceStatus[data-voice-state="error"] { color: #ffb4a8; }
+#gantryVoiceStatus[data-voice-state="paused"] { color: #e5c57a; }
+.gantry-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  padding: 4px 2px 9px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+.gantry-tabs button { flex: 0 0 auto; min-width: max-content; scroll-snap-align: start; }
+.gantry-tabs button[aria-pressed="true"] { outline: 2px solid rgba(0, 229, 255, .35); outline-offset: 1px; }
+.gantry-tabs button:focus-visible, .gantry-voice-actions button:focus-visible, #gantryInstallApp:focus-visible {
+  outline: 3px solid #f3c969;
+  outline-offset: 3px;
+}
+@media (max-width: 650px) {
+  .gantry-voice-toolbar { padding: 12px; }
+  .gantry-voice-actions { display: grid; grid-template-columns: 1fr; }
+  .gantry-voice-actions button { width: 100%; }
+  .gantry-header-actions { width: 100%; }
+  .gantry-header-actions button { flex: 1 1 140px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gantry-tabs { scroll-behavior: auto; }
+}
