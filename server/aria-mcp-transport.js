@@ -3,14 +3,14 @@
 const SERVER_INFO = Object.freeze({ name: 'gantry-aria-bridge', version: '0.1.0' });
 const PROTOCOL_VERSION = '2025-03-26';
 
-function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime } = {}) {
+function registerAriaMcpRoute(app, { authenticateToken, ariaRuntime, limiter = (_req, _res, next) => next() } = {}) {
   if (!app || typeof app.post !== 'function' || typeof authenticateToken !== 'function' ||
       !ariaRuntime || typeof ariaRuntime.submitUserTask !== 'function' ||
       typeof ariaRuntime.readUserResults !== 'function') {
     throw new TypeError('app, connector authentication, and Aria runtime are required');
   }
 
-  app.post('/mcp', async (req, res) => {
+  app.post('/mcp', limiter, async (req, res) => {
     const header = req.headers.authorization || '';
     const match = header.match(/^Bearer (gpa_[A-Za-z0-9_-]{43})$/);
     const credential = match ? authenticateToken(match[1]) : null;
