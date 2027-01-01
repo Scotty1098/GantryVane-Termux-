@@ -219,7 +219,7 @@ export default function App() {
   }, [route, theme])
 
   return (
-    <div className={`app-shell ${new URLSearchParams(window.location.hash.split('?')[1] || '').get('embedded') === 'personal-ai' ? 'embedded-world' : ''}`}>
+    <div className={`app-shell website-shell ${new URLSearchParams(window.location.hash.split('?')[1] || '').get('embedded') === 'personal-ai' ? 'embedded-world' : ''}`}>
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-mark">GV</div>
@@ -242,6 +242,17 @@ export default function App() {
       </aside>
 
       <div className="main">
+        <nav className="website-nav" aria-label="GANTRYVANE website navigation">
+          <button className="website-brand" onClick={() => go('welcome')}><span className="brand-mark">GV</span><span><strong>GANTRYVANE</strong><small>NEW EARTH · AI WORLD</small></span></button>
+          <div className="website-nav-links">
+            <button className={route === 'world' ? 'active' : '' } onClick={() => go('world')}>AI World</button>
+            <button className={route === 'construction' ? 'active' : '' } onClick={() => go('construction')}>Build</button>
+            <button className={route === 'lab' ? 'active' : '' } onClick={() => go('lab')}>Technology</button>
+            <button className={route === 'space' ? 'active' : '' } onClick={() => go('space')}>Universe</button>
+            <button onClick={() => { window.location.href = '/#gantry' }}>Personal AI</button>
+          </div>
+          <button className="website-account" onClick={() => go('account')}>{account ? account.displayName : 'Sign in'}</button>
+        </nav>
         <header className="topbar">
           <div>
             <h1>{TITLES[route].title}</h1>
