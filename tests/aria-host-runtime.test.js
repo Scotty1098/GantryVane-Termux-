@@ -163,6 +163,35 @@ test('integrates specialist routes and refuses dispatch to unavailable providers
   runtime.stop();
 });
 
+
+test('starts a provider-specific specialist worker without requiring the OpenAI main runner', () => {
+  const providerClient = {
+    chat: { completions: { create: async () => ({
+      choices: [{ message: { role: 'assistant', content: 'Specialist review complete.' } }]
+    }) } }
+  };
+  const runtime = createAriaHostRuntime({
+    registerTool() {},
+    agentBridge: agentBridgeStub(),
+    messageStore: storeStub(),
+    providerClients: { grok: providerClient },
+    agentDirectory: [{
+      agentId: 'grok-reviewer',
+      providerId: 'grok',
+      role: 'reviewer',
+      enabled: true
+    }],
+    autonomyEnabled: true
+  });
+  const status = runtime.status();
+  assert.equal(status.autonomy.status, 'model_runner_unavailable');
+  assert.equal(status.specialistWorkers.length, 1);
+  assert.equal(status.specialistWorkers[0].agentId, 'grok-reviewer');
+  assert.equal(status.specialistWorkers[0].running, true);
+  runtime.stop();
+  assert.equal(runtime.status().specialistWorkers[0].running, false);
+});
+
 test('wires isolated proposal checks and reports sandbox readiness', async () => {
   let sandboxRequest;
   const runtime = createAriaHostRuntime({
