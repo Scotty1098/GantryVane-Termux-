@@ -15,7 +15,9 @@ const names = [
   "GANTRY_AGENT_A_API_KEY", "GANTRY_AGENT_A_BASE_URL", "GANTRY_AGENT_A_MODEL",
   "GANTRY_AGENT_B_API_KEY", "GANTRY_AGENT_B_BASE_URL", "GANTRY_AGENT_B_MODEL",
   "GANTRY_AGENT_REGISTRY_JSON", "GANTRY_AGENT_C_API_KEY", "GANTRY_AGENT_C_MODEL",
-  "GANTRY_SYNTHESIS_API_KEY", "GANTRY_SYNTHESIS_MODEL", "GANTRY_SYNTHESIS_BASE_URL"
+  "GANTRY_SYNTHESIS_API_KEY", "GANTRY_SYNTHESIS_MODEL", "GANTRY_SYNTHESIS_BASE_URL",
+  "XAI_API_KEY", "XAI_MODEL", "GANTRY_CHATGPT_API_KEY", "GANTRY_CHATGPT_MODEL",
+  "NOVA_API_KEY", "NOVA_MODEL", "NOVA_BASE_URL"
 ];
 
 async function withCleanAgentEnv(run) {
@@ -34,7 +36,7 @@ async function withCleanAgentEnv(run) {
 test("collaboration agents do not become configured without explicit independent credentials and models", async () => {
   await withCleanAgentEnv(() => {
     const agents = getCollaborationAgents();
-    assert.equal(agents.length, 2);
+    assert.equal(agents.length, 4);
     assert.equal(agents[0].config, null);
     assert.equal(agents[1].config, null);
   });
@@ -44,7 +46,7 @@ test("collaboration reports unavailable when no independent agent is configured"
   await withCleanAgentEnv(async () => {
     const result = await runCollaboration("Prepare a harmless project outline");
     assert.equal(result.status, "unavailable");
-    assert.equal(result.runs.length, 2);
+    assert.equal(result.runs.length, 4);
     assert.ok(result.runs.every(run => run.status === "unavailable"));
     assert.ok(result.runs.every(run => run.output === null));
   });
