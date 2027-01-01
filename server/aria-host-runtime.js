@@ -158,6 +158,8 @@ function createAriaHostRuntime({
     proposeChange: changeReviewGate.propose,
     stageAgentPatch: changeReviewGate.stageAgentPatch,
     recordChangeReview: changeReviewGate.recordReview,
+    detectChangeConflicts: changeReviewGate.detectConflicts,
+    compareChangeProposals: changeReviewGate.compareProposals,
     prepareChangeApproval: changeReviewGate.prepareApproval,
     approveAndApplyChange: changeReviewGate.approveAndApply,
     rejectChange: changeReviewGate.reject,
