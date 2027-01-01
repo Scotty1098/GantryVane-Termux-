@@ -52,7 +52,7 @@ function install(shell){
         const description=document.createElement("p");description.textContent=item.description;
         const state=document.createElement("p");state.className="gantry-small";state.textContent=item.available?"Connected runtime available":"Not connected · "+item.availability;
         const label=document.createElement("label");label.className="gantry-small";
-        const toggle=document.createElement("input");toggle.type="checkbox";toggle.checked=item.enabled;toggle.disabled=item.risk==="critical"||!item.available;
+        const toggle=document.createElement("input");toggle.type="checkbox";toggle.checked=item.enabled;toggle.disabled=item.risk==="critical";
         toggle.addEventListener("change",async()=>{
           const wanted=toggle.checked;toggle.disabled=true;
           try{
@@ -60,7 +60,7 @@ function install(shell){
             const data=await saved.json();if(!saved.ok)throw new Error(data.error||"Permission update failed.");
             state.textContent="Permission "+(data.enabled?"enabled":"disabled")+" · runtime connection still required";
           }catch(error){toggle.checked=!wanted;state.textContent=error.message;}
-          finally{toggle.disabled=!item.available||item.risk==="critical";}
+          finally{toggle.disabled=item.risk==="critical";}
         });
         label.append(toggle,document.createTextNode(" Allow this capability"));
         row.append(title,description,state,label);capabilityHost.append(row);
@@ -75,7 +75,6 @@ function install(shell){
   bar.querySelector("#gantryNexusHome").addEventListener("click",()=>{shell.querySelector('[data-gantry-tab="chat"]')?.click();shell.classList.remove("nexus-tools-open");});
   bar.querySelector("#gantryNexusCommand").addEventListener("submit",e=>{e.preventDefault();const value=bar.querySelector("#gantryNexusInput").value.trim();if(!value)return;const input=shell.querySelector("#gantryMessageInput");const form=shell.querySelector("#gantryChatForm");if(input&&form){input.value=value;form.requestSubmit();shell.querySelector('[data-gantry-tab="chat"]')?.click();bar.querySelector("#gantryNexusInput").value="";}});
   shell.querySelectorAll("[data-gantry-tab]").forEach(button=>button.addEventListener("click",()=>{dock.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x.dataset.nexusTab===button.dataset.gantryTab));if(button.dataset.gantryTab==="tools")shell.classList.add("nexus-tools-open");}));
-  shell.querySelector("#gantryMode")?.addEventListener("change",e=>{if(e.target.value==="nexus")e.target.value="default";});
   const heading=shell.querySelector(".gantry-chat-heading h2");if(heading&&heading.textContent.includes("Talk to"))heading.textContent="GANTRY NEXUS · Assistant";
 }
 function boot(){document.querySelectorAll(".gantry-shell").forEach(install);}
