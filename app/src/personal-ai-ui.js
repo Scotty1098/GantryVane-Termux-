@@ -229,7 +229,7 @@ export async function renderPersonalAI(app, profile = {}) {
           </div>
           <div class="gantry-panel">
             <strong>Small files</strong>
-            <input id="gantryFileInput" type="file">
+            <input id="gantryFileInput" type="file" accept=".txt,.md,.csv,.json,.pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx,.pptx">
             <div id="gantryFileList" class="gantry-small">Loading files...</div>
           </div>
           <div class="gantry-panel">
@@ -300,6 +300,7 @@ export async function renderPersonalAI(app, profile = {}) {
           </section>
           <section class="gantry-panel">
             <h3>Saved files</h3>
+            <p>Uploaded Word, Excel, PowerPoint, PDF, and other supported files can be downloaded here. Maximum file size: 8 MB.</p>
             <div id="gantryWorkspaceFiles" class="gantry-small">Loading saved files...</div>
           </section>
         </main>
