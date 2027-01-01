@@ -1502,6 +1502,9 @@ function accountPage(id, mode) {
         <p id="accountMessage">${mode === "login" ? takeSignInNotice() : ""}</p>
         ${isPersonalAI ? `
           <button data-route="register-gantry">Create Personal AI Account</button>
+        ` : id === "agency" ? `
+          <p class="muted">New to GANTRY? Create one GANTRY account to use the demonstration portals. Account creation does not grant membership in an external organization or a GANTRY agency workspace. An authorized GANTRY agency administrator must still invite you.</p>
+          <button data-route="register-gantry">Create GANTRY Account</button>
         ` : ""}
       `}
     </main>
