@@ -325,3 +325,28 @@ test('routes an OpenRouter-backed specialist through its own isolated worker', (
   assert.equal(runtime.status().specialistWorkers[0].running, true);
   runtime.stop();
 });
+
+test('exposes only host-registered capabilities and enforces authorization at invocation', async () => {
+  let ran = false;
+  const runtime = createAriaHostRuntime({
+    registerTool() {},
+    agentBridge: agentBridgeStub(),
+    messageStore: storeStub(),
+    capabilityDefinitions: [{
+      id: 'research.lookup',
+      label: 'Research lookup',
+      risk: 'low',
+      execute: async input => { ran = true; return { query: input.query }; }
+    }],
+    authorizeCapability: async ({ capabilityId, context }) =>
+      capabilityId === 'research.lookup' && context.userId === 'founder-1'
+  });
+  assert.equal(runtime.status().capabilities[0].id, 'research.lookup');
+  const denied = await runtime.invokeCapability('research.lookup', { query: 'test' }, { userId: 'other' });
+  assert.equal(denied.status, 'permission_denied');
+  assert.equal(ran, false);
+  const allowed = await runtime.invokeCapability('research.lookup', { query: 'test' }, { userId: 'founder-1' });
+  assert.equal(allowed.ok, true);
+  assert.deepEqual(allowed.result, { query: 'test' });
+  assert.equal(ran, true);
+});
