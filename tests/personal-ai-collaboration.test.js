@@ -304,8 +304,8 @@ test("a collaboration task accepts one final human review and rejects a contradi
     if (!result.length || !result[0].values.length) return null;
     return Object.fromEntries(result[0].columns.map((key, index) => [key, result[0].values[0][index]]));
   };
-  const queryAll = (sql, params = []) => {
-    const result = db.exec(sql, params);
+  const queryAll = (database, sql, params = []) => {
+    const result = database.exec(sql, params);
     if (!result.length) return [];
     return result[0].values.map(row => Object.fromEntries(result[0].columns.map((key, index) => [key, row[index]])));
   };
