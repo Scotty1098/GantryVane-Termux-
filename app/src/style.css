@@ -425,3 +425,47 @@ a { color: #00e5ff; }
   .gv-experience-grid { grid-template-columns: 1fr; }
   .gv-site-header { margin-left: 0; margin-right: 0; }
 }
+
+/* GANTRY multi-agent collaboration workspace */
+.gantry-collaboration { grid-column: 1 / -1; }
+.gantry-collab-agent-list { display: grid; gap: 8px; }
+.gantry-collab-agent {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 10px 12px; border: 1px solid #24516a; border-radius: 8px;
+  background: #0b1b2b;
+}
+.gantry-collab-agent span { color: #a7bacb; font-size: 13px; text-transform: capitalize; }
+.gantry-collab-form { display: grid; gap: 10px; margin: 14px 0; }
+.gantry-collab-form label, .gantry-collab-review label { color: #c9d9e6; font-weight: 600; }
+.gantry-collab-form textarea, .gantry-collab-review textarea {
+  width: 100%; min-height: 90px; padding: 12px; resize: vertical;
+  border: 1px solid #00bcd4; border-radius: 8px; background: #102235; color: #fff;
+  font: inherit;
+}
+.gantry-collab-form button { justify-self: start; }
+.gantry-collab-result { margin-top: 18px; }
+.gantry-collab-result h3 { margin-top: 20px; }
+.gantry-collab-confidence { color: #9dd8e6; }
+.gantry-collab-answer { border-left: 3px solid #00bcd4; padding-left: 10px; }
+.gantry-collab-review { margin-top: 18px; padding-top: 14px; border-top: 1px solid #24516a; }
+.gantry-collab-review .gantry-timer-actions button { width: auto; }
+@media (max-width: 650px) {
+  .gantry-collab-form button { width: 100%; }
+  .gantry-collab-agent { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .gantry-collab-review .gantry-timer-actions { grid-template-columns: 1fr; }
+  .gantry-collab-review .gantry-timer-actions button { width: 100%; }
+}
+
+
+.gantry-collab-history { margin-top: 16px; }
+.gantry-collab-history-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.gantry-collab-history-heading button { width: auto; }
+.gantry-collab-history-list { display: grid; gap: 8px; margin-top: 12px; }
+.gantry-collab-history-item {
+  display: grid; gap: 4px; width: 100%; padding: 12px; text-align: left;
+  color: #eff8ff; background: #0b1b2b; border: 1px solid #24516a; border-radius: 8px;
+  cursor: pointer;
+}
+.gantry-collab-history-item:hover, .gantry-collab-history-item:focus-visible { border-color: #00bcd4; }
+.gantry-collab-history-item span { color: #c2d3df; overflow-wrap: anywhere; }
+.gantry-collab-history-item small { color: #8da8ba; }
