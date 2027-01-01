@@ -241,6 +241,13 @@ export async function renderPersonalAI(app, profile = {}) {
             <div id="gantryGoalList" class="gantry-small">Loading goals...</div>
           </div>
           <div class="gantry-panel">
+            <strong>Microsoft Office</strong>
+            <p>Open Word, Excel, or PowerPoint. Sign in with your Microsoft account to create and save files in Microsoft 365.</p>
+            <button id="gantryOpenWord" type="button">Microsoft Word</button>
+            <button id="gantryOpenExcel" type="button">Microsoft Excel</button>
+            <button id="gantryOpenPowerPoint" type="button">Microsoft PowerPoint</button>
+          </div>
+          <div class="gantry-panel">
             <strong>Your data</strong>
             <button id="gantryExport" type="button">Export JSON</button>
             <input id="gantryImport" type="file" accept="application/json">
@@ -667,8 +674,31 @@ export async function renderPersonalAI(app, profile = {}) {
       }
       if (!filesResult.files.length) filesHost.textContent = "No uploaded files yet.";
       for (const file of filesResult.files) {
-        const item = document.createElement("p");
-        item.textContent = file.filename + " · " + file.size_bytes + " bytes";
+        const item = document.createElement("div");
+        item.className = "gantry-panel";
+        const label = document.createElement("p");
+        label.textContent = file.filename + " · " + file.size_bytes + " bytes";
+        const download = document.createElement("button");
+        download.type = "button";
+        download.textContent = "Download";
+        download.addEventListener("click", async () => {
+          try {
+            const result = await api("/api/personal-ai/files/" + file.id);
+            const binary = atob(result.file.content_base64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+            const blob = new Blob([bytes], { type: result.file.mime_type || "application/octet-stream" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = result.file.filename;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          } catch (error) {
+            document.querySelector("#gantryWorkspaceStatus").textContent = error.message;
+          }
+        });
+        item.append(label, download);
         filesHost.appendChild(item);
       }
     } catch (error) {
@@ -955,6 +985,10 @@ export async function renderPersonalAI(app, profile = {}) {
       status.textContent = error.message;
     }
   });
+
+  document.querySelector("#gantryOpenWord").addEventListener("click", () => openExternal("https://www.office.com/launch/word"));
+  document.querySelector("#gantryOpenExcel").addEventListener("click", () => openExternal("https://www.office.com/launch/excel"));
+  document.querySelector("#gantryOpenPowerPoint").addEventListener("click", () => openExternal("https://www.office.com/launch/powerpoint"));
 
   document.querySelector("#gantryWorkspaceSaveForm").addEventListener("submit", async event => {
     event.preventDefault();
