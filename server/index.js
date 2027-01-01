@@ -196,7 +196,19 @@ async function startServer(options = {}) {
     }
   }
 
-  const ariaConnectorTokens = createAriaConnectorTokenService({ db, save, queryOne });
+  function queryAll(sql, params = []) {
+    const statement = db.prepare(sql);
+    const rows = [];
+    try {
+      statement.bind(params);
+      while (statement.step()) rows.push(statement.getAsObject());
+      return rows;
+    } finally {
+      statement.free();
+    }
+  }
+
+  const ariaConnectorTokens = createAriaConnectorTokenService({ db, save, queryOne, queryAll });
 
   function connectorAuthenticate(req, res, next) {
     const header = req.headers.authorization || "";
@@ -293,6 +305,10 @@ async function startServer(options = {}) {
     } catch (error) {
       return res.status(400).json({ success: false, error: error.message || "Could not create connector token" });
     }
+  });
+
+  app.get("/api/aria/connector-tokens", authenticate, (req, res) => {
+    return res.json({ success: true, tokens: ariaConnectorTokens.list({ userId: req.user.id }) });
   });
 
   app.delete("/api/aria/connector-tokens/:id", authenticate, authLimiter, (req, res) => {
