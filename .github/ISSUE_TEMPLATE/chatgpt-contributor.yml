@@ -1,0 +1,60 @@
+name: ChatGPT Contributor Assignment
+description: Request a scoped GANTRYVANE task you can work on with ChatGPT or another coding assistant.
+title: "[Community contribution] "
+labels: ["community-contribution"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read [the Community AI Contributor Program](../../blob/main/docs/CHATGPT_CONTRIBUTOR_ONBOARDING.md) first. Do not include secrets, credentials, private user data, or production information.
+  - type: input
+    id: contributor
+    attributes:
+      label: GitHub username
+      description: Your GitHub username.
+      placeholder: "@username"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Contribution area
+      options:
+        - GANTRY Personal AI
+        - GANTRY AI World
+        - Shared engineering, testing, or documentation
+        - Accessibility or security review
+    validations:
+      required: true
+  - type: textarea
+    id: skills
+    attributes:
+      label: Skills and tools
+      description: Briefly describe relevant experience and tools.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed contribution
+      description: What small, specific improvement would you like to work on?
+    validations:
+      required: true
+  - type: textarea
+    id: plan
+    attributes:
+      label: ChatGPT development plan
+      description: What would you ask ChatGPT to inspect, implement, and test?
+    validations:
+      required: true
+  - type: checkboxes
+    id: safeguards
+    attributes:
+      label: Contributor safeguards
+      options:
+        - label: I will use an isolated branch or fork and submit a pull request.
+          required: true
+        - label: I will not access or modify production systems, user data, credentials, or secrets.
+          required: true
+        - label: I will report actual test results and will not merge or deploy without maintainer approval.
+          required: true
