@@ -1,0 +1,24 @@
+[build]
+  command = "npm run build && node scripts/assemble-netlify-site.mjs"
+  publish = "dist"
+
+# These mirror the static routes in server/index.js.
+[[redirects]]
+  from = "/world/*"
+  to = "/world/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/agency-demo/*"
+  to = "/agency-demo/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/favicon.ico"
+  to = "/icons/icon-192.png"
+  status = 200
+
+[[redirects]]
+  from = "/icon-192.png"
+  to = "/world/icon-192.png"
+  status = 200
