@@ -565,7 +565,7 @@ export async function renderPersonalAI(app, profile = {}) {
 
     try {
       const musicCommand = value.match(/^\\s*(?:hey gantry[, ]*)?(?:please\\s+)?(?:play|find|search for)\\s+(.+?)(?:\\s+on\\s+(spotify|youtube music|apple music))?\\s*$/i);
-      if (musicCommand && /\\b(music|song|songs|artist|album|playlist)\\b/i.test(value)) {
+      if (musicCommand && (musicCommand[2] || /\\b(music|song|songs|artist|album|playlist)\\b/i.test(value))) {
         const requested = musicCommand[1].replace(/\\s+on\\s+(spotify|youtube music|apple music)\\s*$/i, "").trim();
         const providerText = (musicCommand[2] || "spotify").toLowerCase();
         const provider = providerText === "youtube music" ? "youtube" : providerText === "apple music" ? "apple" : "spotify";
