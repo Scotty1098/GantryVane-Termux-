@@ -74,6 +74,7 @@ function createAriaChangeReviewGate({ executeApprovedChange = null, runProposalC
       id: proposal.id, branch: proposal.branch, path: proposal.path,
       message: proposal.message, author: proposal.author, status: proposal.status,
       reviews: Object.freeze(proposal.reviews.map(item => Object.freeze({ ...item }))),
+      checks: proposal.checks ? Object.freeze({ ...proposal.checks, checks: Object.freeze([...proposal.checks.checks]) }) : null,
       createdAt: proposal.createdAt, appliedAt: proposal.appliedAt
     });
   }
