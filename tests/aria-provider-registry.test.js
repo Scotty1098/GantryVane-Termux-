@@ -13,6 +13,7 @@ test('provider inventory reports configured and unavailable without exposing cre
     env: { OPENAI_API_KEY: secret, GEMINI_API_KEY: '   ' }
   });
   assert.deepEqual(statuses.map(item => [item.id, item.status]), [
+    ['openrouter', 'unavailable'],
     ['openai', 'configured'],
     ['grok', 'unavailable'],
     ['gemini', 'unavailable'],
@@ -37,7 +38,7 @@ test('provider can be explicitly disabled even when credentials are present', ()
 });
 
 test('provider definitions are validated', () => {
-  assert.equal(DEFAULT_PROVIDER_DEFINITIONS.length, 4);
+  assert.equal(DEFAULT_PROVIDER_DEFINITIONS.length, 5);
   assert.throws(() => resolveAriaProviderStatuses({ env: {}, definitions: [{}] }), /requires/);
   assert.throws(() => resolveAriaProviderStatuses({ env: {}, definitions: {} }), /array/);
 });
