@@ -167,8 +167,8 @@ test("collaboration synthesis combines completed contributions and discloses una
     { agentId: "d", agentName: "Failed", status: "failed", output: null }
   ]);
   assert.equal(synthesis.status, "ready_for_human_review");
-  assert.match(synthesis.summary, /Analyst:[\\s\\S]*Plan A/);
-  assert.match(synthesis.summary, /Reviewer:[\\s\\S]*Risk B/);
+  assert.match(synthesis.summary, /Analyst:[\s\S]*Plan A/);
+  assert.match(synthesis.summary, /Reviewer:[\s\S]*Risk B/);
   assert.deepEqual(synthesis.unavailableAgents, ["Unavailable"]);
   assert.deepEqual(synthesis.failedAgents, ["Failed"]);
   assert.equal(synthesis.disagreementAssessment, "no_explicit_signals_detected");
@@ -342,7 +342,7 @@ test("a collaboration task accepts one final human review and rejects a contradi
     const second = invoke("rejected");
     assert.equal(second.statusCode, 409);
     assert.match(second.payload.error, /already has a final review/);
-    assert.equal(queryAll("SELECT decision FROM personal_ai_collaboration_reviews WHERE task_id = ? AND user_id = ?", [8, 41]).length, 1);
+    assert.equal(queryAll(db, "SELECT decision FROM personal_ai_collaboration_reviews WHERE task_id = ? AND user_id = ?", [8, 41]).length, 1);
 
     const historyHandlers = routes.get("GET /api/personal-ai/collaboration/tasks");
     const historyResponse = response();
