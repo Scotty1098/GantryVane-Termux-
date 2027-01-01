@@ -5,13 +5,15 @@ const {
   getCollaborationAgents,
   runCollaboration,
   buildCollaborationSynthesis,
-  detectDisagreementSignals
+  detectDisagreementSignals,
+  runSynthesisAgent
 } = require("../server/personal-ai-collaboration");
 
 const names = [
   "GANTRY_AGENT_A_API_KEY", "GANTRY_AGENT_A_BASE_URL", "GANTRY_AGENT_A_MODEL",
   "GANTRY_AGENT_B_API_KEY", "GANTRY_AGENT_B_BASE_URL", "GANTRY_AGENT_B_MODEL",
-  "GANTRY_AGENT_REGISTRY_JSON", "GANTRY_AGENT_C_API_KEY", "GANTRY_AGENT_C_MODEL"
+  "GANTRY_AGENT_REGISTRY_JSON", "GANTRY_AGENT_C_API_KEY", "GANTRY_AGENT_C_MODEL",
+  "GANTRY_SYNTHESIS_API_KEY", "GANTRY_SYNTHESIS_MODEL", "GANTRY_SYNTHESIS_BASE_URL"
 ];
 
 async function withCleanAgentEnv(run) {
@@ -219,4 +221,69 @@ test("disagreement screen does not interpret unavailable agent output", () => {
     { agentId: "offline", agentName: "Offline", status: "unavailable", output: "I disagree." }
   ]);
   assert.deepEqual(signals, []);
+});
+
+test("VANE synthesis agent returns validated structured reconciliation", async () => {
+  await withCleanAgentEnv(async () => {
+    const originalFetch = global.fetch;
+    try {
+      process.env.GANTRY_SYNTHESIS_API_KEY = "unit-test-synthesis-key";
+      process.env.GANTRY_SYNTHESIS_MODEL = "unit-test-synthesis-model";
+      global.fetch = async (_url, options) => {
+        const payload = JSON.parse(options.body);
+        assert.match(payload.messages[1].content, /AGENT Analyst/);
+        return new Response(JSON.stringify({
+          id: "chatcmpl-synthesis-test",
+          object: "chat.completion",
+          created: 1,
+          model: "unit-test-synthesis-model",
+          choices: [{ index: 0, message: { role: "assistant", content: JSON.stringify({
+            answer: "The proposal is promising but needs validation.",
+            agreements: ["Both agents support a staged rollout."],
+            disagreements: [{ claim: "Timeline", positions: ["Agent A: short", "Agent B: longer"], resolution_status: "unresolved" }],
+            evidenceGaps: ["No measured performance data was supplied."],
+            confidence: "medium",
+            confidenceReason: "The agents agree on direction but provide no benchmark evidence."
+          }) }, finish_reason: "stop" }]
+        }), { status: 200, headers: { "content-type": "application/json" } });
+      };
+      const fallback = buildCollaborationSynthesis([
+        { agentId: "a", agentName: "Analyst", status: "completed", output: "Staged rollout." }
+      ]);
+      const result = await runSynthesisAgent("Review rollout plan", [
+        { agentId: "a", agentName: "Analyst", status: "completed", output: "Staged rollout." }
+      ], fallback);
+      assert.equal(result.method, "dedicated_ai_synthesis");
+      assert.equal(result.confidence, "medium");
+      assert.equal(result.disagreements[0].resolution_status, "unresolved");
+      assert.equal(result.requiresHumanReview, true);
+      assert.equal(result.synthesisAgent.status, "completed");
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+});
+
+test("VANE synthesis falls back transparently when structured provider output is invalid", async () => {
+  await withCleanAgentEnv(async () => {
+    const originalFetch = global.fetch;
+    try {
+      process.env.GANTRY_SYNTHESIS_API_KEY = "unit-test-synthesis-key";
+      process.env.GANTRY_SYNTHESIS_MODEL = "unit-test-synthesis-model";
+      global.fetch = async () => new Response(JSON.stringify({
+        choices: [{ message: { content: "not valid JSON" } }]
+      }), { status: 200, headers: { "content-type": "application/json" } });
+      const fallback = buildCollaborationSynthesis([
+        { agentId: "a", agentName: "Analyst", status: "completed", output: "Proposal." }
+      ]);
+      const result = await runSynthesisAgent("Review proposal", [
+        { agentId: "a", agentName: "Analyst", status: "completed", output: "Proposal." }
+      ], fallback);
+      assert.equal(result.method, fallback.method);
+      assert.equal(result.synthesisAgent.status, "failed");
+      assert.equal(result.requiresHumanReview, true);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
 });
