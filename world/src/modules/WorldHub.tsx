@@ -80,6 +80,7 @@ import { SolarSystem3D } from './SolarSystem3D'
 import { PathfinderShip3D } from './PathfinderShip3D'
 import { PathfinderInterior3D } from './PathfinderInterior3D'
 import { PlanetSurface3D } from './PlanetSurface3D'
+import { RecruitingStation } from './RecruitingStation'
 
 type ViewId = 'village' | 'region' | 'globe' | 'space'
 type SpaceTab = 'solar' | 'other' | 'galaxies' | 'ship' | 'systems'
@@ -431,6 +432,7 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
   const [bubble, setBubble] = useState(world.greeting)
   const [chat, setChat] = useState('')
   const [gantryGuideOpen, setGantryGuideOpen] = useState(true)
+  const [showRecruiting, setShowRecruiting] = useState(false)
   const [gantryGuideMessage, setGantryGuideMessage] = useState('')
   const [gantryGuideReply, setGantryGuideReply] = useState('Welcome. I am GANTRY, your guide. I can help you explore, work, build, and travel between Earth and space.')
   const [status, setStatus] = useState('')
@@ -1620,8 +1622,10 @@ export function WorldHub({ spaceFocus = false }: { spaceFocus?: boolean }) {
           <button onClick={() => { setView('village'); window.location.hash = '#/world?section=research' }}>⌕ Research</button>
           <button onClick={() => { setView('village'); setMode('build') }}>↗ Build</button>
           <button onClick={() => setGantryGuideOpen((open) => !open)}>{gantryGuideOpen ? 'Hide GANTRY' : 'Meet GANTRY'}</button>
+          <button className={showRecruiting ? 'active' : ''} onClick={() => { setShowRecruiting((open) => !open); setGantryGuideOpen(true); setGantryGuideReply('Welcome to GANTRY Recruiting. I will guide the Personal AI onboarding process.'); }}>✦ Recruiting</button>
         </nav>
       </header>
+      {showRecruiting && <div style={{ padding: '1rem', maxWidth: 1180, margin: '0 auto', width: '100%' }}><RecruitingStation /></div>}
       {gantryGuideOpen && (
         <aside className="gantry-guide" aria-label="GANTRY AI guide">
           <div className="gantry-guide-head">
