@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 type CampusProject = {
   title: string
   type: string
@@ -88,7 +90,7 @@ const TYPE_BLOCKS: Record<string, Block[]> = {
   ],
 }
 
-function CampusBlock({ block }: { block: Block }) {
+function CampusBlock({ block, selected, onSelect }: { block: Block; selected: boolean; onSelect: () => void }) {
   const x = 70 + block.x * 3.6
   const y = 45 + block.y * 2.2
   const w = block.w * 3.6
@@ -105,27 +107,30 @@ function CampusBlock({ block }: { block: Block }) {
   const centerX = (a[0] + b[0] + c[0] + e[0]) / 4
   const centerY = (a[1] + b[1] + c[1] + e[1]) / 4
   return (
-    <g>
-      <polygon points={points([b, c, baseC, baseB])} fill="#304b59" stroke="#b8d2d9" strokeWidth="1" />
+    <g role="button" tabIndex={0} aria-label={'Select ' + block.label + ' building concept'} aria-pressed={selected} onClick={onSelect} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect() } }} style={{ cursor: 'pointer' }}>
+      <polygon points={points([b, c, baseC, baseB]) fill="#304b59" stroke="#b8d2d9" strokeWidth="1" />
       <polygon points={points([e, c, baseC, baseE])} fill="#456675" stroke="#b8d2d9" strokeWidth="1" />
-      <polygon points={points([a, b, c, e])} fill={block.color} stroke="#e1f4fa" strokeWidth="1.2" />
+      <polygon points={points([a, b, c, e])} fill={selected ? '#d4e9a4' : block.color} stroke={selected ? '#ffffff' : '#e1f4fa'} strokeWidth={selected ? 2.6 : 1.2} />
       <text x={centerX} y={centerY + 3} fill="#f7fcff" fontSize="9" fontWeight="700" textAnchor="middle" paintOrder="stroke" stroke="#263b46" strokeWidth="2">{block.label}</text>
     </g>
   )
 }
 
 export function CampusConceptPreview({ project }: { project: CampusProject }) {
+  const [selectedBlock, setSelectedBlock] = useState('')
   const blocks = project.type === 'healthcare' ? HEALTHCARE_BLOCKS : TYPE_BLOCKS[project.type] ?? GENERAL_BLOCKS
   const width = project.dimensions.width ?? 0
   const depth = project.dimensions.depth ?? 0
   const height = project.dimensions.height ?? 0
   const heightScale = Math.max(0.55, Math.min(2.1, height / 28))
+  const footprintScale = Math.max(0.72, Math.min(1.38, Math.sqrt((width || 180) / (depth || 120))))
+  const selected = blocks.find((block, index) => block.label + '-' + index === selectedBlock) ?? null
   return (
     <section className="panel stack" aria-label="Generated 3D campus concept">
       <div>
         <p className="eyebrow">AI-GENERATED MASSING STUDY · SIMULATION</p>
         <h3 style={{ margin: '0 0 6px' }}>3D campus concept</h3>
-        <p className="muted">An axonometric site concept generated from the saved project category and dimensions. Facility arrangement and relative building heights adapt to the selected project type. Buildings are illustrative massing blocks, not architectural drawings.</p>
+        <p className="muted">An axonometric site concept generated from the saved project category and dimensions. Facility arrangement and relative building heights adapt to the selected project type. Select a building to inspect its concept role. Buildings are illustrative massing blocks, not architectural drawings.</p>
       </div>
       <div style={{ width: '100%', maxWidth: 620, margin: '8px auto 0', borderRadius: 14, overflow: 'hidden', background: 'linear-gradient(145deg, #294657, #172d3a 68%, #1c3a38)', border: '1px solid rgba(151,204,219,.35)' }}>
         <svg viewBox="0 0 520 330" role="img" aria-label={`Axonometric conceptual site plan for ${project.title}`} style={{ display: 'block', width: '100%', height: 'auto' }}>
@@ -137,7 +142,7 @@ export function CampusConceptPreview({ project }: { project: CampusProject }) {
           <polygon points="238,39 282,39 459,143 437,158 260,55 83,158 61,143" fill="#424e56" stroke="#78858a" strokeWidth="1" />
           <polygon points="238,39 282,39 282,279 238,279" fill="#424e56" stroke="#78858a" strokeWidth="1" opacity=".95" />
           <path d="M260 26 L260 286 M46 150 L474 150" stroke="#d8e0d5" strokeDasharray="3 8" opacity=".5" />
-          {blocks.map((block, index) => <CampusBlock key={`${block.label}-${index}`} block={{ ...block, h: block.h * heightScale }} />)}
+          {blocks.map((block, index) => <CampusBlock key={`${block.label}-${index}`} block={{ ...block, x: 50 + (block.x - 50) * footprintScale, w: block.w * footprintScale, h: block.h * heightScale }} selected={selectedBlock === block.label + '-' + index} onSelect={() => setSelectedBlock(block.label + '-' + index)} />)}
           <g fill="#b5d68d" stroke="#e1efce" strokeWidth="1">
             <circle cx="105" cy="111" r="6"/><circle cx="405" cy="215" r="7"/><circle cx="354" cy="75" r="5"/><circle cx="166" cy="239" r="6"/>
           </g>
@@ -147,6 +152,10 @@ export function CampusConceptPreview({ project }: { project: CampusProject }) {
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <span><strong>{project.title}</strong></span>
         <span className="muted">{width} × {depth} × {height} m</span>
+      </div>
+      <div className="card stack" aria-live="polite">
+        <strong>{selected ? selected.label : 'Campus facilities'}</strong>
+        <span className="muted">{selected ? 'Concept footprint: ' + Math.round(width * selected.w / 100) + ' m × ' + Math.round(depth * selected.d / 100) + ' m · Illustrative height: ' + Math.round(height * selected.h / 48) + ' m' : 'Select a building in the site view to inspect its conceptual role and relative dimensions.'}</span>
       </div>
       <small className="muted">{project.location.district}, {project.location.region} · Human review required before any real-world use.</small>
     </section>
