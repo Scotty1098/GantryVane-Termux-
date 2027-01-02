@@ -8,7 +8,7 @@ export function PlansPage() {
   return (
     <div className="stack">
       <div className="banner">
-        <strong>Free Explorer is available now — $0.</strong> Explore the current public GANTRYVANE experience without a subscription or credit card. Paid memberships are not required to get started and are not being activated by this page.
+        <strong>GANTRYVANE is free for everyone — $0.</strong> All public features remain free. There are no paid memberships, subscriptions, or feature paywalls.
       </div>
       <section className="panel stack">
         <h2 style={{ margin: 0 }}>Free Explorer</h2>
@@ -26,8 +26,8 @@ export function PlansPage() {
         {note && <div className="banner">{note}</div>}
       </section>
       <section className="panel stack">
-        <h2 style={{ margin: 0 }}>Optional membership — future</h2>
-        <p>GANTRY may introduce optional Basic, Advanced, and Premium memberships after the AI World experience is ready. No future membership is needed to use Free Explorer, and no paid tier is being sold here.</p>
+        <h2 style={{ margin: 0 }}>Optional donations</h2>
+        <p>Users may choose to support hosting and development through voluntary donations. Donations never unlock features, increase access, or change permissions. Everyone gets the same publicly available features.</p>
       </section>
       <section className="panel stack">
         <h2 style={{ margin: 0 }}>{ACCESS_POLICY_LABEL}</h2>

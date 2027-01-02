@@ -2,7 +2,7 @@ export const ACCESS_PLAN = {
   name: 'Free for Everyone — Open Independent Prototype',
   price: '$0',
   cadence: 'for everyone',
-  audience: 'Available at $0. No paywall, no fee, no subscription, and no credit card. Local guest mode stays open. Synced accounts are for companies and employees only.',
+  audience: 'Free for everyone. No paywall, subscription, paid tier, or required purchase. Optional voluntary donations never change access.',
   features: [
     'Studio chat, Code Lab, simulations, and knowledge cards',
     'Local AI-to-AI relay demo and Claude Code handoff brief',
@@ -21,7 +21,7 @@ export const PLAN_FAQ = [
   },
   {
     q: 'Is GantryVane free?',
-    a: 'Yes. GantryVane is Free for Everyone — Open Independent Prototype. There is no paywall, no fee, no subscription, and no credit card.',
+    a: 'Yes. All public features are free. There is no paywall, subscription, paid tier, or required purchase. Optional donations support development but never unlock features.',
   },
   {
     q: 'What data should I use?',

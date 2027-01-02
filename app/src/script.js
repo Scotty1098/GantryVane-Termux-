@@ -84,7 +84,7 @@ function home() {
         </div>
       </section>
       <footer class="gv-site-footer">
-        <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/delete-account">Delete account</a> · <a href="/updates.html">Project updates</a>
+        <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/delete-account">Delete account</a> · <a href="/donate">Support GANTRY</a> · <a href="/updates.html">Project updates</a>
         <p>GANTRYVANE is an independent platform. Organization names in demo areas do not imply affiliation.</p>
       </footer>
     </main>

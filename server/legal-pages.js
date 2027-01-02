@@ -56,8 +56,8 @@ function privacyPage() {
     <p>When you chat, translate, or use writing, coding, or research modes, the text of that request and relevant saved memories or recent conversation history are sent to OpenAI to generate a reply. OpenAI processes that content under its own terms. Do not submit secrets you do not want processed by the AI provider.</p>
     <h2>How we use data</h2>
     <p>We use your data to create and secure your account, provide the free assistant features, save your history, and keep the service reliable. We do not sell personal data. We do not use your data for advertising.</p>
-    <h2>Payments</h2>
-    <p>GANTRY Personal AI is free. The app does not collect payment card numbers, does not offer in-app purchases, and does not require a subscription.</p>
+    <h2>Payments and voluntary donations</h2>
+    <p>GANTRY Personal AI is free. The app does not require subscriptions or purchases. Users may optionally choose to support development through a third-party donation provider. Donations are voluntary, do not unlock features or affect access, and are processed by that provider under its own terms and privacy policy. GANTRY does not collect or store payment card details.</p>
     <h2>Storage and retention</h2>
     <p>Account data is stored in the app database on the server. Data stays until you delete it or delete your account. You can export your personal data as JSON from the signed-in app.</p>
     <h2>Account deletion</h2>
@@ -74,8 +74,8 @@ function termsPage() {
     <h1>Terms of Use</h1>
     <p class="muted">Last updated: December 30, 2026</p>
     <p>By creating an account or using GANTRY Personal AI, you agree to these terms.</p>
-    <h2>Free service</h2>
-    <p>GANTRY Personal AI is free. Every signed-up user gets the available assistant features. There are no subscription plans, paid tiers, upgrade prompts, or in-app purchases.</p>
+    <h2>Free service and voluntary donations</h2>
+    <p>GANTRY Personal AI is free. Every signed-up user gets the available assistant features. There are no subscription plans, paid tiers, feature paywalls, or required purchases. Users may optionally donate through a third-party provider. Donations are voluntary, do not unlock features, and do not change account permissions or access levels. The donation provider handles payment processing under its own terms.</p>
     <h2>Your account</h2>
     <p>You are responsible for your login credentials and for the content you submit. Provide a valid email address and a password of 12 to 128 characters.</p>
     <h2>Acceptable use</h2>
