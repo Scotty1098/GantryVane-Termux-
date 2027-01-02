@@ -9,9 +9,12 @@ const HEADERS = ['id','createdAt','from','to','subject','body','status','replyTo
 const MAX_BODY = 20000;
 const MAX_SUBJECT = 180;
 
-function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('GANTRYVANE Bridge')
+function doGet(e) {
+  const view = e && e.parameter ? String(e.parameter.view || '') : '';
+  const file = view === 'home' ? 'PublicHome' : 'Index';
+  const title = view === 'home' ? 'GANTRY Personal AI' : 'GANTRYVANE Bridge';
+  return HtmlService.createHtmlOutputFromFile(file)
+    .setTitle(title)
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
