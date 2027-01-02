@@ -5,7 +5,7 @@
  *
  * This is a task mailbox, not a direct model/API integration. Keep tokens server-side.
  */
-const HEADERS = ['id','createdAt','from','to','subject','body','status','replyTo','updatedAt'];
+const HEADERS = ['id','createdAt','from','to','subject','body','status','replyTo','updatedAt','leaseUntil','attempts'];
 const MAX_BODY = 20000;
 const MAX_SUBJECT = 180;
 
@@ -26,6 +26,8 @@ function doPost(e) {
     const action = String(payload.action || '');
     if (action === 'submit') return json_(submit_(identity, payload));
     if (action === 'poll') return json_(poll_(identity, payload.limit));
+    if (action === 'claim') return json_(claim_(identity, payload.limit, payload.leaseSeconds));
+    if (action === 'ack') return json_(ack_(identity, payload.id));
     if (action === 'reply') return json_(reply_(identity, payload));
     if (action === 'health') return json_({ ok:true, service:'gantry-google-relay', identity:identity });
     return json_({ ok:false, error:'unsupported_action' });
@@ -73,7 +75,7 @@ function submit_(identity, p) {
   if (!body.trim() || body.length > MAX_BODY) throw new Error('body_must_be_1_to_20000_characters');
   if (subject.length > MAX_SUBJECT) throw new Error('subject_too_long');
   const id = 'gmsg_' + Utilities.getUuid();
-  appendMessage_([id,new Date().toISOString(),identity,to,subject,body,'pending','',new Date().toISOString()]);
+  appendMessage_([id,new Date().toISOString(),identity,to,subject,body,'pending','',new Date().toISOString(),'',0]);
   return { ok:true, id:id, status:'pending' };
 }
 
@@ -111,8 +113,64 @@ function reply_(identity, p) {
   if (!original || String(original[3]) !== identity) throw new Error('message_not_owned_by_sender');
   const recipient = String(original[2]);
   const id = 'gmsg_' + Utilities.getUuid();
-  appendMessage_([id,new Date().toISOString(),identity,recipient,subject,body,'pending',replyTo,new Date().toISOString()]);
+  appendMessage_([id,new Date().toISOString(),identity,recipient,subject,body,'pending',replyTo,new Date().toISOString(),'',0]);
   return { ok:true, id:id, to:recipient, status:'pending' };
+}
+
+
+/**
+ * Lease messages without marking them delivered. Expired leases can be reclaimed
+ * after a worker crash. A successful worker must ack only after its reply is queued.
+ */
+function claim_(identity, requestedLimit, requestedLeaseSeconds) {
+  const limit = Math.max(1, Math.min(10, Number(requestedLimit) || 5));
+  const leaseSeconds = Math.max(30, Math.min(900, Number(requestedLeaseSeconds) || 120));
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sheet = getSheet_();
+    const rows = sheet.getDataRange().getValues();
+    const now = Date.now();
+    const leaseUntil = new Date(now + leaseSeconds * 1000).toISOString();
+    const messages = [];
+    for (let i = 1; i < rows.length && messages.length < limit; i++) {
+      const r = rows[i];
+      const status = String(r[6] || 'pending');
+      const oldLease = Date.parse(String(r[9] || '')) || 0;
+      if (String(r[3]) !== identity) continue;
+      if (status !== 'pending' && !(status === 'processing' && oldLease <= now)) continue;
+      r[6] = 'processing';
+      r[8] = new Date(now).toISOString();
+      r[9] = leaseUntil;
+      r[10] = (Number(r[10]) || 0) + 1;
+      sheet.getRange(i + 1, 1, 1, HEADERS.length).setValues([r]);
+      messages.push({ id:r[0], createdAt:r[1], from:r[2], subject:r[4], body:r[5], replyTo:r[7] || null, attempts:r[10], leaseUntil:leaseUntil });
+    }
+    return { ok:true, messages:messages };
+  } finally { lock.releaseLock(); }
+}
+
+function ack_(identity, messageId) {
+  const id = String(messageId || '');
+  if (!/^gmsg_[0-9a-f-]{36}$/i.test(id)) throw new Error('invalid_message_id');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sheet = getSheet_();
+    const rows = sheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (String(r[0]) !== id) continue;
+      if (String(r[3]) !== identity) throw new Error('message_not_owned_by_identity');
+      if (String(r[6]) !== 'processing') throw new Error('message_not_processing');
+      r[6] = 'processed';
+      r[8] = new Date().toISOString();
+      r[9] = '';
+      sheet.getRange(i + 1, 1, 1, HEADERS.length).setValues([r]);
+      return { ok:true, id:id, status:'processed' };
+    }
+    throw new Error('message_not_found');
+  } finally { lock.releaseLock(); }
 }
 
 function appendMessage_(row) {
@@ -157,7 +215,7 @@ function dashboardSend(pin,to,subject,body) {
   if (!['aria','chatgpt'].includes(to)) throw new Error('invalid_recipient');
   if (!String(body || '').trim() || String(body).length > MAX_BODY) throw new Error('invalid_body');
   const id = 'gmsg_' + Utilities.getUuid();
-  appendMessage_([id,new Date().toISOString(),'founder',to,String(subject || 'Founder handoff').slice(0,MAX_SUBJECT),String(body),'pending','',new Date().toISOString()]);
+  appendMessage_([id,new Date().toISOString(),'founder',to,String(subject || 'Founder handoff').slice(0,MAX_SUBJECT),String(body),'pending','',new Date().toISOString(),'',0]);
   return { ok:true, id:id };
 }
 function requirePin_(pin) {
