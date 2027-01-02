@@ -83,6 +83,14 @@ function home() {
         <p id="gvInstallHelp" aria-live="polite">On iPhone, use Safari Share → Add to Home Screen. On Android, use your browser menu.</p></div>
         <div class="gv-qr-panel"><img id="gvInstallQr" width="220" height="220" alt="QR code for GANTRY Personal AI"><strong>SCAN TO OPEN GANTRY</strong><a id="gvInstallUrl" href="/">gantrypersonalai.com</a></div>
       </section>
+      <section class="gv-device-section" id="use-on-other-devices">
+        <div class="gv-device-copy"><p class="gantry-small">ONE ACCOUNT · MORE SCREENS</p>
+        <h2>Use GANTRY on your computer, laptop or smart TV.</h2>
+        <p>Open the sign-in page in the device browser and sign in with your own GANTRY account. This QR code does not share your password or transfer an existing login.</p>
+        <p><strong>Computer or laptop:</strong> open the link in Chrome, Edge, Firefox or Safari. <strong>Smart TV:</strong> use the TV web browser if supported; availability and controls depend on the TV model.</p>
+        <a class="gv-device-link" id="gvDeviceTextLink" href="/#/login-gantry">Open GANTRY sign in</a></div>
+        <div class="gv-qr-panel gv-device-qr"><img id="gvDeviceQr" width="220" height="220" alt="QR code opening GANTRY Personal AI sign in"><strong>SCAN TO SIGN IN</strong><a id="gvDeviceUrl" href="/#/login-gantry">Sign in to GANTRY</a></div>
+      </section>
       <footer class="gv-site-footer">
         <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/delete-account">Delete account</a> · <a href="/updates.html">Project updates</a>
         <p>GANTRY Personal AI is an independent product. AI World is restricted and remains under development.</p>
@@ -95,6 +103,13 @@ function home() {
   const url = document.getElementById("gvInstallUrl");
   if (qr) qr.src = "https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=" + encodeURIComponent(installUrl);
   if (url) { url.href = installUrl; url.textContent = window.location.host; }
+  const deviceUrl = window.location.origin + "/#/login-gantry";
+  const deviceQr = document.getElementById("gvDeviceQr");
+  const deviceLink = document.getElementById("gvDeviceUrl");
+  const deviceTextLink = document.getElementById("gvDeviceTextLink");
+  if (deviceQr) deviceQr.src = "https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=" + encodeURIComponent(deviceUrl);
+  if (deviceLink) { deviceLink.href = deviceUrl; deviceLink.textContent = window.location.host + "/#/login-gantry"; }
+  if (deviceTextLink) deviceTextLink.href = deviceUrl;
   const installButton = document.getElementById("gvInstallButton");
   if (installButton && window.gantryInstallPrompt) installButton.hidden = false;
   if (installButton) installButton.addEventListener("click", async () => {
