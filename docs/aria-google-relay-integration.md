@@ -42,4 +42,4 @@ The separate worker module is opt-in and is not started by default. A host integ
 
 It also requires the relay URL/token/identity settings above and an OpenRouter provider. The worker skips processing when OpenRouter is not configured, prevents overlapping cycles in one process, claims messages with leases, replies, and acknowledges only after the reply is queued. Poll interval is configurable with `GANTRY_GOOGLE_RELAY_POLL_INTERVAL_MS` (15–300 seconds; default 30 seconds).
 
-This worker is not yet wired into the server lifecycle and is not deployed. Do not enable it until the server lifecycle hook, environment configuration, Apps Script deployment, and end-to-end tests are completed on the isolated demo.
+The worker is wired into the server lifecycle on this branch, but remains disabled unless both opt-in flags are true. It is not deployed or end-to-end verified. Do not enable it until the Apps Script deployment is updated, relay credentials are rotated and configured, and the isolated demo is confirmed to use OpenRouter.
