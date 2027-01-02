@@ -20,6 +20,7 @@ const {
 const { registerAgencyDemoRoutes } = require("./agency-demo");
 const { ensurePersonalAISchema } = require("./personal-ai-schema");
 const { ensureCollaborationSchema, registerCollaborationRoutes } = require("./personal-ai-collaboration");
+const { registerGoogleRelayRoutes } = require("./google-relay-routes");
 const { queryAll } = require("./query");
 const { ensureInvitationSchema } = require("./invitation-schema");
 const { ensureMessagingSchema } = require("./messaging-schema");
@@ -265,6 +266,8 @@ async function startServer(options = {}) {
     authenticate,
     rateLimit
   });
+
+  registerGoogleRelayRoutes(app, { authenticate });
 
   registerLocalBotRoutes(app, authenticate);
 
