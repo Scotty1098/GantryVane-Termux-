@@ -44,3 +44,8 @@ Prototype only. No production credentials, databases, or services are touched. T
 
 ## Public Google Sites landing page
 The project also includes `PublicHome.html`, a Personal AI-focused landing page. After deploying the Apps Script web app, open the deployed URL with `?view=home` and embed that URL in Google Sites (Insert → Embed → URL). The default web-app URL remains the private-PIN dashboard. The public landing page links to the existing GANTRY Personal AI domain and clearly labels the distributed compute grid as a future research direction, not a currently available service.
+
+## GANTRY AI World compute direction
+The public landing page describes the intended distributed compute fabric: regional gateways, persistent world shards, specialized simulation/AI worker pools, CPU/GPU/TPU scheduling, durable world-state services, telemetry, autoscaling, and recovery. This is an architecture direction only; no Google Cloud resources are provisioned by this repository.
+
+The platform must be sized from measured workload profiles (concurrent players, active agents, simulation tick rate, inference latency, network traffic, storage growth, and regional availability). Do not publish unsupported FLOPS, player-capacity, or agent-count claims. Google Sites and Apps Script are not the compute layer. A real deployment would need an approved Google Cloud project or another provider, billing/quota approval, secure networking, infrastructure-as-code, and load testing. The design should remain provider-portable so the world is not locked to one vendor.
