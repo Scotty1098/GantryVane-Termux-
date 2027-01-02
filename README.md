@@ -1,6 +1,6 @@
 # GANTRY Personal AI
 
-GANTRY Personal AI is a free personal assistant. Every signed-up user gets the available features. There are no subscriptions, paid tiers, or in-app purchases.
+GANTRY Personal AI is free for everyone. Every signed-up user gets the available public features. There are no subscriptions, paid tiers, feature paywalls, or required purchases. Optional voluntary donations may support hosting and development; donations never unlock features or change access.
 
 The Node.js + Express backend serves the web app, API, privacy policy, terms, and account-deletion page. The Android app is a Capacitor wrapper (`com.gantryvane.personalai`) that loads the Render deployment.
 
@@ -62,7 +62,7 @@ To run Gemini as GANTRY's primary AI provider, set `GEMINI_API_KEY`. The existin
 | `DATABASE_URL` | Required on Render free tier | Hosted Postgres URL, for example from Neon or Supabase. When set, accounts, memories, timeline, and projects survive restarts. When unset, the server falls back to sql.js. |
 | `REVIEWER_EMAIL` | Optional | If set with `REVIEWER_PASSWORD`, the server creates this sign-in account on boot if it is missing. |
 | `REVIEWER_PASSWORD` | Optional | Reviewer password, 12 to 128 characters. Never commit the real value. |
-| `FOUNDER_EMAILS` | Optional | Comma-separated founder emails. Matching accounts become founder only after email verification or approval from an existing founder. Other roles are never demoted. |
+| `FOUNDER_EMAILS` | Optional | Comma-separated founder emails. Matching accounts become founder only after email verification or approval from an existing founder. Other roles are never demoted. |\n| `GANTRY_DONATION_URL` | Optional | HTTPS URL for the external voluntary donation provider. If unset or invalid, the `/donate` page explains that donations are not open yet. Donations never affect features or access. |
 | `PORT` | Optional | HTTP port. Defaults to `3000`. Render sets this automatically. |
 | `HOST` | Optional | Bind address. Defaults to `0.0.0.0`. |
 | `NODE_ENV` | Optional | Set to `production` on Render. |
