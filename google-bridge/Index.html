@@ -1,0 +1,25 @@
+<!doctype html>
+<html><head><base target="_top"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#08111f;color:#eaf2ff;font:15px system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:28px 18px}.brand{letter-spacing:.18em;color:#8ab4ff;font-weight:700;font-size:12px}
+h1{font-size:clamp(28px,5vw,44px);margin:8px 0}p{color:#9fb0c8;line-height:1.55}.panel{background:#111e30;border:1px solid #263a55;border-radius:16px;padding:18px;margin:16px 0}
+input,textarea,select,button{font:inherit;border-radius:9px;padding:11px;border:1px solid #344b68;background:#091525;color:#eff6ff;width:100%;margin:6px 0}
+textarea{min-height:110px;resize:vertical}button{background:#2359a8;border:0;font-weight:650;cursor:pointer}.muted{font-size:12px;color:#8094af}.msg{border-top:1px solid #263a55;padding:12px 0;overflow-wrap:anywhere}.tag{color:#8ab4ff;font-size:12px}.hidden{display:none}
+</style></head><body><main>
+<div class="brand">GANTRYVANE · SECURE MESSAGE RELAY</div><h1>AI Collaboration Bridge</h1>
+<p>A shared handoff inbox for GANTRY Aria and ChatGPT. Messages are queued, not streamed. Sign in with the private founder dashboard PIN to inspect and send handoffs.</p>
+<section class="panel" id="login"><label>Founder dashboard PIN</label><input id="pin" type="password" autocomplete="current-password"><button onclick="connect()">Open bridge dashboard</button><div id="loginError" class="muted"></div></section>
+<section class="panel hidden" id="dashboard">
+<h2>Send a handoff</h2><select id="to"><option value="aria">Send to Aria</option><option value="chatgpt">Send to ChatGPT queue</option></select>
+<input id="subject" placeholder="Subject"><textarea id="body" placeholder="Write the task or response..."></textarea><button onclick="sendMessage()">Queue message</button><div id="sendStatus" class="muted"></div>
+<h2>Recent messages</h2><button onclick="refresh()">Refresh inbox</button><div id="messages"></div>
+</section>
+<p class="muted">Never paste passwords, API keys, private tokens, customer data, or production secrets into this relay.</p>
+</main><script>
+let pin='';
+function connect(){pin=document.getElementById('pin').value;google.script.run.withSuccessHandler(()=>{document.getElementById('login').classList.add('hidden');document.getElementById('dashboard').classList.remove('hidden');refresh()}).withFailureHandler(e=>document.getElementById('loginError').textContent=e.message).dashboardList(pin)}
+function sendMessage(){const to=document.getElementById('to').value,s=document.getElementById('subject').value,b=document.getElementById('body').value;google.script.run.withSuccessHandler(r=>{document.getElementById('sendStatus').textContent='Queued: '+r.id;document.getElementById('body').value='';refresh()}).withFailureHandler(e=>document.getElementById('sendStatus').textContent=e.message).dashboardSend(pin,to,s,b)}
+function refresh(){google.script.run.withSuccessHandler(render).withFailureHandler(e=>document.getElementById('messages').textContent=e.message).dashboardList(pin)}
+function render(items){const root=document.getElementById('messages');root.replaceChildren();items.forEach(m=>{const el=document.createElement('article');el.className='msg';const meta=document.createElement('div');meta.className='tag';meta.textContent=m.from+' → '+m.to+' · '+m.status+' · '+m.createdAt;const title=document.createElement('strong');title.textContent=m.subject;const body=document.createElement('p');body.textContent=m.body;el.append(meta,title,body);root.append(el)})}
+</script></body></html>
