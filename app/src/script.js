@@ -30,62 +30,54 @@ const app = document.querySelector("#app");
 
 function home() {
   app.innerHTML = `
-    <header class="gv-site-header">
-      <div>
-        <p class="gantry-small">GANTRYVANE PLATFORM</p>
-        <h1>One connected world. Your personal AI.</h1>
-        <p class="gv-hero-copy">Explore a connected digital world and keep your own AI assistant, tools and workspace with you.</p>
-      </div>
-      <div class="gv-hero-actions">
-        <button type="button" data-route="gantry">Open Personal AI</button>
-        <a class="gv-primary-link" href="/updates.html">Project updates & master plan</a>
-      </div>
-    </header>
-
-    <main class="gv-home-main">
-      <section class="gv-experience-grid" aria-label="GANTRY experiences">
-        <article class="gv-experience-card gv-world-card">
-          <p class="gantry-small">EXPLORE · CREATE · COLLABORATE</p>
-          <h2>GANTRY AI World</h2>
-          <p>Enter an evolving AI world with immersive environments, AI residents, research spaces and opportunities to build and collaborate.</p>
-          <a href="/world/#/world">Enter AI World →</a>
-        </article>
-        <article class="gv-experience-card gv-personal-card">
-          <p class="gantry-small">YOUR ASSISTANT · YOUR WORKSPACE</p>
-          <h2>GANTRY Personal AI</h2>
-          <p>Use your personal assistant for conversations, voice, notes, research, translation and everyday productivity.</p>
-          <button type="button" data-route="gantry">Open Personal AI →</button>
-        </article>
-      </section>
-
-      <section class="gv-connection-panel">
-        <h2>One GANTRY experience</h2>
-        <p>Move between AI World and Personal AI from one website. Your sign-in experience is connected while the underlying services, databases and permissions remain separately protected.</p>
-      </section>
-
-      <section class="workspace-card" aria-labelledby="gvAnnouncementsHeading">
-        <h2 id="gvAnnouncementsHeading">Public announcements</h2>
-        <div id="gvAnnouncementList" aria-live="polite">
-          <p>Loading public announcements...</p>
+    <header class="gv-site-header gv-personal-hero">
+      <nav class="gv-public-nav" aria-label="Main navigation">
+        <a class="gv-brand" href="/">GANTRY<span>PERSONAL AI</span></a>
+        <div><a href="/updates.html">Development updates</a><button type="button" data-route="login-gantry">Sign in</button></div>
+      </nav>
+      <div class="gv-hero-content">
+        <p class="gantry-small">YOUR AI · YOUR WORKSPACE · YOUR TOOLS</p>
+        <h1>Meet your personal AI.<br><span>Make more possible.</span></h1>
+        <p class="gv-hero-copy">A personal AI workspace for conversations, research, writing, translation, planning and building. One place to work with your assistant and the tools you use every day.</p>
+        <div class="gv-hero-actions">
+          <button type="button" data-route="register-gantry">Create your account</button>
+          <a class="gv-primary-link" href="#/login-gantry">Sign in to GANTRY</a>
         </div>
+        <p class="gv-hero-note">GANTRY Personal AI is an independent product. AI World is not part of this public experience and remains restricted while in development.</p>
+      </div>
+      <div class="gv-hero-orbit" aria-hidden="true"><div class="gv-orbit-core">G</div><i></i><b></b><em></em></div>
+    </header>
+    <main class="gv-home-main gv-personal-home">
+      <section class="gv-section-intro">
+        <p class="gantry-small">A WORKSPACE THAT WORKS WITH YOU</p>
+        <h2>More than a chat window.</h2>
+        <p>Bring your ideas, projects and everyday tasks into one flexible workspace.</p>
+      </section>
+      <section class="gv-tool-grid" aria-label="Personal AI capabilities">
+        <article class="gv-tool-card"><span>✦</span><h3>Personal assistant</h3><p>Ask questions, explore ideas, draft content and work through complex tasks with Aria.</p></article>
+        <article class="gv-tool-card"><span>⌘</span><h3>Research & learning</h3><p>Organize research, understand information, compare ideas and build knowledge.</p></article>
+        <article class="gv-tool-card"><span>⌁</span><h3>Writing & creativity</h3><p>Develop documents, messages, plans and creative projects with an AI collaborator.</p></article>
+        <article class="gv-tool-card"><span>文</span><h3>Multilingual support</h3><p>Work across languages with translation support built into the Personal AI experience.</p></article>
+        <article class="gv-tool-card"><span>◷</span><h3>Tasks & organization</h3><p>Keep track of plans, reminders and the next steps that move your work forward.</p></article>
+        <article class="gv-tool-card"><span>⌘</span><h3>Developer workspace</h3><p>Build toward coding, GitHub collaboration and specialist-agent tools with clear permission controls.</p></article>
+      </section>
+      <section class="gv-feature-band">
+        <div><p class="gantry-small">DESIGNED AROUND YOUR WORK</p><h2>Your assistant.<br>Your tools. Your pace.</h2></div>
+        <p>GANTRY Personal AI is designed as a standalone phone and web experience. Sign in to access your private workspace. Features and connected providers are shown according to what is actually available on your account.</p>
+      </section>
+      <section class="workspace-card gv-announcements" aria-labelledby="gvAnnouncementsHeading">
+        <p class="gantry-small">FROM THE PROJECT</p><h2 id="gvAnnouncementsHeading">Latest announcements</h2>
+        <div id="gvAnnouncementList" aria-live="polite"><p>Loading public announcements...</p></div>
         <div id="gvAnnouncementEditor"></div>
       </section>
-
-      <section class="gv-organization-section">
-        <h2>Organization demo areas</h2>
-        <p class="muted">These are GANTRY demonstration entry points only. They are not official sign-in systems or endorsements for the named organizations. Access to real organization systems is not provided.</p>
-        <div class="cards organization-login-grid">
-          <button class="workspace-card" data-org-login="Government"><strong>Government demo</strong><p>Demonstration area →</p></button>
-          <button class="workspace-card" data-org-login="Military"><strong>Military demo</strong><p>Demonstration area →</p></button>
-          <button class="workspace-card" data-org-login="Local Law Enforcement"><strong>Local law enforcement demo</strong><p>Demonstration area →</p></button>
-          <button class="workspace-card" data-org-login="NASA"><strong>NASA-themed demo</strong><p>Demonstration area →</p></button>
-          <button class="workspace-card" data-org-login="SpaceX"><strong>SpaceX-themed demo</strong><p>Demonstration area →</p></button>
-          <button class="workspace-card" data-route="login-company"><strong>Company demo workspace</strong><p>Demonstration area →</p></button>
-        </div>
+      <section class="gv-final-cta">
+        <p class="gantry-small">START WITH GANTRY PERSONAL AI</p><h2>Put your ideas to work.</h2>
+        <p>Create an account or return to your personal workspace.</p>
+        <div class="gv-hero-actions"><button type="button" data-route="register-gantry">Get started</button><button type="button" class="gv-secondary-button" data-route="login-gantry">Sign in</button></div>
       </section>
       <footer class="gv-site-footer">
         <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/delete-account">Delete account</a> · <a href="/updates.html">Project updates</a>
-        <p>GANTRYVANE is an independent platform. Organization names in demo areas do not imply affiliation.</p>
+        <p>GANTRY Personal AI is an independent product. AI World is restricted and remains under development.</p>
       </footer>
     </main>
   `;
