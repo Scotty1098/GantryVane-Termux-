@@ -96,6 +96,7 @@ function home() {
   if (qr) qr.src = "https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=" + encodeURIComponent(installUrl);
   if (url) { url.href = installUrl; url.textContent = window.location.host; }
   const installButton = document.getElementById("gvInstallButton");
+  if (installButton && window.gantryInstallPrompt) installButton.hidden = false;
   if (installButton) installButton.addEventListener("click", async () => {
     if (!window.gantryInstallPrompt) return;
     window.gantryInstallPrompt.prompt(); await window.gantryInstallPrompt.userChoice;
