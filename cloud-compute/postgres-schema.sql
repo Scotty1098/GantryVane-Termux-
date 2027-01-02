@@ -10,6 +10,9 @@ CREATE TABLE IF NOT EXISTS compute_workers (
   capacity JSONB NOT NULL,
   available JSONB NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('active','expired','disabled')),
+  token_hash CHAR(64),
+  token_issued_at TIMESTAMPTZ,
+  token_revoked_at TIMESTAMPTZ,
   last_heartbeat_at TIMESTAMPTZ NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
