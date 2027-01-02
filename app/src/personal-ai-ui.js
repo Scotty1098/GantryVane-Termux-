@@ -449,6 +449,13 @@ export async function renderPersonalAI(app, profile = {}) {
     </section>
   `;
 
+  // AI World is founder-only while the shared world is still in development.
+  if (profile.role !== "founder") {
+    document.querySelector("#enterAIWorld")?.remove();
+    document.querySelector('[data-gantry-tab="world"]')?.remove();
+    document.querySelector("#gantryWorldPanel")?.remove();
+  }
+
   document.querySelector("#gantryBluetoothHost").innerHTML = bluetoothPanelHtml();
 
   const messages = document.querySelector("#gantryMessages");

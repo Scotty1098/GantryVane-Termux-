@@ -86,6 +86,7 @@ function registerPersonalAIRoutes(app, options) {
       success: true,
       personalAI: {
         userId: req.user.id,
+        role: req.user.role,
         name: profile.ai_name,
         avatar: profile.avatar_key,
         preferences: profile.preferences,
