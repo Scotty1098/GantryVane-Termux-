@@ -49,7 +49,7 @@ self.addEventListener("fetch", event => {
     event.respondWith(fetch(request).catch(() => caches.match("/")));
     return;
   }
-  if (/\\.(?:css|js|png|svg|webp|woff2?)$/i.test(url.pathname)) {
+  if (/\.(?:css|js|png|svg|webp|woff2?)$/i.test(url.pathname)) {
     event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
       if (response.ok) {
         const copy = response.clone();
