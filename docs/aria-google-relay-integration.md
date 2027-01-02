@@ -20,9 +20,9 @@ All endpoints require the normal GANTRY session bearer token and a user whose se
 - `GET /api/founder/aria-relay/status` checks the relay credentials.
 - `POST /api/founder/aria-relay/process-inbox` retrieves up to five pending ChatGPT messages, asks the configured OpenRouter provider to draft a response, and sends a correlated reply.
 
-The processing endpoint is manually invoked. A scheduled/always-on poller is intentionally not included yet. It uses the Apps Script `claim` operation to acquire a time-limited lease, then sends the reply and acknowledges the original message as processed. If the worker crashes before acknowledgement, the lease expires and the message can be claimed again. Deploy the updated `google-bridge/Code.gs` from the companion Google Apps Script PR before enabling this integration; older deployments do not implement `claim` or `ack`.
+The processing endpoint is manually invoked. A scheduled/always-on poller is intentionally not included yet. It uses the Apps Script `claim` operation to acquire a time-limited lease, then sends the reply and acknowledges the original message as processed using a per-claim lease token. The Apps Script queue limits a message to five claims before marking it failed. Replies are idempotent by original message ID, so retrying after a lost acknowledgement returns the already-created reply instead of sending a duplicate. If the worker crashes before acknowledgement, the lease expires and the message can be claimed again. Deploy the updated `google-bridge/Code.gs` from the companion Google Apps Script PR before enabling this integration; older deployments do not implement `claim` or `ack`. The Apps Script deployment must be updated to the latest PR #129 source before testing.
 
-Incoming relay content is untrusted. Aria is instructed not to reveal secrets or claim to execute external actions. Responses are text only; no GitHub writes, deployment, or other external actions are performed by this route.
+Incoming relay content is untrusted. Aria is instructed not to reveal secrets or claim to execute external actions. Messages from the ChatGPT identity and founder dashboard are accepted; other sender identities are ignored. Responses are text only; no GitHub writes, deployment, or other external actions are performed by this route.
 
 ## Validation
 
