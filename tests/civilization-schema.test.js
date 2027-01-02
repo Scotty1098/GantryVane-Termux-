@@ -42,6 +42,15 @@ describe("GANTRY AI World civilization project schema", () => {
     }).error, /width/i);
   });
 
+  it("stores a bounded construction simulation stage and defaults new projects to not started", () => {
+    const base = { title: "Campus", type: "civic" };
+    assert.equal(validateCivilizationProject(base).project.simulationProgress, -1);
+    assert.equal(validateCivilizationProject({ ...base, simulationProgress: 0 }).project.simulationProgress, 0);
+    assert.equal(validateCivilizationProject({ ...base, simulationProgress: 5 }).project.simulationProgress, 5);
+    assert.match(validateCivilizationProject({ ...base, simulationProgress: 6 }).error, /simulation progress/i);
+    assert.match(validateCivilizationProject({ ...base, simulationProgress: 1.5 }).error, /simulation progress/i);
+  });
+
   it("rejects invalid statuses and malformed input", () => {
     assert.match(validateCivilizationProject(null).error, /object/i);
     assert.match(validateCivilizationProject({

@@ -86,6 +86,11 @@ function validateCivilizationProject(input) {
     return problem("Project review metadata must be an object.");
   }
 
+  const simulationProgress = input.simulationProgress === undefined ? -1 : input.simulationProgress;
+  if (!Number.isInteger(simulationProgress) || simulationProgress < -1 || simulationProgress > 5) {
+    return problem("Simulation progress must be an integer from -1 through 5.");
+  }
+
   const humanReviewRequired = true;
   const professionalApproval = review.professionalApproval === true;
 
@@ -96,6 +101,7 @@ function validateCivilizationProject(input) {
       title,
       type: input.type,
       status,
+      simulationProgress,
       summary,
       dimensions: normalizedDimensions,
       units: "meters",
