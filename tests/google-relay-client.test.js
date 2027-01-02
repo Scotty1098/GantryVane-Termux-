@@ -85,8 +85,9 @@ test('ack validates message identifier and sends acknowledgement action', async 
     fetch: mockFetch({ ok: true, id, status: 'processed' }, 200, capture)
   });
   await assert.rejects(async () => client.ack({ id: 'bad-id' }), /id/);
-  await client.ack({ id });
+  await client.ack({ id, leaseToken: '123e4567-e89b-12d3-a456-426614174000' });
   const payload = JSON.parse(capture.options.body);
   assert.equal(payload.action, 'ack');
   assert.equal(payload.id, id);
+  assert.equal(payload.leaseToken, '123e4567-e89b-12d3-a456-426614174000');
 });
