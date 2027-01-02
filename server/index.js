@@ -52,9 +52,10 @@ const {
   verifyEmailCode,
   approveFounderEmail
 } = require("./founder");
-const { ensureWorldSchema } = require("./world-schema");
+const { ensureWorldSchema, ensureWorldCivilizationSchema } = require("./world-schema");
 const { ensureWorldKnowledgeSchema } = require("./world-knowledge-schema");
 const { registerWorldApi } = require("./world-api");
+const { registerWorldCivilizationApi } = require("./world-civilization");
 const { registerWorldKnowledge } = require("./world-knowledge");
 const { attachWorldPresence } = require("./world-presence");
 
@@ -76,6 +77,7 @@ async function startServer(options = {}) {
   ensureCollaborationSchema(db, save);
   ensurePersonalDataSchema(db, save);
   ensureWorldSchema(db, save);
+  ensureWorldCivilizationSchema(db, save);
   ensureWorldKnowledgeSchema(db, save);
   ensureInvitationSchema(db, save);
   ensureMessagingSchema(db, save);
@@ -317,6 +319,7 @@ async function startServer(options = {}) {
   });
 
   registerWorldApi(app, { db, save, queryOne, authenticate });
+  registerWorldCivilizationApi(app, { db, save, queryOne, authenticate });
   registerWorldKnowledge(app, { db, save, queryOne, authenticate });
 
   const reviewerEmail = typeof process.env.REVIEWER_EMAIL === "string"

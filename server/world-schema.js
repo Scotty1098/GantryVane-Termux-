@@ -37,4 +37,6 @@ function ensureWorldSchema(db, save) {
   save();
 }
 
-module.exports = { ensureWorldSchema };
+const { ensureWorldCivilizationSchema } = require("./world-civilization-schema");
+
+module.exports = { ensureWorldSchema, ensureWorldCivilizationSchema };
