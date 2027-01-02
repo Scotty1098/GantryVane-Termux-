@@ -1,7 +1,7 @@
 'use strict';
 
 const { createGoogleRelayClientFromEnv } = require('./google-relay-client');
-const { isAIConfigured, completeChat } = require('./ai-provider');
+const { resolveAIConfig, completeChat } = require('./ai-provider');
 
 const SYSTEM_INSTRUCTIONS = [
   'You are Aria, the founder-owned GANTRY Personal AI assistant.',
@@ -50,8 +50,14 @@ function registerGoogleRelayRoutes(app, { authenticate, env = process.env } = {}
     if (!relayEnabled(env)) {
       return res.status(503).json({ success: false, enabled: false, error: 'Google relay is disabled' });
     }
-    if (!isAIConfigured()) {
+    const aiConfig = resolveAIConfig();
+    if (!aiConfig) {
       return res.status(503).json({ success: false, error: 'GANTRY AI provider is not configured' });
+    }
+    let providerHost = '';
+    try { providerHost = new URL(aiConfig.baseURL || 'https://api.openai.com/v1').hostname.toLowerCase(); } catch {}
+    if (providerHost !== 'openrouter.ai' && !providerHost.endsWith('.openrouter.ai')) {
+      return res.status(503).json({ success: false, error: 'Aria relay replies require the configured OpenRouter provider' });
     }
     try {
       const client = createRelay(env);
