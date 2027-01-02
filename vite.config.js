@@ -25,7 +25,8 @@ export default defineConfig({
       input: {
         main: 'index.html',
         personalAiDemo: 'personal-ai-demo.html',
-        aiNetworkDemo: 'ai-network-demo.html'
+        aiNetworkDemo: 'ai-network-demo.html',
+        updates: 'updates.html'
       }
     }
   }

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071321">
+  <meta name="description" content="Official GANTRYVANE development updates, current work, remaining milestones and master plan.">
+  <title>GANTRYVANE — Project Updates & Master Plan</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#071321;color:#eaf6ff;font:16px/1.6 Arial,sans-serif}a{color:#55dff2}.wrap{max-width:1050px;margin:auto;padding:28px 20px 60px}header{padding:32px 0;border-bottom:1px solid #24516a}h1,h2,h3{color:#55dff2;line-height:1.2}h1{font-size:clamp(2rem,6vw,3.5rem);margin:.2em 0}h2{margin-top:0}.eyebrow,.muted,.meta{color:#a7bacb}.eyebrow{letter-spacing:.12em;font-size:.78rem;font-weight:bold}.hero{max-width:760px}.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}.button{display:inline-block;padding:11px 16px;border:1px solid #20bdd5;border-radius:9px;text-decoration:none;background:#103147;color:#fff}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:16px;margin:22px 0}.card{background:#0d2031;border:1px solid #244b63;border-radius:14px;padding:20px;min-width:0}.status{display:inline-block;padding:3px 9px;border-radius:20px;background:#263746;color:#d8e8f2;font-size:.78rem}.status.done{background:#123d35;color:#a7f0d4}.status.progress{background:#493919;color:#ffe0a0}.status.planned{background:#263746;color:#c6d6e2}.status.blocked{background:#4a252b;color:#ffc2c7}ul,ol{padding-left:22px}li{margin:7px 0}.section{margin-top:38px}.roadmap{border-left:2px solid #24516a;margin-left:8px;padding-left:22px}.phase{position:relative;margin:0 0 24px}.phase:before{content:"";position:absolute;left:-29px;top:5px;width:10px;height:10px;border-radius:50%;background:#55dff2}.note{padding:14px 16px;background:#10283a;border-left:3px solid #55dff2;border-radius:8px}.small{font-size:.9rem}.footer{margin-top:44px;padding-top:20px;border-top:1px solid #24516a;color:#a7bacb}
+  </style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <p class="eyebrow">GANTRYVANE · OFFICIAL PROJECT STATUS</p>
+  <h1>Project Updates & Master Plan</h1>
+  <p class="hero">A public view of what we're building now, what remains, and the long-term direction for GANTRY Personal AI and GANTRY AI World.</p>
+  <div class="actions">
+    <a class="button" href="/">Open GANTRY Personal AI</a>
+    <a class="button" href="https://github.com/Scotty1098/GantryVane-Termux-/pulls">View development on GitHub</a>
+  </div>
+</header>
+
+<section class="section">
+  <h2>Current development snapshot</h2>
+  <p class="muted small">Statuses below distinguish work proposed in open pull requests from features already released. An open or draft pull request is not a live feature.</p>
+  <div class="grid">
+    <article class="card">
+      <span class="status progress">In development</span>
+      <h3>GANTRY Personal AI</h3>
+      <p>The current demo is available for testing. The near-term focus is stabilizing the public Personal AI experience, account safety, and reliable updates.</p>
+    </article>
+    <article class="card">
+      <span class="status progress">Founder preview only</span>
+      <h3>GANTRY AI World</h3>
+      <p>AI World remains under development. The intended rollout is to keep its entry points hidden from ordinary Personal AI accounts while the founder retains preview access.</p>
+    </article>
+    <article class="card">
+      <span class="status progress">Draft PR #125</span>
+      <h3>Credit wallet & payments</h3>
+      <p>Backend proposal includes weekly free credits, wallet balances, a ledger, and Stripe Checkout/webhook handling. It is not merged, configured, or accepting live payments.</p>
+    </article>
+    <article class="card">
+      <span class="status progress">Draft PR #126</span>
+      <h3>Founder-only AI World access</h3>
+      <p>Proposed Personal AI UI change hides AI World controls for non-founder accounts. It still needs review, tests, merge, and deployment. Direct world URLs and APIs need separate enforcement.</p>
+    </article>
+    <article class="card">
+      <span class="status progress">Draft PR #121</span>
+      <h3>Vanecompiler foundation</h3>
+      <p>Compiler and custom-language foundation is proposed for review; it is not yet a completed, released developer toolchain.</p>
+    </article>
+    <article class="card">
+      <span class="status planned">Planned / in progress across PRs</span>
+      <h3>Collaboration & mobile</h3>
+      <p>Agent collaboration, task/reminder workflows, Android improvements, and the secure handoff bridge remain part of the development queue.</p>
+    </article>
+  </div>
+</section>
+
+<section class="section">
+  <h2>What we're working on now</h2>
+  <ol>
+    <li><strong>Public Personal AI readiness:</strong> verify sign-up, sign-in, Aria conversations, account recovery/deletion, privacy/terms, database persistence, rate limits, and operational monitoring.</li>
+    <li><strong>AI World visibility control:</strong> review and test PR #126 with both founder and standard accounts; add server-side access enforcement so hiding a button is not the only protection.</li>
+    <li><strong>Credit wallet:</strong> review PR #125, add tests and user-facing wallet/package screens, settle the payment provider, configure secrets securely, and test webhook fulfilment before enabling real charges.</li>
+    <li><strong>Developer capabilities:</strong> continue Vanecompiler and the GitHub/agent collaboration bridge with permission checks, audit trails, and explicit approval for consequential actions.</li>
+    <li><strong>Release process:</strong> test changes away from production, preserve account data, and publish updates only after checks pass.</li>
+  </ol>
+</section>
+
+<section class="section">
+  <h2>What remains before a broader public launch</h2>
+  <div class="grid">
+    <article class="card"><h3>Security & privacy</h3><ul><li>Complete security review and access-control tests.</li><li>Verify backups and restore procedures.</li><li>Review privacy, terms, support, and account deletion.</li><li>Keep agency-only systems and data isolated from founder and consumer accounts.</li></ul></article>
+    <article class="card"><h3>Reliability & operations</h3><ul><li>Confirm persistent production database and monitoring.</li><li>Test load, error handling, and recovery.</li><li>Document release rollback and incident response.</li><li>Verify mobile/browser compatibility.</li></ul></article>
+    <article class="card"><h3>Payments & business readiness</h3><ul><li>Confirm applicable Nevada and Fernley business requirements.</li><li>Choose and configure payment provider.</li><li>Complete checkout, refund, tax, and webhook tests.</li><li>Publish clear pricing and billing disclosures.</li></ul></article>
+    <article class="card"><h3>Product readiness</h3><ul><li>Finish onboarding and support experience.</li><li>Make provider and agent availability transparent.</li><li>Complete Android release testing and store materials.</li><li>Keep AI World preview-only until its release gates pass.</li></ul></article>
+  </div>
+</section>
+
+<section class="section">
+  <h2>GANTRYVANE master plan</h2>
+  <div class="roadmap">
+    <div class="phase"><h3>Phase 1 — Establish the Personal AI foundation</h3><p>Deliver a dependable standalone phone app/PWA with Aria, secure accounts, personal conversations and memory, voice interaction, notes, translation, and everyday tools.</p></div>
+    <div class="phase"><h3>Phase 2 — Secure platform and operating foundation</h3><p>Separate services and databases, persistent storage, backups, monitoring, account lifecycle, privacy controls, rate limiting, audit trails, and safe deployment/rollback.</p></div>
+    <div class="phase"><h3>Phase 3 — Agent collaboration and developer tools</h3><p>Build configurable specialist agents, a secure GitHub tool binder, task/work queue, approval-based handoffs, Vanecompiler, coding/research/testing workflows, and clear provider availability.</p></div>
+    <div class="phase"><h3>Phase 4 — Public Personal AI launch and sustainable funding</h3><p>Publish the public website and app, onboard users, support a free tier, then enable tested credit purchases or subscriptions after legal, payment, refund, and operational readiness.</p></div>
+    <div class="phase"><h3>Phase 5 — GANTRY AI World development</h3><p>Build the persistent, realistic world-scale simulation: cities and towns, transport, AI residents and civilizations, economies, research and maker facilities, exploration, and world events. Keep it separate from Personal AI while connecting through secure APIs.</p></div>
+    <div class="phase"><h3>Phase 6 — PlayStation / PS VR2 game release</h3><p>Prepare the online-only PS5 and PS VR2 experience, shared compatible gameplay, persistent shard architecture, platform compliance, performance testing, and publishing readiness.</p></div>
+    <div class="phase"><h3>Phase 7 — Long-term ecosystem expansion</h3><p>Expand integrations, language support, creative and scientific tools, optional world content, and carefully governed partnerships. Every integration must be permissioned, auditable, and honest about what is actually connected.</p></div>
+  </div>
+</section>
+
+<section class="section">
+  <h2>Product principles</h2>
+  <ul>
+    <li><strong>Two connected products, separate foundations:</strong> GANTRY Personal AI remains independently usable; AI World has separate services and data.</li>
+    <li><strong>AI World is not generally released yet:</strong> only the founder preview is intended during development.</li>
+    <li><strong>Provider transparency:</strong> show what is configured and available; never imply an AI provider or agent is connected unless verified.</li>
+    <li><strong>Human approval:</strong> sensitive actions, external changes, deployments, purchases, and data access require appropriate authorization.</li>
+    <li><strong>Data protection:</strong> preserve user accounts and data through tested backups and migrations.</li>
+    <li><strong>Independent identity:</strong> GANTRY is not an official government, military, law-enforcement, NASA, SpaceX, or other organization system.</li>
+  </ul>
+</section>
+
+<section class="section">
+  <h2>Development links</h2>
+  <ul>
+    <li><a href="https://github.com/Scotty1098/GantryVane-Termux-/pull/125">PR #125 — credit wallet and weekly free credits</a></li>
+    <li><a href="https://github.com/Scotty1098/GantryVane-Termux-/pull/126">PR #126 — founder-only AI World visibility in Personal AI</a></li>
+    <li><a href="https://github.com/Scotty1098/GantryVane-Termux-/pull/121">PR #121 — Vanecompiler foundation</a></li>
+    <li><a href="https://github.com/Scotty1098/GantryVane-Termux-/pulls">All GitHub pull requests</a></li>
+  </ul>
+  <p class="note small">This page is a development roadmap, not a guarantee of delivery dates. Features remain in development until their code is reviewed, tested, merged, and released. Status should be refreshed as work changes.</p>
+</section>
+<footer class="footer"><a href="/">GANTRYVANE home</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a><p>GANTRYVANE — Building the future, one milestone at a time.</p></footer>
+</div>
+</body>
+</html>

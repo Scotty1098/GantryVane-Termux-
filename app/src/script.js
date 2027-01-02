@@ -38,7 +38,7 @@ function home() {
       </div>
       <div class="gv-hero-actions">
         <button type="button" data-route="gantry">Open Personal AI</button>
-        <a class="gv-primary-link" href="/world/#/world">Explore AI World</a>
+        <a class="gv-primary-link" href="/updates.html">Project updates & master plan</a>
       </div>
     </header>
 
@@ -84,7 +84,7 @@ function home() {
         </div>
       </section>
       <footer class="gv-site-footer">
-        <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/delete-account">Delete account</a>
+        <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/delete-account">Delete account</a> · <a href="/updates.html">Project updates</a>
         <p>GANTRYVANE is an independent platform. Organization names in demo areas do not imply affiliation.</p>
       </footer>
     </main>
