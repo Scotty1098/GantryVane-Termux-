@@ -1,3 +1,4 @@
+window.addEventListener("beforeinstallprompt", event => { event.preventDefault(); window.gantryInstallPrompt = event; const button = document.getElementById("gvInstallButton"); if (button) button.hidden = false; });
 
 import { renderPersonalAI } from "./personal-ai-ui.js";
 import { redirectToSignIn, takeSignInNotice } from "./session-redirect.js";
@@ -75,6 +76,13 @@ function home() {
         <p>Create an account or return to your personal workspace.</p>
         <div class="gv-hero-actions"><button type="button" data-route="register-gantry">Get started</button><button type="button" class="gv-secondary-button" data-route="login-gantry">Sign in</button></div>
       </section>
+      <section class="gv-install-section" id="install-app">
+        <div><p class="gantry-small">TAKE GANTRY WITH YOU</p><h2>Install GANTRY Personal AI on your phone.</h2>
+        <p>Scan this QR code to open GANTRY. Then choose Install app or Add to Home Screen in your browser.</p>
+        <button type="button" id="gvInstallButton" hidden>Install GANTRY Personal AI</button>
+        <p id="gvInstallHelp" aria-live="polite">On iPhone, use Safari Share → Add to Home Screen. On Android, use your browser menu.</p></div>
+        <div class="gv-qr-panel"><img id="gvInstallQr" width="220" height="220" alt="QR code for GANTRY Personal AI"><strong>SCAN TO OPEN GANTRY</strong><a id="gvInstallUrl" href="/">gantrypersonalai.com</a></div>
+      </section>
       <footer class="gv-site-footer">
         <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/delete-account">Delete account</a> · <a href="/updates.html">Project updates</a>
         <p>GANTRY Personal AI is an independent product. AI World is restricted and remains under development.</p>
@@ -82,6 +90,17 @@ function home() {
     </main>
   `;
   loadFounderAnnouncements();
+  const installUrl = window.location.origin + "/";
+  const qr = document.getElementById("gvInstallQr");
+  const url = document.getElementById("gvInstallUrl");
+  if (qr) qr.src = "https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=" + encodeURIComponent(installUrl);
+  if (url) { url.href = installUrl; url.textContent = window.location.host; }
+  const installButton = document.getElementById("gvInstallButton");
+  if (installButton) installButton.addEventListener("click", async () => {
+    if (!window.gantryInstallPrompt) return;
+    window.gantryInstallPrompt.prompt(); await window.gantryInstallPrompt.userChoice;
+    window.gantryInstallPrompt = null; installButton.hidden = true;
+  });
 }
 
 async function loadFounderAnnouncements() {
