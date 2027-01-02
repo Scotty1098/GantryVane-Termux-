@@ -75,6 +75,16 @@ function createGoogleRelayClient(options = {}) {
       const safeLimit = Math.max(1, Math.min(20, Number(limit) || 10));
       return request('poll', { limit: safeLimit });
     },
+    claim: ({ limit = 5, leaseSeconds = 120 } = {}) => {
+      const safeLimit = Math.max(1, Math.min(10, Number(limit) || 5));
+      const safeLease = Math.max(30, Math.min(900, Number(leaseSeconds) || 120));
+      return request('claim', { limit: safeLimit, leaseSeconds: safeLease });
+    },
+    ack: ({ id } = {}) => {
+      const messageId = requiredString(id, 'id', 80);
+      if (!/^gmsg_[0-9a-f-]{36}$/i.test(messageId)) throw new TypeError('id is invalid');
+      return request('ack', { id: messageId });
+    },
     reply: ({ replyTo, subject, body } = {}) => {
       const cleanReplyTo = requiredString(replyTo, 'replyTo', 80);
       if (!/^gmsg_[0-9a-f-]{36}$/i.test(cleanReplyTo)) throw new TypeError('replyTo is invalid');
