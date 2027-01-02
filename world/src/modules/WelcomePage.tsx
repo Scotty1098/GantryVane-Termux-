@@ -22,7 +22,7 @@ export function WelcomePage({ onExplore, onPlans, onTeam }: Props) {
         <div className="world-hero-planet" role="img" aria-label="A luminous blue planet above a futuristic horizon"><div className="world-planet-glow" /><div className="world-planet" /><div className="world-planet-ring" /><div className="world-planet-horizon" /><div className="world-planet-label"><span>GV / 01</span><strong>THE WORLD AWAITS</strong></div></div>
       </section>
       <section className="world-connection-strip">
-        <div><span className="world-kicker">FREE EXPLORER · $0</span><h3>Enter first. Discover at your own pace.</h3><p>No subscription or credit card is required to explore the current public experience. Optional paid membership is a future possibility, not a requirement to start.</p></div>
+        <div><span className="world-kicker">FREE EXPLORER · $0</span><h3>Enter first. Discover at your own pace.</h3><p>All public features are free. There are no subscriptions or feature paywalls. Voluntary donations may support development but never change access.</p></div>
         <button className="primary" onClick={onExplore}>Start exploring ↗</button>
       </section>
       <section className="world-destination-section">
