@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ConstructionWorkforcePanel } from './ConstructionWorkforcePanel'
 
 type CampusProject = {
   title: string
@@ -289,6 +290,7 @@ export function CampusConceptPreview({ project }: { project: CampusProject }) {
         </div>
         {constructionStage === CONSTRUCTION_STAGES.length - 1 && <div className="banner warn">Simulation sequence complete. Real-world design, code compliance, inspections, and construction require independent review and approval by qualified professionals and authorities.</div>}
       </section>
+      <ConstructionWorkforcePanel activeStage={constructionStage} />
       <small className="muted">{project.location.district}, {project.location.region} · Human review required before any real-world use.</small>
     </section>
   )
