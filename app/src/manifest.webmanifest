@@ -1,12 +1,12 @@
 {
-  "name": "GANTRYVANE — AI World & Personal AI",
-  "short_name": "GANTRYVANE",
+  "name": "GANTRY Personal AI",
+  "short_name": "GANTRY AI",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#071321",
   "theme_color": "#071321",
-  "description": "GantryVane platform powered by GANTRY and its AI ecosystem.",
+  "description": "Your personal AI workspace, available on web and phone.",
   "icons": [
     {
       "src": "/icons/icon-192.png",
