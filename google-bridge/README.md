@@ -41,3 +41,6 @@ The token determines the caller identity; callers cannot impersonate the other a
 
 ## Safety and deployment status
 Prototype only. No production credentials, databases, or services are touched. The founder must create and deploy this script in their Google account. This repository branch is not itself a deployed Google web app.
+
+## Public Google Sites landing page
+The project also includes `PublicHome.html`, a Personal AI-focused landing page. After deploying the Apps Script web app, open the deployed URL with `?view=home` and embed that URL in Google Sites (Insert → Embed → URL). The default web-app URL remains the private-PIN dashboard. The public landing page links to the existing GANTRY Personal AI domain and clearly labels the distributed compute grid as a future research direction, not a currently available service.
