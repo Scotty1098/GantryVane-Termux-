@@ -30,9 +30,11 @@ function add(a, b) {
 }
 
 class ComputeScheduler {
-  constructor({ heartbeatTtlMs = 30_000, now = () => Date.now() } = {}) {
+  constructor({ heartbeatTtlMs = 30_000, jobLeaseTtlMs = 60_000, now = () => Date.now() } = {}) {
     if (!Number.isFinite(heartbeatTtlMs) || heartbeatTtlMs < 1000) throw new Error("invalid_heartbeat_ttl");
+    if (!Number.isFinite(jobLeaseTtlMs) || jobLeaseTtlMs < 1000) throw new Error("invalid_job_lease_ttl");
     this.heartbeatTtlMs = heartbeatTtlMs;
+    this.jobLeaseTtlMs = jobLeaseTtlMs;
     this.now = now;
     this.workers = new Map();
     this.jobs = new Map();
@@ -105,6 +107,7 @@ class ComputeScheduler {
       job.status = "assigned";
       job.workerId = worker.id;
       job.assignedAt = now;
+      job.leaseExpiresAt = now + this.jobLeaseTtlMs;
       job.attempts += 1;
       assigned.push({ jobId: job.id, workerId: worker.id, resources: { ...job.resources } });
     }
@@ -113,7 +116,7 @@ class ComputeScheduler {
 
   completeJob(jobId, workerId, outcome = "succeeded") {
     const job = this.jobs.get(jobId);
-    if (!job || job.status !== "assigned" || job.workerId !== workerId) throw new Error("job_lease_mismatch");
+    if (!job || job.status !== "assigned" || job.workerId !== workerId || this.now() >= job.leaseExpiresAt) throw new Error("job_lease_mismatch");
     if (!["succeeded", "failed"].includes(outcome)) throw new Error("invalid_job_outcome");
     const worker = this.workers.get(workerId);
     if (worker) worker.available = RESOURCE_KEYS.reduce((acc, key) => {
@@ -122,6 +125,7 @@ class ComputeScheduler {
     }, {});
     job.status = outcome;
     job.completedAt = this.now();
+    job.leaseExpiresAt = null;
     return this.jobSnapshot(job);
   }
 
@@ -136,6 +140,7 @@ class ComputeScheduler {
             job.workerId = null;
             job.status = job.attempts < job.maxAttempts ? "queued" : "failed";
             job.lastError = "worker_heartbeat_expired";
+            job.leaseExpiresAt = null;
           }
         }
         expired.push(worker.id);
