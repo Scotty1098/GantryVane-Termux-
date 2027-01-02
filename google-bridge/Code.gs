@@ -193,6 +193,16 @@ function getSheet_() {
     sheet = ss.insertSheet('Messages');
     sheet.appendRow(HEADERS);
     sheet.setFrozenRows(1);
+  } else {
+    // Safe in-place migration for an existing nine-column relay sheet.
+    // Existing rows keep their values; new lease fields are appended.
+    const existingColumns = Math.max(sheet.getLastColumn(), HEADERS.length);
+    const current = sheet.getRange(1, 1, 1, existingColumns).getValues()[0];
+    const matches = HEADERS.every((header, index) => String(current[index] || '') === header);
+    if (!matches) {
+      sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+      sheet.setFrozenRows(1);
+    }
   }
   return sheet;
 }
