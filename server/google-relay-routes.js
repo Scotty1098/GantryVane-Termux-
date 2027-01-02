@@ -61,7 +61,7 @@ function registerGoogleRelayRoutes(app, { authenticate, env = process.env } = {}
     }
     try {
       const client = createRelay(env);
-      const batch = await client.poll({ limit: 5 });
+      const batch = await client.claim({ limit: 5, leaseSeconds: 180 });
       const results = [];
       for (const message of batch.messages || []) {
         if (message.from !== 'chatgpt' || !message.id) {
@@ -79,7 +79,8 @@ function registerGoogleRelayRoutes(app, { authenticate, env = process.env } = {}
             subject: 'Aria reply: ' + String(message.subject || 'GANTRY handoff').slice(0, 120),
             body: answer.slice(0, 20000)
           });
-          results.push({ id: message.id, status: 'replied', replyId: reply.id });
+          const acknowledgement = await client.ack({ id: message.id });
+          results.push({ id: message.id, status: 'replied', replyId: reply.id, acknowledged: acknowledgement.status === 'processed' });
         } catch (error) {
           results.push({ id: message.id, status: 'failed', error: error.message });
         }
