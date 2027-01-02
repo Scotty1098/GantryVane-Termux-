@@ -5,7 +5,7 @@
  *
  * This is a task mailbox, not a direct model/API integration. Keep tokens server-side.
  */
-const HEADERS = ['id','createdAt','from','to','subject','body','status','replyTo','updatedAt','leaseUntil','attempts'];
+const HEADERS = ['id','createdAt','from','to','subject','body','status','replyTo','updatedAt','leaseUntil','attempts','leaseToken'];
 const MAX_BODY = 20000;
 const MAX_SUBJECT = 180;
 
@@ -27,7 +27,7 @@ function doPost(e) {
     if (action === 'submit') return json_(submit_(identity, payload));
     if (action === 'poll') return json_(poll_(identity, payload.limit));
     if (action === 'claim') return json_(claim_(identity, payload.limit, payload.leaseSeconds));
-    if (action === 'ack') return json_(ack_(identity, payload.id));
+    if (action === 'ack') return json_(ack_(identity, payload.id, payload.leaseToken));
     if (action === 'reply') return json_(reply_(identity, payload));
     if (action === 'health') return json_({ ok:true, service:'gantry-google-relay', identity:identity });
     return json_({ ok:false, error:'unsupported_action' });
@@ -139,20 +139,24 @@ function claim_(identity, requestedLimit, requestedLeaseSeconds) {
       const oldLease = Date.parse(String(r[9] || '')) || 0;
       if (String(r[3]) !== identity) continue;
       if (status !== 'pending' && !(status === 'processing' && oldLease <= now)) continue;
+      if ((Number(r[10]) || 0) >= 5) { r[6] = 'failed'; r[8] = new Date(now).toISOString(); r[9] = ''; r[11] = ''; sheet.getRange(i + 1, 1, 1, HEADERS.length).setValues([r]); continue; }
+      const leaseToken = Utilities.getUuid();
       r[6] = 'processing';
       r[8] = new Date(now).toISOString();
       r[9] = leaseUntil;
       r[10] = (Number(r[10]) || 0) + 1;
+      r[11] = leaseToken;
       sheet.getRange(i + 1, 1, 1, HEADERS.length).setValues([r]);
-      messages.push({ id:r[0], createdAt:r[1], from:r[2], subject:r[4], body:r[5], replyTo:r[7] || null, attempts:r[10], leaseUntil:leaseUntil });
+      messages.push({ id:r[0], createdAt:r[1], from:r[2], subject:r[4], body:r[5], replyTo:r[7] || null, attempts:r[10], leaseUntil:leaseUntil, leaseToken:leaseToken });
     }
     return { ok:true, messages:messages };
   } finally { lock.releaseLock(); }
 }
 
-function ack_(identity, messageId) {
+function ack_(identity, messageId, leaseToken) {
   const id = String(messageId || '');
   if (!/^gmsg_[0-9a-f-]{36}$/i.test(id)) throw new Error('invalid_message_id');
+  if (!/^[0-9a-f-]{36}$/i.test(String(leaseToken || ''))) throw new Error('invalid_lease_token');
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -163,9 +167,11 @@ function ack_(identity, messageId) {
       if (String(r[0]) !== id) continue;
       if (String(r[3]) !== identity) throw new Error('message_not_owned_by_identity');
       if (String(r[6]) !== 'processing') throw new Error('message_not_processing');
+      if (String(r[11] || '') !== String(leaseToken)) throw new Error('lease_token_mismatch');
       r[6] = 'processed';
       r[8] = new Date().toISOString();
       r[9] = '';
+      r[11] = '';
       sheet.getRange(i + 1, 1, 1, HEADERS.length).setValues([r]);
       return { ok:true, id:id, status:'processed' };
     }
