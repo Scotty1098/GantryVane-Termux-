@@ -46,6 +46,21 @@ describe("GANTRY distributed compute scheduler prototype", () => {
     assert.equal(scheduler.getSnapshot().jobs[0].status, "failed");
   });
 
+
+  it("expires a job lease, restores active worker capacity, and rejects late completion", () => {
+    let now = 1000;
+    const scheduler = new ComputeScheduler({ jobLeaseTtlMs: 2000, now: () => now });
+    scheduler.registerWorker({ id: "lease-worker-01", capacity: { cpu: 4 } });
+    scheduler.submitJob({ id: "lease-job-001", kind: "world.tick", resources: { cpu: 3 }, maxAttempts: 2 });
+    scheduler.dispatch();
+    assert.equal(scheduler.getSnapshot().workers[0].available.cpu, 1);
+    now += 2000;
+    assert.deepEqual(scheduler.reapExpiredLeases(), ["lease-job-001"]);
+    assert.equal(scheduler.getSnapshot().workers[0].available.cpu, 4);
+    assert.equal(scheduler.getSnapshot().jobs[0].status, "queued");
+    assert.throws(() => scheduler.completeJob("lease-job-001", "lease-worker-01"), /lease_mismatch/);
+  });
+
   it("rejects invalid IDs, unbounded resource values, and lease completion by another worker", () => {
     const scheduler = new ComputeScheduler();
     scheduler.registerWorker({ id: "worker-valid-01", capacity: { cpu: 2 } });
