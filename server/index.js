@@ -21,6 +21,7 @@ const { registerAgencyDemoRoutes } = require("./agency-demo");
 const { ensurePersonalAISchema } = require("./personal-ai-schema");
 const { ensureCollaborationSchema, registerCollaborationRoutes } = require("./personal-ai-collaboration");
 const { registerGoogleRelayRoutes } = require("./google-relay-routes");
+const { createAriaRelayWorker } = require("./google-relay-worker");
 const { queryAll } = require("./query");
 const { ensureInvitationSchema } = require("./invitation-schema");
 const { ensureMessagingSchema } = require("./messaging-schema");
@@ -1169,6 +1170,11 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
   const address = server.address();
   const actualPort = address && typeof address === "object" ? address.port : PORT;
   const presence = attachWorldPresence(server, { queryOne, hashSessionToken });
+  const ariaRelayWorker = createAriaRelayWorker();
+  const ariaRelayWorkerHandle = process.env.GANTRY_GOOGLE_RELAY_ENABLED === "true" &&
+    process.env.GANTRY_GOOGLE_RELAY_WORKER_ENABLED === "true"
+    ? ariaRelayWorker.start()
+    : null;
 
   logOptionalEnv();
   console.log("GANTRY Personal AI API running on port " + actualPort);
@@ -1177,6 +1183,8 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
   console.log("App is free: no subscriptions or in-app purchases");
 
   async function close() {
+    ariaRelayWorkerHandle?.stop();
+    ariaRelayWorker.stop();
     await new Promise(resolve => presence.close(resolve));
     await new Promise(resolve => server.close(resolve));
     save();
@@ -1191,7 +1199,7 @@ app.post("/api/founder/organizations/manager", authenticate, (req, res) => {
     process.on("SIGTERM", shutdown);
   }
 
-  return { app, server, db, save, close, port: actualPort };
+  return { app, server, db, save, close, port: actualPort, ariaRelayWorker };
 }
 
 if (require.main === module) {
