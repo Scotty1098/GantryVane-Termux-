@@ -106,17 +106,30 @@ function reply_(identity, p) {
   const subject = String(p.subject || 'Re: GANTRY handoff');
   if (!/^gmsg_[0-9a-f-]{36}$/i.test(replyTo)) throw new Error('invalid_reply_to');
   if (!body.trim() || body.length > MAX_BODY) throw new Error('body_must_be_1_to_20000_characters');
-  const sheet = getSheet_();
-  const rows = sheet.getDataRange().getValues();
-  let original = null;
-  for (let i=1;i<rows.length;i++) if (String(rows[i][0]) === replyTo) original = rows[i];
-  if (!original || String(original[3]) !== identity) throw new Error('message_not_owned_by_sender');
-  const recipient = String(original[2]);
-  const id = 'gmsg_' + Utilities.getUuid();
-  appendMessage_([id,new Date().toISOString(),identity,recipient,subject,body,'pending',replyTo,new Date().toISOString(),'',0]);
-  return { ok:true, id:id, to:recipient, status:'pending' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sheet = getSheet_();
+    const rows = sheet.getDataRange().getValues();
+    let original = null;
+    for (let i=1;i<rows.length;i++) if (String(rows[i][0]) === replyTo) original = rows[i];
+    if (!original || String(original[3]) !== identity) throw new Error('message_not_owned_by_sender');
+    const recipient = String(original[2]);
+    for (let i=1;i<rows.length;i++) {
+      const row = rows[i];
+      if (String(row[7]) === replyTo && String(row[2]) === identity && String(row[3]) === recipient) {
+        return { ok:true, id:String(row[0]), to:recipient, status:String(row[6]), duplicate:true };
+      }
+    }
+    const id = 'gmsg_' + Utilities.getUuid();
+    const now = new Date().toISOString();
+    const newRow = [id,now,identity,recipient,subject,body,'pending',replyTo,now,'',0,''];
+    const next = sheet.getLastRow()+1;
+    sheet.getRange(next,1,1,HEADERS.length).setNumberFormat('@');
+    sheet.getRange(next,1,1,HEADERS.length).setValues([newRow]);
+    return { ok:true, id:id, to:recipient, status:'pending', duplicate:false };
+  } finally { lock.releaseLock(); }
 }
-
 
 /**
  * Lease messages without marking them delivered. Expired leases can be reclaimed
