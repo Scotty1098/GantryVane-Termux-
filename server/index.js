@@ -34,7 +34,8 @@ const { registerPhoneContactsRoutes } = require("./phone-contacts");
 const { registerPersonalAIRoutes } = require("./personal-ai");
 const { registerLocalBotRoutes } = require("./local-bot");
 const { registerPersonalDataRoutes } = require("./personal-data");
-const { registerPaymentRoutes } = require("./payments");
+const { registerCreditPaymentRoutes } = require("./credit-payments");
+const { ensureCreditSchema } = require("./credit-wallet");
 const { registerAnnouncementRoutes, seedFounderAnnouncements } = require("./announcements");
 const { registerMessagingRoutes } = require("./messaging");
 const { registerPersonalInvitationRoutes } = require("./personal-invitations");
@@ -87,6 +88,7 @@ async function startServer(options = {}) {
   ensureOrganizationApprovalSchema(db, save);
   ensureAgencyAccessSchema(db, save);
   ensureFounderSchema(db, save);
+  ensureCreditSchema(db, save);
 
   if (process.env.RENDER || process.env.NODE_ENV === "production" || process.env.TRUST_PROXY === "1") {
     app.set("trust proxy", 1);
@@ -307,7 +309,7 @@ async function startServer(options = {}) {
     authenticate
   });
 
-  registerPaymentRoutes(app);
+  registerCreditPaymentRoutes(app, { db, save, authenticate });
 
   registerAccountRoutes(app, {
     db,
