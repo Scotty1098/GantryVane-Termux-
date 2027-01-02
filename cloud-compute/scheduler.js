@@ -129,6 +129,28 @@ class ComputeScheduler {
     return this.jobSnapshot(job);
   }
 
+  reapExpiredLeases() {
+    const now = this.now();
+    const expired = [];
+    for (const job of this.jobs.values()) {
+      if (job.status !== "assigned" || !Number.isFinite(job.leaseExpiresAt) || now < job.leaseExpiresAt) continue;
+      const worker = this.workers.get(job.workerId);
+      if (worker && worker.status === "active") {
+        worker.available = RESOURCE_KEYS.reduce((acc, key) => {
+          acc[key] = Math.min(worker.capacity[key], worker.available[key] + job.resources[key]);
+          return acc;
+        }, {});
+      }
+      job.workerId = null;
+      job.leaseExpiresAt = null;
+      job.lastError = "job_lease_expired";
+      job.status = job.attempts < job.maxAttempts ? "queued" : "failed";
+      if (job.status === "failed") job.completedAt = now;
+      expired.push(job.id);
+    }
+    return expired;
+  }
+
   reapExpiredWorkers() {
     const now = this.now();
     const expired = [];
