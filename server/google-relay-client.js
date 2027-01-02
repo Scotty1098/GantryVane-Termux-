@@ -80,10 +80,12 @@ function createGoogleRelayClient(options = {}) {
       const safeLease = Math.max(30, Math.min(900, Number(leaseSeconds) || 120));
       return request('claim', { limit: safeLimit, leaseSeconds: safeLease });
     },
-    ack: ({ id } = {}) => {
+    ack: ({ id, leaseToken } = {}) => {
       const messageId = requiredString(id, 'id', 80);
       if (!/^gmsg_[0-9a-f-]{36}$/i.test(messageId)) throw new TypeError('id is invalid');
-      return request('ack', { id: messageId });
+      const tokenValue = requiredString(leaseToken, 'leaseToken', 80);
+      if (!/^[0-9a-f-]{36}$/i.test(tokenValue)) throw new TypeError('leaseToken is invalid');
+      return request('ack', { id: messageId, leaseToken: tokenValue });
     },
     reply: ({ replyTo, subject, body } = {}) => {
       const cleanReplyTo = requiredString(replyTo, 'replyTo', 80);
