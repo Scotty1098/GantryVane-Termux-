@@ -75,7 +75,7 @@ function submit_(identity, p) {
   if (!body.trim() || body.length > MAX_BODY) throw new Error('body_must_be_1_to_20000_characters');
   if (subject.length > MAX_SUBJECT) throw new Error('subject_too_long');
   const id = 'gmsg_' + Utilities.getUuid();
-  appendMessage_([id,new Date().toISOString(),identity,to,subject,body,'pending','',new Date().toISOString(),'',0]);
+  appendMessage_([id,new Date().toISOString(),identity,to,subject,body,'pending','',new Date().toISOString(),'',0,'']);
   return { ok:true, id:id, status:'pending' };
 }
 
@@ -89,6 +89,7 @@ function poll_(identity, requestedLimit) {
     const messages = [];
     for (let i=1;i<rows.length && messages.length<limit;i++) {
       const r = rows[i];
+      while (r.length < HEADERS.length) r.push('');
       if (String(r[3]) === identity && String(r[6]) === 'pending') {
         r[6] = 'delivered';
         r[8] = new Date().toISOString();
@@ -148,6 +149,7 @@ function claim_(identity, requestedLimit, requestedLeaseSeconds) {
     const messages = [];
     for (let i = 1; i < rows.length && messages.length < limit; i++) {
       const r = rows[i];
+      while (r.length < HEADERS.length) r.push('');
       const status = String(r[6] || 'pending');
       const oldLease = Date.parse(String(r[9] || '')) || 0;
       if (String(r[3]) !== identity) continue;
@@ -177,6 +179,7 @@ function ack_(identity, messageId, leaseToken) {
     const rows = sheet.getDataRange().getValues();
     for (let i = 1; i < rows.length; i++) {
       const r = rows[i];
+      while (r.length < HEADERS.length) r.push('');
       if (String(r[0]) !== id) continue;
       if (String(r[3]) !== identity) throw new Error('message_not_owned_by_identity');
       if (String(r[6]) !== 'processing') throw new Error('message_not_processing');
