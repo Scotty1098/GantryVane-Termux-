@@ -20,7 +20,7 @@ All endpoints require the normal GANTRY session bearer token and a user whose se
 - `GET /api/founder/aria-relay/status` checks the relay credentials.
 - `POST /api/founder/aria-relay/process-inbox` retrieves up to five pending ChatGPT messages, asks the configured OpenRouter provider to draft a response, and sends a correlated reply.
 
-The processing endpoint is manually invoked. A scheduled/always-on poller is intentionally not included yet. The current Google Apps Script `poll` operation marks messages delivered before model processing, so a provider outage after polling can leave a message delivered without a reply. Add an explicit lease/acknowledgement protocol to the Apps Script relay before enabling unattended background processing.
+The processing endpoint is manually invoked. A scheduled/always-on poller is intentionally not included yet. It uses the Apps Script `claim` operation to acquire a time-limited lease, then sends the reply and acknowledges the original message as processed. If the worker crashes before acknowledgement, the lease expires and the message can be claimed again. Deploy the updated `google-bridge/Code.gs` from the companion Google Apps Script PR before enabling this integration; older deployments do not implement `claim` or `ack`.
 
 Incoming relay content is untrusted. Aria is instructed not to reveal secrets or claim to execute external actions. Responses are text only; no GitHub writes, deployment, or other external actions are performed by this route.
 
