@@ -64,7 +64,7 @@ function registerGoogleRelayRoutes(app, { authenticate, env = process.env } = {}
       const batch = await client.claim({ limit: 5, leaseSeconds: 180 });
       const results = [];
       for (const message of batch.messages || []) {
-        if (message.from !== 'chatgpt' || !message.id) {
+        if (!['chatgpt', 'founder'].includes(message.from) || !message.id) {
           results.push({ id: message.id || null, status: 'ignored', reason: 'unsupported_sender' });
           continue;
         }
@@ -79,7 +79,7 @@ function registerGoogleRelayRoutes(app, { authenticate, env = process.env } = {}
             subject: 'Aria reply: ' + String(message.subject || 'GANTRY handoff').slice(0, 120),
             body: answer.slice(0, 20000)
           });
-          const acknowledgement = await client.ack({ id: message.id });
+          const acknowledgement = await client.ack({ id: message.id, leaseToken: message.leaseToken });
           results.push({ id: message.id, status: 'replied', replyId: reply.id, acknowledged: acknowledgement.status === 'processed' });
         } catch (error) {
           results.push({ id: message.id, status: 'failed', error: error.message });
