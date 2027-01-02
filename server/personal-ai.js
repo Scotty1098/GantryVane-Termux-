@@ -1,6 +1,7 @@
 const { queryAll } = require("./query");
 const { isAIConfigured, completeChat } = require("./ai-provider");
 const { sendAIError, logAIError } = require("./ai-errors");
+const { getWallet, spendCredits, refundCredits } = require("./credit-wallet");
 
 const REMEMBER_PATTERN =
   /^\s*(?:please\s+)?(?:remember this|save this to my personal memory|remember that)\s*[:,-]?\s*([\s\S]+?)\s*$/i;
@@ -377,6 +378,7 @@ function registerPersonalAIRoutes(app, options) {
     aiLimiter,
     authenticate,
     async (req, res) => {
+      let creditCharge = null;
       try {
         const id = Number(req.params.id);
         const message = typeof req.body.message === "string"
@@ -457,6 +459,12 @@ function registerPersonalAIRoutes(app, options) {
           });
         }
 
+        const wallet = getWallet(db, req.user, save);
+        if (!wallet.unlimited && wallet.totalCredits < 1) return res.status(402).json({ success: false, error: "You are out of AI credits. Your weekly allowance renews every seven days, or you can purchase a credit package.", wallet });
+        const charge = spendCredits(db, req.user, 1, save);
+        if (!charge.ok) return res.status(402).json({ success: false, error: charge.error, wallet: charge.wallet });
+        creditCharge = charge;
+
         const memories = queryAll(db, `
           SELECT category, content
           FROM personal_ai_memories
@@ -523,13 +531,9 @@ function registerPersonalAIRoutes(app, options) {
 
         save();
 
-        res.json({
-          success: true,
-          aiName: profile.ai_name,
-          message: answer,
-          memorySaved
-        });
+        res.json({ success: true, aiName: profile.ai_name, message: answer, memorySaved, creditsCharged: creditCharge?.charged || 0, creditBalance: req.user.role === "founder" ? null : getWallet(db, req.user, save).totalCredits });
       } catch (error) {
+        if (creditCharge?.charged) refundCredits(db, req.user, creditCharge.charged, save);
         const classified = logAIError("Personal AI diagnostic:", error);
         if (classified.httpStatus === 503 || classified.cause === "rate_limited") {
           return res.json({
